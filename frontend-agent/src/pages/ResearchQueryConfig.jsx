@@ -197,7 +197,7 @@ export default function ResearchQueryConfig() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="research-tokens">Maks. output token OpenAI</Label>
+                <Label htmlFor="research-tokens">Maks. output token LLM (OpenRouter)</Label>
                 <Input
                   id="research-tokens"
                   type="number"
