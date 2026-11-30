@@ -2,9 +2,13 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { readFileSync } from 'node:fs';
+import { unlink } from 'node:fs/promises';
 import { adminHeaders, API_BASE, cookieHeader } from './auth-helper.mjs';
 import { query, pool } from '../../backend-agent/src/db.js';
+import { config } from '../../backend-agent/src/config.js';
 import { questionSheetPdfFilename, exportHelpers } from '../../backend-agent/src/tryoutExport.js';
 
 const ROOT = '/opt/virtual-office-bank-soal';
@@ -31,6 +35,41 @@ const longStatementExplanations = Array.from({ length: 5 }, (_, index) =>
 const longEssayStem = `Soal esai panjang ${'uraian esai '.repeat(22)}`;
 const longEssayAnswer = `Jawaban esai ${'isi jawaban '.repeat(18)}`;
 const longEssayExplanation = `Penjelasan esai ${'narasi panjang '.repeat(18)}`;
+function createPng(width, height) {
+  const chunk = (type, data) => {
+    const typeBuffer = Buffer.from(type, 'latin1');
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(exportHelpers.crc32(Buffer.concat([typeBuffer, data])) >>> 0);
+    return Buffer.concat([length, typeBuffer, data, checksum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const scanlines = Buffer.alloc(height * (1 + width * 4));
+  for (let row = 0; row < height; row += 1) {
+    const offset = row * (1 + width * 4);
+    scanlines[offset] = 0;
+    for (let column = 0; column < width; column += 1) {
+      const pixel = offset + 1 + column * 4;
+      scanlines[pixel] = 220;
+      scanlines[pixel + 1] = column * 80;
+      scanlines[pixel + 2] = row * 80;
+      scanlines[pixel + 3] = row === 0 && column === 0 ? 128 : 255;
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([137, 78, 71, 13, 10, 26, 10, 31]),
+    chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(scanlines)),
+    chunk('IEND', Buffer.alloc(0))
+  ]);
+}
+
+const png = createPng(2, 2);
 
 let mapelCode;
 let sheetId;
@@ -46,6 +85,8 @@ let pickerFreeId;
 let longChoiceId;
 let longTrueFalseId;
 let longEssayId;
+let imageQuestionId;
+let imageFilename;
 let tryoutId;
 let tryoutSlug;
 let roleId;
@@ -103,6 +144,35 @@ async function createQuestion(payload) {
   return id;
 }
 
+async function createImageQuestion() {
+  const payload = {
+    jenjang: 'SD',
+    mapel: mapelCode,
+    stem: `${prefix} soal bergambar`,
+    question_type: 'multiple_choice',
+    difficulty: 'medium',
+    options: [
+      { key: 'A', content: 'Benar', is_correct: true },
+      { key: 'B', content: 'Salah' }
+    ],
+    correct_keys: ['A']
+  };
+  const form = new FormData();
+  form.append('payload', JSON.stringify(payload));
+  form.append('image', new Blob([png], { type: 'image/png' }), `qa6ad-${suffix}.png`);
+  const response = await fetch(`${API_BASE}/api/v1/questions`, {
+    method: 'POST',
+    headers: await adminHeaders(),
+    body: form
+  });
+  const body = await response.json().catch(() => ({}));
+  assert.equal(response.status, 201, JSON.stringify(body));
+  const id = Number(body.data.question.id);
+  questionIds.push(id);
+  imageFilename = String(body.data.question.image_url).split('/').pop();
+  return id;
+}
+
 async function createSheet(name, code, questionIdsParam) {
   const created = await api('/api/v1/question-sheets', {
     method: 'POST',
@@ -143,13 +213,41 @@ function decodePdfText(value) {
   return value.replace(/\\([\\()])/g, '$1');
 }
 
+function decodePdfArray(value) {
+  const tokens = value.match(/\((?:\\.|[^\\()])*\)|-?\d+/g) ?? [];
+  return tokens
+    .filter((token) => token.startsWith('('))
+    .map((token) => decodePdfText(token.slice(1, -1)))
+    .join('');
+}
+
+function pdfContentStreams(buffer) {
+  const raw = buffer.toString('latin1');
+  const streamsById = new Map();
+  for (const match of raw.matchAll(/(\d+) 0 obj\n/g)) {
+    const id = Number(match[1]);
+    const start = match.index + match[0].length;
+    const end = raw.indexOf('\nendobj\n', start);
+    const body = raw.slice(start, end < 0 ? raw.length : end);
+    const streamMatch = />>\nstream\n/.exec(body);
+    if (!streamMatch) continue;
+    const lengthMatch = /\/Length (\d+)/.exec(body.slice(0, streamMatch.index));
+    if (!lengthMatch) continue;
+    const streamStart = start + streamMatch.index + streamMatch[0].length;
+    streamsById.set(id, raw.slice(streamStart, streamStart + Number(lengthMatch[1])));
+  }
+  const contentIds = [...raw.matchAll(/<< \/Type \/Page\b[\s\S]*?\/Contents (\d+) 0 R/g)]
+    .map((match) => Number(match[1]));
+  return contentIds.map((id) => streamsById.get(id));
+}
+
 function readPdf(buffer) {
   assert.equal(buffer.subarray(0, 8).toString('latin1'), '%PDF-1.4');
   const raw = buffer.toString('latin1');
   const countMatch = /\/Type \/Pages[\s\S]*?\/Count (\d+)/.exec(raw);
   assert.ok(countMatch, 'PDF tidak memuat /Count halaman');
   const pageCount = Number(countMatch[1]);
-  const streams = [...raw.matchAll(/\nstream\n([\s\S]*?)\nendstream/g)].map((match) => match[1]);
+  const streams = pdfContentStreams(buffer);
   assert.equal(streams.length, pageCount);
   assert.match(raw, /\/MediaBox \[0 0 595 842\]/);
   assert.ok(pageCount >= 2, 'fixture panjang harus menghasilkan lebih dari satu halaman');
@@ -158,16 +256,25 @@ function readPdf(buffer) {
   const pageStarts = new Set();
   let offset = 0;
   for (const stream of streams) {
-    assert.match(stream, /^BT\n\/F1 10 Tf\n14 TL\n48 794 Td\n/);
-    assert.match(stream, /\nET$/);
+    assert.match(stream, /^(BT\n\/F1 10 Tf\n14 TL\n48 794 Td\n|q\n)/);
+    assert.match(stream, /\n(ET|Q)$/);
     const commands = stream.split('\n');
     const lines = [];
     for (let index = 0; index < commands.length; index += 1) {
-      if (!commands[index].endsWith(' Tj')) continue;
-      const match = /^\((.*)\) Tj$/.exec(commands[index]);
-      assert.ok(match, `perintah Tj tidak dikenali: ${commands[index]}`);
-      assert.equal(commands[index + 1], 'T*');
-      lines.push(decodePdfText(match[1]));
+      if (commands[index].endsWith(' Tj')) {
+        const match = /^\((.*)\) Tj$/.exec(commands[index]);
+        assert.ok(match, `perintah Tj tidak dikenali: ${commands[index]}`);
+        assert.equal(commands[index + 1], 'T*');
+        lines.push(decodePdfText(match[1]));
+        continue;
+      }
+      if (commands[index].endsWith(' TJ')) {
+        const match = /^\[(.*)\] TJ$/.exec(commands[index]);
+        assert.ok(match, `perintah TJ tidak dikenali: ${commands[index]}`);
+        assert.match(match[1], /-\d+/);
+        assert.equal(commands[index + 1], 'T*');
+        lines.push(decodePdfArray(match[1]));
+      }
     }
     assert.ok(lines.length > 0 && lines.length <= 53, `jumlah baris halaman ${lines.length} di luar batas`);
     assert.notEqual(lines[0], '', 'halaman tidak boleh diawali baris kosong');
@@ -204,8 +311,8 @@ function assertLayout(buffer, { includeKeys, contents }) {
   assert.ok(statementLines.length >= 5, 'pernyataan tidak memakai indentasi konsisten');
 
   const questionIndexes = lines.flatMap((line, index) =>
-    /^Soal [1-3]\. /.test(line) ? [index] : []);
-  assert.equal(questionIndexes.length, 3);
+    /^Soal [1-4]\. /.test(line) ? [index] : []);
+  assert.equal(questionIndexes.length, 4);
   assert.ok(questionIndexes[0] > 0);
   assert.equal(lines[questionIndexes[0] - 1], '', 'blok header menempel pada soal pertama');
   for (const questionIndex of questionIndexes.slice(1)) {
@@ -321,8 +428,13 @@ before(async () => {
     answer_text: longEssayAnswer,
     explanation: longEssayExplanation
   });
+  imageQuestionId = await createImageQuestion();
   longSheetCode = await uniqueSheetCode();
-  sheetId = await createSheet(sheetName, longSheetCode, [longChoiceId, longTrueFalseId, longEssayId]);
+  sheetId = await createSheet(
+    sheetName,
+    longSheetCode,
+    [longChoiceId, longTrueFalseId, longEssayId, imageQuestionId]
+  );
   assert.ok(secondSheetId && archivedSheetId);
 
   const createdRole = await api('/api/v1/roles', {
@@ -377,6 +489,9 @@ after(async () => {
   const ids = [...new Set(questionIds.map(Number))];
   if (ids.length) {
     await query('DELETE FROM questions WHERE id = ANY($1::bigint[])', [ids]);
+  }
+  if (imageFilename) {
+    await unlink(path.join(config.uploadDir, imageFilename)).catch(() => {});
   }
   await pool.end();
 });
@@ -522,8 +637,8 @@ test('Q6AD-04 PDF lembar tanpa kunci; ekspor tryout kunci tetap terlindungi', as
 
 test('Q6AD-05 wrap, indentasi, margin, dan page break konsisten pada tiga varian PDF', async () => {
   const exporter = readFileSync(`${BACKEND_SRC}/tryoutExport.js`, 'utf8');
-  assert.match(exporter, /export function buildQuestionSheetPdf[\s\S]*buildPdf\(lines\)/);
-  assert.match(exporter, /export function buildQuestionsZip[\s\S]*buildPdf\(lines\)/);
+  assert.match(exporter, /export async function buildQuestionSheetPdf[\s\S]*buildPdf\(lines\)/);
+  assert.match(exporter, /export async function buildQuestionsZip[\s\S]*buildPdf\(lines\)/);
   assert.equal(typeof exportHelpers.buildPdf, 'function');
   assert.equal(typeof exportHelpers.wrapText, 'function');
   assert.equal(typeof exportHelpers.paginateLines, 'function');
@@ -630,4 +745,31 @@ test('Q6AD-08 build config, OpenAPI YAML, dan git diff --check valid', async () 
   assert.ok(pdfResponses['200'].headers['Content-Disposition']);
 
   execFileSync('git', ['diff', '--check'], { cwd: ROOT, stdio: 'pipe' });
+});
+
+test('Q6AD-09 PDF menyematkan gambar soal dan memakai alignment justify', async () => {
+  function assertEmbeddedImage(buffer, label) {
+    const raw = buffer.toString('latin1');
+    assert.ok(!raw.includes('Gambar: /api/v1/uploads/'), `${label} masih menulis URL gambar sebagai teks`);
+    assert.match(raw, /\/Subtype \/Image/, `${label} tidak memuat XObject gambar`);
+    assert.match(raw, /\/Im\d+ Do/, `${label} tidak menggambar XObject`);
+    assert.match(raw, /\/Filter \/FlateDecode/, `${label} tidak memakai PNG decode native`);
+    assert.match(raw, /\/SMask /, `${label} tidak menyematkan alpha gambar uji`);
+    assert.match(raw, /\/Width 2 \/Height 2/, `${label} tidak memiliki dimensi gambar uji`);
+    const streams = pdfContentStreams(buffer);
+    assert.ok(
+      streams.some((stream) => /\[[\s\S]* -\d+ [\s\S]*\] TJ/.test(stream)),
+      `${label} tidak memakai penyesuaian antar-kata justify`
+    );
+  }
+
+  const sheetResponse = await api(`/api/v1/question-sheets/${sheetId}/questions.pdf`, {}, null, true);
+  assert.equal(sheetResponse.status, 200);
+  const sheetPdf = Buffer.from(await sheetResponse.response.arrayBuffer());
+  assertEmbeddedImage(sheetPdf, 'PDF lembar soal');
+
+  const zipResponse = await api(`/api/v1/tryouts/${tryoutId}/questions.zip`, {}, null, true);
+  assert.equal(zipResponse.status, 200);
+  const zipPdf = parseZip(Buffer.from(await zipResponse.response.arrayBuffer()))[0].data;
+  assertEmbeddedImage(zipPdf, 'PDF ekspor tryout');
 });

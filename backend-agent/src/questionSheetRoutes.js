@@ -329,7 +329,7 @@ questionSheetRouter.get('/question-sheets/:id/questions.pdf', manageSheets, asyn
     id: Number(row.id),
     number: index + 1
   }));
-  const buffer = buildQuestionSheetPdf({
+  const buffer = await buildQuestionSheetPdf({
     sheet,
     questions,
     optionsByQuestion: groupByQuestionId(optionRows.rows),

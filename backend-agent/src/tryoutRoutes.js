@@ -347,7 +347,7 @@ async function exportTryoutQuestions(id, includeKeys) {
     throw new ApiError('NOT_FOUND', 'Tryout tidak memiliki sesi untuk diekspor', 404);
   }
   const sessionData = await loadSessionExportData(query, sessionIds);
-  const buffer = buildQuestionsZip({
+  const buffer = await buildQuestionsZip({
     event: {
       name: event.name,
       slug: event.slug,
