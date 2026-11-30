@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Bank Soal CMS API
   version: 0.4.0
-  description: 'Fase 6u/6v — tryout_events adalah induk banyak tryout_sessions; satu sesi tepat satu mapel. status terjadwal/berlangsung/selesai adalah field turunan API, bukan kolom fisik; deadline CBT = min(start_at sesi + durasi sesi, ends_at induk). Fase 6w / ADR-019 menambah jenjang SD/SMP/SMA, username dan kredensial WA 8–15 digit, login participant memakai username dengan fallback email/nama, serta ekspor XLSX tryout-only tanpa identitas/tanggal dan dengan WAKTU Asia/Jakarta dari submission terakhir. Fase 6x / ADR-020 menambah PATCH /tryouts/{id} hanya untuk name/starts_at/ends_at tanpa mengubah slug, serta unduhan satu ZIP berisi PDF per sesi; varian berkunci memakai permission tryout_questions.key_export. Fase 6aa / ADR-023 mewajibkan jenjang pada soal, lembar soal, tryout, dan program belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate legacy tetap dipertahankan.'
+  description: 'Fase 6u/6v — tryout_events adalah induk banyak tryout_sessions; satu sesi tepat satu mapel. status terjadwal/berlangsung/selesai adalah field turunan API, bukan kolom fisik; deadline CBT = min(start_at sesi + durasi sesi, ends_at induk). Fase 6w / ADR-019 menambah jenjang SD/SMP/SMA, username dan kredensial WA 8–15 digit, login participant memakai username dengan fallback email/nama, serta ekspor XLSX tryout-only tanpa identitas/tanggal dan dengan WAKTU Asia/Jakarta dari submission terakhir. Fase 6x / ADR-020 menambah PATCH /tryouts/{id} hanya untuk name/starts_at/ends_at tanpa mengubah slug, serta unduhan satu ZIP berisi PDF per sesi; varian berkunci memakai permission tryout_questions.key_export. Fase 6aa / ADR-023 mewajibkan jenjang pada soal, lembar soal, tryout, dan program belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama.'
 security:
   - cookieAuth: []
 servers:
@@ -680,7 +680,27 @@ paths:
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
       responses:
-        '200': { description: Daftar soal beserta pagination dan jenjang_kode/jenjang_nama }
+        '200':
+          description: 'Daftar soal beserta pagination, jenjang_kode/jenjang_nama, difficulty, has_answer_key, source_type, source_label, usage_count, dan sheets; count/pagination berasal dari query yang sama.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      questions:
+                        type: array
+                        items: { $ref: '#/components/schemas/QuestionPickerItem' }
+                      pagination:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                  meta: { type: object }
         '400': { description: Jenjang atau tipe soal tidak valid }
         '403': { description: Tidak memiliki permission question_sheets.manage }
   /api/v1/question-sheets:
@@ -710,6 +730,28 @@ paths:
         '400': { description: Validasi gagal }
         '409': { description: Kode sudah digunakan }
         '403': { description: Tidak memiliki permission question_sheets.manage }
+  /api/v1/question-sheets/{id}/questions.pdf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: Unduh satu lembar soal sebagai PDF tanpa kunci (question_sheets.manage)
+      description: 'Fase 6ad / ADR-025. Satu file PDF langsung berisi header lembar dan soal berurutan; tidak memuat Kunci jawaban: atau Pembahasan:. Header Content-Type: application/pdf dan Content-Disposition: attachment; filename="<slug/kode/nama lembar>.pdf". Ekspor soal + kunci tetap memakai tryout_questions.key_export.'
+      responses:
+        '200':
+          description: PDF lembar soal tanpa kunci jawaban maupun pembahasan
+          headers:
+            Content-Type:
+              description: Jenis media respons
+              schema: { type: string, example: application/pdf }
+            Content-Disposition:
+              description: 'attachment; filename="<slug/kode/nama lembar>.pdf"'
+              schema: { type: string, example: 'attachment; filename="LS-BIND-SD-1126.pdf"' }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { description: ID lembar soal tidak valid }
+        '403': { description: Tidak memiliki permission question_sheets.manage }
+        '404': { description: Lembar soal tidak ditemukan }
   /api/v1/question-sheets/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
@@ -1656,6 +1698,37 @@ components:
             end_at: { type: string, format: date-time }
             completed: { type: boolean }
             submitted: { type: boolean }
+    QuestionPickerItem:
+      type: object
+      properties:
+        id: { type: integer }
+        stem: { type: string, nullable: true }
+        image_url: { type: string, nullable: true }
+        question_type: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay] }
+        difficulty: { type: string, enum: [easy, medium, hard] }
+        status: { $ref: '#/components/schemas/QuestionStatus' }
+        mapel_code: { type: string }
+        mapel_name: { type: string }
+        jenjang_kode: { $ref: '#/components/schemas/JenjangKode' }
+        jenjang_nama: { type: string }
+        source_type: { type: string, nullable: true, description: 'Null berarti fallback UI sumber: manual.' }
+        source_label: { type: string, nullable: true }
+        has_answer_key: { type: boolean }
+        option_count: { type: integer }
+        statement_count: { type: integer }
+        correct_statement_count: { type: integer }
+        usage_count: { type: integer, minimum: 0, description: 'Jumlah lembar soal aktif non-arsip yang memakai soal ini.' }
+        sheets:
+          type: array
+          description: 'Lembar aktif non-arsip yang memakai soal ini.'
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              code: { type: string }
+              name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     QuestionSheetWrite:
       type: object
       required: [name, jenjang, mapel_code, duration_minutes, question_ids]

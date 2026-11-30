@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   createQuestionSheet,
   deleteQuestionSheet,
+  downloadQuestionSheetPdf,
   getJenjangs,
   getMapels,
   getQuestion,
@@ -45,6 +46,13 @@ function jenjangLabel(item) {
   return [item?.jenjang_kode, item?.jenjang_nama].filter(Boolean).join(' — ') || '—';
 }
 
+function sanitizeDownloadName(value) {
+  return String(value ?? 'lembar-soal')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-') || 'lembar-soal';
+}
+
 const QUESTION_TYPE_LABELS = {
   multiple_choice: 'Pilihan ganda',
   true_false: 'Benar/Salah (Multi Pernyataan)',
@@ -59,6 +67,7 @@ export default function QuestionSheets({ tab = 'list', onTabChange = () => {} })
   const [sheetPage, setSheetPage] = useState(1);
   const [sheetPagination, setSheetPagination] = useState({ total: 0 });
   const [sheetLoading, setSheetLoading] = useState(false);
+  const [downloadingSheetIds, setDownloadingSheetIds] = useState([]);
   const [pageSize, setPageSize] = usePageSize(PAGE_SIZE_STORAGE_KEY);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [mapels, setMapels] = useState([]);
@@ -343,6 +352,31 @@ export default function QuestionSheets({ tab = 'list', onTabChange = () => {} })
     await run(() => deleteQuestionSheet(sheet.id), `Lembar soal ${sheet.name} diarsipkan`);
   }
 
+  async function handleDownloadPdf(sheet) {
+    setError('');
+    setNotice('');
+    setDownloadingSheetIds((current) => [...current, sheet.id]);
+    try {
+      const blob = await downloadQuestionSheetPdf(sheet.id);
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${sanitizeDownloadName(sheet.code || sheet.name)}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      setNotice(`Unduh PDF lembar soal "${sheet.name}" siap.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDownloadingSheetIds((current) => current.filter((id) => id !== sheet.id));
+    }
+  }
+
   const sheetTotal = sheetPagination.total ?? 0;
 
   const createContent = (
@@ -452,7 +486,12 @@ export default function QuestionSheets({ tab = 'list', onTabChange = () => {} })
                     <TableBody>
                       {picker.map((question) => (
                         <TableRow key={question.id} className="cursor-pointer" onClick={() => openDetail(question)}>
-                          <TableCell className="max-w-[420px] truncate text-sm">{question.stem}</TableCell>
+                          <TableCell className="max-w-[420px] text-sm">
+                            <div className="truncate">{question.stem}</div>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type} · {question.difficulty} · kunci: {question.has_answer_key ? 'ada' : 'belum'} · sumber: {question.source_type ?? 'manual'} · pemakaian: {question.usage_count ?? 0} lembar aktif
+                            </p>
+                          </TableCell>
                           <TableCell className="text-xs">{QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type}</TableCell>
                           <TableCell className="text-xs">{jenjangLabel(question)}</TableCell>
                           <TableCell className="text-xs">{question.mapel_code}</TableCell>
@@ -560,6 +599,11 @@ export default function QuestionSheets({ tab = 'list', onTabChange = () => {} })
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" size="sm" variant="outline"
                           onClick={(event) => { event.stopPropagation(); startEdit(sheet); }}>Ubah</Button>
+                        <Button type="button" size="sm" variant="outline"
+                          disabled={downloadingSheetIds.includes(sheet.id)}
+                          onClick={(event) => { event.stopPropagation(); handleDownloadPdf(sheet); }}>
+                          {downloadingSheetIds.includes(sheet.id) ? 'Mengunduh...' : 'Unduh PDF'}
+                        </Button>
                         <Button type="button" size="sm" variant="destructive" disabled={sheet.archived || saving}
                           onClick={(event) => { event.stopPropagation(); handleArchive(sheet); }}>Arsipkan</Button>
                       </div>

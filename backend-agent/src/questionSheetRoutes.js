@@ -4,6 +4,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import { authorize } from './authMiddleware.js';
 import { parseId, QUESTION_TYPES, requireJenjangCode, requireMapelCode, requireText } from './validate.js';
 import { resolveJenjangId, QUESTION_SELECT } from './questions.js';
+import { buildQuestionSheetPdf, groupByQuestionId, questionSheetPdfResponse } from './tryoutExport.js';
 
 export const questionSheetRouter = Router();
 
@@ -247,7 +248,7 @@ questionSheetRouter.get('/question-sheets/question-picker', manageSheets, asyncH
   res.json({
     ok: true,
     data: {
-      questions: list.rows,
+      questions: await attachQuestionSheets(list.rows),
       pagination: { page, limit, total: total.rows[0].total }
     },
     meta: nowMeta()
@@ -289,6 +290,52 @@ questionSheetRouter.get('/question-sheets', manageSheets, asyncHandler(async (re
     },
     meta: nowMeta()
   });
+}));
+
+questionSheetRouter.get('/question-sheets/:id/questions.pdf', manageSheets, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const sheet = await loadSheet(query, id);
+  if (!sheet) throw new ApiError('NOT_FOUND', 'Lembar soal tidak ditemukan', 404);
+  const [questionRows, optionRows, statementRows] = await Promise.all([
+    query(
+      `SELECT q.id, q.stem, q.image_url, q.question_type
+       FROM question_sheet_questions qsq
+       JOIN questions q ON q.id = qsq.question_id
+       WHERE qsq.sheet_id = $1
+       ORDER BY qsq.position, q.id`,
+      [id]
+    ),
+    query(
+      `SELECT qo.question_id, qo.option_key, qo.content
+       FROM question_options qo
+       WHERE qo.question_id IN (
+         SELECT qsq.question_id FROM question_sheet_questions qsq WHERE qsq.sheet_id = $1
+       )
+       ORDER BY qo.question_id, qo.position, qo.option_key`,
+      [id]
+    ),
+    query(
+      `SELECT qs.question_id, qs.position, qs.statement_text
+       FROM question_statements qs
+       WHERE qs.question_id IN (
+         SELECT qsq.question_id FROM question_sheet_questions qsq WHERE qsq.sheet_id = $1
+       )
+       ORDER BY qs.question_id, qs.position`,
+      [id]
+    )
+  ]);
+  const questions = questionRows.rows.map((row, index) => ({
+    ...row,
+    id: Number(row.id),
+    number: index + 1
+  }));
+  const buffer = buildQuestionSheetPdf({
+    sheet,
+    questions,
+    optionsByQuestion: groupByQuestionId(optionRows.rows),
+    statementsByQuestion: groupByQuestionId(statementRows.rows)
+  });
+  return questionSheetPdfResponse(res, buffer, sheet);
 }));
 
 questionSheetRouter.get('/question-sheets/:id', manageSheets, asyncHandler(async (req, res) => {

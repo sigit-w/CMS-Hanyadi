@@ -496,7 +496,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 28 · Perubahan Terbaru</div>
+  <div class="kicker">Slide 27 · Perubahan Terbaru</div>
   <h2>Detail/Edit Soal, Subdomain &amp; Privasi Penilaian</h2>
   <div class="grid g2">
     <div class="card"><h4>Editor pertanyaan</h4><p>Field Pertanyaan memuat teks dan unggah gambar PNG/JPEG/WebP/GIF maks 5 MB dengan pratinjau. Teks boleh kosong bila gambar diunggah; backend memakai penanda <code>[Gambar soal]</code> agar tetap memenuhi constraint database. Tipe multi-jawaban memakai checkbox dengan minimal satu kunci benar yang disimpan di <code>correct_keys</code>.</p></div>
@@ -515,7 +515,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 29 · Peserta Tryout</div>
+  <div class="kicker">Slide 28 · Peserta Tryout</div>
   <h2>Identitas Peserta Terpisah dari User CMS</h2>
   <div class="grid g2">
     <div class="card"><h4>Tabel baru</h4><p><code>tryout_participants</code> menyimpan <code>nama</code>, <code>email</code> unik, <code>kelas</code> (int 1–100), <code>sekolah</code>, <code>password_hash</code> scrypt, status aktif, dan statistik login gagal. Email dipakai sebagai identitas login; contributor tidak lagi dibuat untuk peserta.</p></div>
@@ -530,7 +530,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 30 · Fase 6n–6s, REL-22 &amp; REL-23</div>
+  <div class="kicker">Slide 29 · Fase 6n–6s, REL-22 &amp; REL-23</div>
   <h2>Manajemen Bimbel, Tryout, Login Scoped, True-False &amp; CBT</h2>
   <div class="grid g2">
     <div class="card"><h4>Fase 6n — REL-16 GO</h4><p><b>Kelola Siswa</b> dan <b>Kelola Program Belajar</b> berpindah ke grup <b>Manajemen Bimbel</b> dengan rute <code>#/bimbel/siswa</code> dan <code>#/bimbel/program-belajar</code>. Rute lama tetap alias.</p></div>
@@ -550,7 +550,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 31 · Fase 6t–6x, REL-26–REL-30</div>
+  <div class="kicker">Slide 30 · Fase 6t–6x, REL-26–REL-30</div>
   <h2>Induk–Sesi, Laporan, Jenjang, Edit Tryout &amp; Ekspor Soal</h2>
   <div class="grid g2">
     <div class="card"><h4>REL-26 / REL-27 — Multi-mapel &amp; induk–sesi</h4><p>ADR-016/017: satu tryout memuat banyak sesi dan tiap sesi tepat satu mapel. Migrasi <code>029</code>/<code>030</code> mempertahankan slug lama, JWT, dan FK <code>session_id</code>; status turunan bukan kolom fisik.</p></div>
@@ -564,7 +564,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 32 · Fase 6y–6z, REL-31–REL-32</div>
+  <div class="kicker">Slide 31 · Fase 6y–6z, REL-31–REL-32</div>
   <h2>Grouping Tryout, Impor Terbatas &amp; Peserta Umum</h2>
   <div class="grid g2">
     <div class="card"><h4>REL-31 — Grouping &amp; URL sesi</h4><p>ADR-021: slug induk hanya grup administratif; URL peserta/login memakai slug sesi. Create tryout wajib minimal satu sesi dan lembar soal; JWT terikat <code>tryout_session_id</code>. Tanpa migrasi baru; regresi 199/199 dan commit <code>38af84a</code>.</p></div>
@@ -578,7 +578,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 33 · Fase 6aa, REL-33</div>
+  <div class="kicker">Slide 32 · Fase 6aa, REL-33</div>
   <h2>Jenjang Wajib pada Soal, Lembar, Tryout &amp; Program Belajar</h2>
   <div class="grid g2">
     <div class="card"><h4>Migrasi 034</h4><p>ADR-023 menambah <code>jenjang_id BIGINT NOT NULL</code> dengan FK ke <code>public.jenjang</code> pada <code>questions</code>, <code>question_sheets</code>, <code>tryout_events</code>, dan <code>program_belajar</code>. Baris lama di-backfill ke <code>SD</code> sebelum kolom menjadi wajib; <code>v_question_catalog</code> menyertakan <code>jenjang_kode</code>/<code>jenjang_nama</code>.</p></div>
@@ -592,7 +592,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 35 · Fase 6ab/6ac, REL-34 open · REL-35 GO</div>
+  <div class="kicker">Slide 33 · Fase 6ab/6ac, REL-34 open · REL-35 GO</div>
   <h2>Research Agent &amp; Alur Need Review Fase 6ac</h2>
   <div class="grid g2">
     <div class="card"><h4>Migrasi 035–037</h4><p><code>research_submissions</code> menampung draft sebelum publish; <code>research_query_config</code> menyimpan query, mapel/jenjang default, batas search, output token, dan siklus; <code>research_agent_usage</code> mencatat runs/searches/questions per bulan.</p></div>
@@ -606,7 +606,24 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 36 · Fase 6ab, Validasi OpenRouter</div>
+  <div class="kicker">Slide 34 · Fase 6ad, REL-36 target</div>
+  <h2>Detail Pemilih Soal, Unduh PDF Lembar &amp; Perapian PDF</h2>
+  <p class="sub">Ringkasan Fase 6ad berdasarkan <code>ADR-025</code> accepted. Gate <code>REL-36</code> <b>GO</b> 2026-11-30; narasi Fase 6ab/6ac tetap dipertahankan.</p>
+  <div class="grid g2">
+    <div class="card"><h4>Ruang lingkup &amp; gate</h4><p><code>ADR-025</code> menetapkan Fase 6ad di bawah target <code>REL-36</code>. <code>REL-35</code> tetap GO, <code>REL-34</code> tetap open dengan 16 deviasi lama, gate <code>REL-01…REL-35</code> tidak dibuka ulang, dan Fase 7 tetap dibatalkan.</p></div>
+    <div class="card"><h4>Detail pemilih soal</h4><p><code>GET /question-sheets/question-picker</code> menambah <code>difficulty</code>, <code>has_answer_key</code>, <code>source_type</code>, <code>source_label</code>, <code>usage_count</code>, dan <code>sheets</code>. Buat Lembar Soal memakai ringkasan satu baris yang sama dengan Daftar Soal: tipe · difficulty · kunci · sumber · pemakaian; <code>usage_count</code> hanya menghitung lembar aktif non-arsip.</p></div>
+    <div class="card"><h4>Unduh PDF per lembar</h4><p>Setiap baris Daftar Lembar Soal mendapat tombol <b>Unduh PDF</b> yang memanggil <code>GET /question-sheets/:id/questions.pdf</code>: satu file PDF per lembar, <code>application/pdf</code>, <code>Content-Disposition: attachment</code>, dan nama file berbasis slug. Frontend memakai <code>blobRequest()</code> yang sudah ada.</p></div>
+    <div class="card"><h4>Pemisahan kunci</h4><p>PDF lembar soal berisi soal tanpa kunci dan memakai <code>question_sheets.manage</code>. Ekspor tryout <code>soal + kunci</code> tetap berada di tryout dan dilindungi <code>tryout_questions.key_export</code>.</p></div>
+    <div class="card"><h4>Normalisator layout bersama</h4><p>PDF tryout <code>soal</code>, tryout <code>soal + kunci</code>, dan PDF lembar memakai satu normalisator untuk margin/padding, leading, page break, word-wrap, serta indentasi opsi/pernyataan. Blok kunci dan pembahasan tidak menempel; keputusan ADR-020 dipertahankan tanpa dependency PDF baru.</p></div>
+    <div class="card"><h4>Pembagian tugas</h4><p><code>BE-49</code> menyiapkan picker, endpoint PDF, layout, dan OpenAPI; <code>FE-46</code> merangkum picker serta tombol unduh; <code>QA-46</code> menguji dan meregresi; <code>DOC-17</code> menyelaraskan dokumentasi; <code>REL-36</code> menangani deploy, smoke test, dan gate.</p></div>
+    <div class="card"><h4>Pengujian QA-46</h4><p><code>Q6AD-01…Q6AD-08</code> lolos 8/8. Regresi penuh 230/246 dengan 16 deviasi lama dan 0 P0/P1 baru; cakupan mencakup field picker, marker ringkasan UI, respons 401/403 dan magic <code>%PDF</code>, larangan <code>Kunci jawaban:</code>/<code>Pembahasan:</code>, fixture teks panjang, regresi <code>Q6X-01…Q6X-04</code>, serta build/YAML/<code>git diff --check</code>.</p></div>
+    <div class="card"><h4>Batas perubahan</h4><p>Tanpa migrasi DB, library PDF baru, perubahan tryout, n8n, RBAC, atau alur <code>need_review</code>. Rollback <code>REL-36</code> ke <code>REL-35</code> lewat revert commit/build sebelumnya.</p></div>
+  </div>
+  <div class="note">Status: dokumen ADR, backlog, handoff, implementasi, QA-46, deploy, dan smoke test selesai. <code>REL-36</code> <b>GO</b> 2026-11-30; rollback memakai revert commit/build ke <code>REL-35</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Slide 35 · Fase 6ab, Validasi OpenRouter</div>
   <h2>Eksekusi Manual, Provider &amp; Perbaikan Prompt</h2>
   <div class="grid g2">
     <div class="card"><h4>Pergantian provider</h4><p>OpenAI berhenti karena <code>429 credit_balance_exhausted</code>; Gemini direct tertahan batas lokasi. Workflow tetap memakai endpoint OpenAI-compatible, sehingga cukup mengarahkan <code>LLM_BASE_URL</code> ke <code>https://openrouter.ai/api/v1</code>.</p></div>
@@ -620,7 +637,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 37 · Penutup</div>
+  <div class="kicker">Slide 36 · Penutup</div>
   <h2>Sumber Data &amp; Batasan Laporan</h2>
   <div class="grid g2">
     <div class="card"><h4>Sumber utama</h4><p><code>/opt/hanyadi-vo</code> (dashboard, API, migrasi, backup, docs) · <code>/opt/virtual-office-bank-soal</code> (agen, backend, frontend, tryout, QA) · <code>/etc/nginx</code> · <code>/etc/systemd/system</code> · PostgreSQL cluster 16/main · <code>/home/n8n</code>.</p></div>
@@ -635,7 +652,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 
 <nav id="nav">
   <button id="prev">← Sebelumnya</button>
-  <span id="counter">1 / 35</span>
+  <span id="counter">1 / 36</span>
   <button id="next">Berikutnya →</button>
 </nav>
 

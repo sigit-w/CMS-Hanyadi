@@ -1,11 +1,12 @@
 const PDF_FONT = 'F1';
 const PDF_PAGE_WIDTH = 595;
 const PDF_PAGE_HEIGHT = 842;
-const PDF_MARGIN = 42;
+const PDF_MARGIN = 48;
 const PDF_FONT_SIZE = 10;
 const PDF_LEADING = 14;
 const PDF_MAX_CHARS = 88;
-const PDF_LINES_PER_PAGE = 50;
+const PDF_INDENT = 3;
+const PDF_LINES_PER_PAGE = Math.floor((PDF_PAGE_HEIGHT - 2 * PDF_MARGIN) / PDF_LEADING);
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -43,20 +44,21 @@ function pdfEscape(text) {
 function wrapText(text, maxChars = PDF_MAX_CHARS) {
   const source = latin1(text).replace(/\s+/g, ' ').trim();
   if (!source) return ['-'];
+  const width = Math.max(12, Math.floor(maxChars));
   const words = source.split(' ');
   const lines = [];
   let line = '';
   for (const word of words) {
-    if (word.length > maxChars) {
+    if (word.length > width) {
       if (line) lines.push(line);
       line = '';
-      for (let index = 0; index < word.length; index += maxChars) {
-        lines.push(word.slice(index, index + maxChars));
+      for (let index = 0; index < word.length; index += width) {
+        lines.push(word.slice(index, index + width));
       }
       continue;
     }
     const candidate = line ? `${line} ${word}` : word;
-    if (candidate.length <= maxChars) {
+    if (candidate.length <= width) {
       line = candidate;
     } else {
       lines.push(line);
@@ -68,14 +70,38 @@ function wrapText(text, maxChars = PDF_MAX_CHARS) {
 }
 
 function pushLines(lines, text, options = {}) {
-  const { bold = false, indent = 0 } = options;
-  const prefix = bold ? '' : '';
-  for (const line of wrapText(text)) lines.push(`${prefix}${' '.repeat(indent)}${line}`);
+  const { indent = 0 } = options;
+  const prefix = ' '.repeat(indent);
+  for (const line of wrapText(text, PDF_MAX_CHARS - indent)) lines.push(`${prefix}${line}`);
+}
+
+function normalizePdfLines(linesInput) {
+  return linesInput.flatMap((line) => {
+    const source = latin1(line);
+    if (!source.trim()) return [''];
+    const indent = source.length - source.trimStart().length;
+    const wrapped = [];
+    pushLines(wrapped, source, { indent });
+    return wrapped;
+  });
+}
+
+function paginateLines(lines) {
+  if (lines.length === 0) return [['']];
+  const pages = [];
+  for (let index = 0; index < lines.length; index += PDF_LINES_PER_PAGE) {
+    const pageLines = lines.slice(index, index + PDF_LINES_PER_PAGE);
+    while (pageLines.length > 1 && pageLines[pageLines.length - 1] === '') pageLines.pop();
+    while (pages.length > 0 && pageLines[0] === '') pageLines.shift();
+    pages.push(pageLines);
+  }
+  return pages;
 }
 
 function buildPdf(linesInput) {
-  const lines = linesInput.map((line) => latin1(line).slice(0, 120));
-  const pageCount = Math.max(1, Math.ceil(lines.length / PDF_LINES_PER_PAGE));
+  const lines = normalizePdfLines(linesInput);
+  const pages = paginateLines(lines);
+  const pageCount = pages.length;
   const objects = [];
   const pageIds = [];
   const contentIds = [];
@@ -97,7 +123,7 @@ function buildPdf(linesInput) {
   );
 
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
-    const pageLines = lines.slice(pageIndex * PDF_LINES_PER_PAGE, (pageIndex + 1) * PDF_LINES_PER_PAGE);
+    const pageLines = pages[pageIndex];
     const commands = [
       'BT',
       `/${PDF_FONT} ${PDF_FONT_SIZE} Tf`,
@@ -143,7 +169,7 @@ function dosDateTime(date = new Date()) {
   };
 }
 
-function safeZipName(value) {
+function safeFileName(value) {
   return latin1(String(value ?? 'soal'))
     .replace(/[\\/:*?"<>|]+/g, '-')
     .replace(/\s+/g, '-')
@@ -209,38 +235,41 @@ function buildZip(entries) {
 }
 
 function sheetHeader(sheet, mapel) {
-  return [
-    `Nama lembar soal: ${sheet?.name || '-'}`,
-    `Kode lembar soal: ${sheet?.code || '-'}`,
-    `Mapel: ${mapel?.name || mapel?.code || '-'} (${mapel?.code || '-'})`,
-    `Keterangan: ${sheet?.description || '-'}`
-  ];
+  const lines = [];
+  pushLines(lines, `Nama lembar soal: ${sheet?.name || '-'}`);
+  pushLines(lines, `Kode lembar soal: ${sheet?.code || '-'}`);
+  pushLines(lines, `Mapel: ${mapel?.name || mapel?.code || '-'} (${mapel?.code || '-'})`);
+  pushLines(lines, `Keterangan: ${sheet?.description || '-'}`);
+  return lines;
 }
 
 function questionLines(question, includeKeys, options, answerKey, statements, correctKeys) {
-  const lines = [
-    `Soal ${question.number}. [${question.question_type}] ${question.stem}`,
-    ...(question.image_url ? [`Gambar: ${question.image_url}`] : [])
-  ];
+  const lines = [];
+  pushLines(lines, `Soal ${question.number}. [${question.question_type}] ${question.stem}`);
+  if (question.image_url) pushLines(lines, `Gambar: ${question.image_url}`);
   if (question.question_type === 'true_false') {
     for (const statement of statements) {
-      lines.push(`   ${statement.position}. ${statement.statement_text}`);
-      if (includeKeys) lines.push(`      Kunci: ${statement.is_correct ? 'Benar' : 'Salah'}`);
+      pushLines(lines, `${statement.position}. ${statement.statement_text}`, { indent: PDF_INDENT });
+      if (includeKeys) {
+        pushLines(lines, `Kunci: ${statement.is_correct ? 'Benar' : 'Salah'}`, { indent: PDF_INDENT * 2 });
+      }
     }
   } else {
     for (const option of options) {
-      lines.push(`   ${option.option_key}. ${option.content}`);
+      pushLines(lines, `${option.option_key}. ${option.content}`, { indent: PDF_INDENT });
     }
   }
   if (includeKeys) {
     const keys = correctKeys.length > 0
       ? correctKeys
       : [answerKey?.correct_option_key || answerKey?.answer_text || '-'];
-    lines.push(`Kunci jawaban: ${keys.join(', ')}`);
-    if (answerKey?.explanation) lines.push(`Pembahasan: ${answerKey.explanation}`);
+    pushLines(lines, `Kunci jawaban: ${keys.join(', ')}`);
+    if (answerKey?.explanation) pushLines(lines, `Pembahasan: ${answerKey.explanation}`);
     if (statements.some((statement) => statement.explanation)) {
       for (const statement of statements) {
-        if (statement.explanation) lines.push(`Pembahasan pernyataan ${statement.position}: ${statement.explanation}`);
+        if (statement.explanation) {
+          pushLines(lines, `Pembahasan pernyataan ${statement.position}: ${statement.explanation}`);
+        }
       }
     }
   }
@@ -287,10 +316,20 @@ export function buildQuestionsZip({ event, sessionData, includeKeys }) {
       ));
       lines.push('');
     }
-    const name = safeZipName(`${event.slug || event.name}-${session.slug || session.name}-${variant}.pdf`);
+    const name = safeFileName(`${event.slug || event.name}-${session.slug || session.name}-${variant}.pdf`);
     return { name, data: buildPdf(lines) };
   });
   return buildZip(entries);
+}
+
+export function groupByQuestionId(rows) {
+  const grouped = new Map();
+  for (const row of rows) {
+    const id = Number(row.question_id);
+    if (!grouped.has(id)) grouped.set(id, []);
+    grouped.get(id).push(row);
+  }
+  return grouped;
 }
 
 export async function loadSessionExportData(query, sessionIds) {
@@ -354,21 +393,11 @@ export async function loadSessionExportData(query, sessionIds) {
     if (!sheetsBySession.has(id)) sheetsBySession.set(id, []);
     sheetsBySession.get(id).push(row);
   }
-  const optionsByQuestion = new Map();
-  for (const row of optionRows.rows) {
-    const id = Number(row.question_id);
-    if (!optionsByQuestion.has(id)) optionsByQuestion.set(id, []);
-    optionsByQuestion.get(id).push(row);
-  }
+  const optionsByQuestion = groupByQuestionId(optionRows.rows);
   const answerKeysByQuestion = new Map(
     keyRows.rows.map((row) => [Number(row.question_id), row])
   );
-  const statementsByQuestion = new Map();
-  for (const row of statementRows.rows) {
-    const id = Number(row.question_id);
-    if (!statementsByQuestion.has(id)) statementsByQuestion.set(id, []);
-    statementsByQuestion.get(id).push(row);
-  }
+  const statementsByQuestion = groupByQuestionId(statementRows.rows);
   const questionsBySession = new Map();
   for (const row of questionRows.rows) {
     const id = Number(row.session_id);
@@ -394,7 +423,7 @@ export async function loadSessionExportData(query, sessionIds) {
 }
 
 export function zipFilename(event, includeKeys) {
-  return `${safeZipName(event.slug || event.name)}-${includeKeys ? 'soal-dan-kunci' : 'soal'}.zip`;
+  return `${safeFileName(event.slug || event.name)}-${includeKeys ? 'soal-dan-kunci' : 'soal'}.zip`;
 }
 
 export function zipResponse(res, buffer, event, includeKeys) {
@@ -407,4 +436,34 @@ export function zipResponse(res, buffer, event, includeKeys) {
   return res.send(buffer);
 }
 
-export const exportHelpers = { buildPdf, buildZip, crc32 };
+export function buildQuestionSheetPdf({ sheet, questions, optionsByQuestion, statementsByQuestion }) {
+  const lines = [...sheetHeader(sheet, { code: sheet?.mapel_code, name: sheet?.mapel_name }), ''];
+  for (const question of questions) {
+    lines.push(...questionLines(
+      question,
+      false,
+      optionsByQuestion.get(question.id) ?? [],
+      null,
+      statementsByQuestion.get(question.id) ?? [],
+      []
+    ));
+    lines.push('');
+  }
+  return buildPdf(lines);
+}
+
+export function questionSheetPdfFilename(sheet) {
+  return `${safeFileName(sheet?.slug ?? sheet?.code ?? sheet?.name ?? 'lembar-soal')}.pdf`;
+}
+
+export function questionSheetPdfResponse(res, buffer, sheet) {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${questionSheetPdfFilename(sheet)}"`);
+  res.setHeader('Content-Length', String(buffer.length));
+  return res.send(buffer);
+}
+
+export const exportHelpers = {
+  buildPdf, buildZip, crc32, wrapText, pushLines, sheetHeader, questionLines,
+  safeFileName, paginateLines
+};

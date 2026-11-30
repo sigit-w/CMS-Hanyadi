@@ -170,6 +170,7 @@ export const createQuestionSheet = (payload) =>
 export const updateQuestionSheet = (id, payload) =>
   request(`/question-sheets/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
 export const deleteQuestionSheet = (id) => request(`/question-sheets/${id}`, { method: 'DELETE' });
+export const downloadQuestionSheetPdf = (id) => blobRequest(`/question-sheets/${id}/questions.pdf`);
 export const getSiswa = (params) => request(withQuery('/siswa', params));
 export const getParticipants = (params) => request(withQuery('/participants', params));
 export const getParticipantDetail = (id) => request(`/participants/${id}/detail`);

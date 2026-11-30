@@ -588,3 +588,20 @@ Pemeriksaan awal 2026-11-30: `backend-agent/src/validate.js:6` memakai `true_fal
 | REL-35 | Release | P0 | done / GO | QA-45, DOC-16 | Deploy 2026-11-30: migrasi `038`, bundle CMS `index-BQrbss34.js`, aset tryout `app.js?v=24`, workflow n8n `researchAgentNeedReview` versi `7d6fd598` aktif; health API/presentation/n8n `200`; 16 deviasi lama diterima pemilik; rollback ke `REL-34` |
 
 Catatan PM 2026-11-30: Tujuh handoff diterbitkan dan Fase 6ac telah dirilis. Migrasi `038` terpasang dengan backup `/tmp/opencode/phase6ac-pre-migration.dump`; backend, presentation, dan n8n sehat (`200`); workflow `researchAgentNeedReview` sudah dipublish ulang dengan prompt 6 tipe dan label “Benar/Salah (1 Jawaban)”; CMS memakai bundle `index-BQrbss34.js` dan tryout `app.js?v=24`. QA `Q6AC` 10/10 lolos; regresi penuh 222/238 dengan 16 deviasi lama dan 0 P0/P1 baru. Pemilik menerima deviasi tersebut untuk rilis ini, sehingga gate `REL-35` **GO** dengan rollback ke `REL-34`; gate `REL-34` tetap open sampai deviasi lama ditutup, `REL-01…REL-33` tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Perubahan di-commit dan di-push ke `origin/main`.
+
+## Fase 6ad — Detail Pemilih Soal, Unduh PDF Lembar Soal & Perapian PDF — 2026-11-30
+
+Pemilik meminta tiga hal: (1) saat Buat Lembar Soal, pilihan soal menampilkan detail seperti Daftar Soal (`Esai · medium · kunci: ada · sumber: manual · pemakaian: 0 lembar aktif`), (2) tombol download pada setiap baris lembar soal dengan hasil file PDF, dan (3) rapikan padding/margin pada semua PDF hasil download `soal` dan `soal + kunci`. Keputusan ada di `pm-agent/decisions/ADR-025-detail-pemilihan-soal-dan-ekspor-pdf-lembar.md`; requirement R1–R8, AC, dan breakdown ada di `pm-agent/tasks/phase6ad-backlog.md`.
+
+Klarifikasi PM 2026-11-30: format ringkasan mengikuti `Dashboard.jsx:445`, sehingga `sumber` memakai fallback `source_type ?? 'manual'` dan `kunci` memakai `has_answer_key`. Lineage `n8n` yang akurat dan kunci dari `question_statements` tidak masuk Fase 6ad. Tombol unduh lembar soal menghasilkan satu PDF soal tanpa kunci; kunci tetap berada pada ekspor tryout yang dilindungi `tryout_questions.key_export`. Tidak ada perubahan ke tryout, n8n, skema DB, RBAC, atau alur `need_review`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-34 | PM | P1 | done | - | ADR-025, backlog Fase 6ad, status board, README, dan lima handoff diterbitkan |
+| BE-49 | Backend | P0 | done | PM-34 | Enrichment picker `usage_count`/`sheets`, endpoint `GET /question-sheets/:id/questions.pdf`, normalisasi layout PDF, OpenAPI |
+| FE-46 | Frontend | P0 | done | BE-49 (kontrak) | Ringkasan detail di pemilih soal dan tombol **Unduh PDF** per baris lembar via `blobRequest()` |
+| QA-46 | QA | P0 | done | BE-49, FE-46 | `Q6AD-01…Q6AD-08` 8/8 lolos; regresi penuh 230/246 dengan 16 deviasi lama dan 0 P0/P1 baru |
+| DOC-17 | Dokumentasi | P1 | done | BE-49, QA-46 | OpenAPI, README backend, laporan sistem, status board, dan README PM tersinkron |
+| REL-36 | Release | P0 | done / GO | QA-46, DOC-17 | Deploy 2026-11-30: build `index-BXmMYhPm.js`, API direstart, health 200, smoke 8/8; rollback ke `REL-35` via revert commit/build |
+
+Catatan PM 2026-11-30: Handoff Fase 6ad diterbitkan ke Backend, Frontend, QA, Dokumentasi, dan Release. Gate `REL-35` tetap GO, `REL-34` tetap open karena 16 deviasi lama, dan `REL-36` masih target. Baseline QA yang harus dipertahankan adalah 222/238 dengan 0 P0/P1 baru. Hasil terkini: `Q6AD-01…Q6AD-08` 8/8 lolos dan regresi penuh 230/246; 16 kegagalan yang tersisa adalah deviasi lama `S-31`, `S-02`, `L-01`, `Q6V-01`, `Q6V-04`, `Q6X-01…Q6X-04`, `Q6Y-01…Q6Y-05`, `Q6Z-02`, `Q6Z-03`, tanpa P0/P1 baru. Tidak ada handoff ke Tryout atau n8n karena tidak ada perubahan pada kedua area tersebut. Gate `REL-36` **GO** 2026-11-30 setelah build produksi, restart backend, smoke test 8/8, health API/presentation/CMS/tryout/n8n `200`, dan aset CMS `index-BXmMYhPm.js` ter-serve; perubahan di-commit dan di-push ke `origin/main`.

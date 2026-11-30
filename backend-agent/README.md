@@ -146,6 +146,12 @@ Satu worksheet bernama `Laporan Tryout`:
 - `GET /api/v1/tryouts/{id}/questions.zip` memakai permission `tryouts.manage`; `GET /api/v1/tryouts/{id}/questions-with-keys.zip` memakai permission baru `tryout_questions.key_export` dari migrasi `032`. Keduanya mengembalikan satu `application/zip` per klik, berisi satu PDF per sesi tryout.
 - PDF dibangkitkan internal oleh `backend-agent/src/tryoutExport.js` tanpa dependency baru. Setiap PDF memuat `nama lembar soal`, `kode lembar soal`, `mapel`, dan `keterangan`; varian kunci juga menyertakan kunci jawaban dari `question_options.is_correct`. File tidak pernah membocorkan kunci pada varian `questions.zip`.
 
+## Kontrak Fase 6ad (ADR-025) — Ringkasan Picker dan PDF Lembar Soal
+
+- `GET /api/v1/question-sheets/question-picker` mengembalikan field `difficulty`, `has_answer_key`, `source_type`, `source_label`, `usage_count`, dan `sheets` dari `attachQuestionSheets()`. `usage_count` dan `sheets` hanya menghitung lembar aktif non-arsip; filter, `total`, dan pagination tetap berasal dari query yang sama.
+- `GET /api/v1/question-sheets/{id}/questions.pdf` memakai permission `question_sheets.manage` dan menghasilkan satu file langsung dengan `Content-Type: application/pdf` serta `Content-Disposition: attachment; filename="<slug/kode/nama lembar>.pdf"`. Karena skema tidak memiliki `slug`, nama file memakai `code` lembar lalu fallback `name`. Isi PDF hanya header lembar dan soal berurutan; tidak ada `Kunci jawaban:` maupun `Pembahasan:`.
+- `backend-agent/src/tryoutExport.js` memakai helper renderer yang sama untuk PDF tryout `soal`, tryout `soal + kunci`, dan PDF lembar soal: margin, leading, word-wrap, page break, serta indentasi opsi/pernyataan. Pengemasan ZIP dan permission `tryout_questions.key_export` tidak berubah; tidak ada dependency PDF/ZIP baru.
+
 ## Kontrak Fase 6z (ADR-022) — Daftar Soal, Impor CSV/XLSX, dan Peserta Umum
 
 - `GET /api/v1/questions` dan `GET /api/v1/questions/{id}` mengembalikan `usage_count` berupa jumlah lembar soal aktif yang memuat soal tersebut. Lembar terarsip atau dihapus tidak dihitung.
