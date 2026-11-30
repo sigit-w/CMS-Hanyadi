@@ -60,6 +60,7 @@ export default function PesertaManagement() {
   const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
+  const editingParticipant = participants.find((participant) => participant.id === editingId);
 
   async function load() {
     const [participantData, programData, jenjangData] = await Promise.all([
@@ -298,66 +299,22 @@ export default function PesertaManagement() {
               <TableBody>
                 {participants.map((participant) => (
                   <TableRow key={participant.id}>
-                    <TableCell>
-                      {editingId === participant.id ? (
-                        <Input value={editValues.nama} maxLength={128}
-                          onChange={(e) => setEditValues({ ...editValues, nama: e.target.value })} />
-                      ) : participant.nama}
-                    </TableCell>
+                    <TableCell>{participant.nama}</TableCell>
                     <TableCell>
                       <CredentialCopy name={participant.nama} username={participant.username} secret={participant.password_plain || participant.pin_plain} label="Password" />
                     </TableCell>
                     <TableCell>
-                      {editingId === participant.id ? (
-                        <SelectNative value={editValues.jenjang_id}
-                          onChange={(e) => setEditValues({ ...editValues, jenjang_id: e.target.value })}>
-                          <option value="">Tanpa jenjang</option>
-                          {jenjangs.map((jenjang) => (
-                            <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
-                          ))}
-                        </SelectNative>
-                      ) : participant.jenjang_kode
+                      {participant.jenjang_kode
                         ? `${participant.jenjang_kode} — ${participant.jenjang_nama || ''}`.trim()
                         : '-'}
                     </TableCell>
+                    <TableCell>{participant.email}</TableCell>
                     <TableCell>
-                      {editingId === participant.id ? (
-                        <Input type="email" value={editValues.email}
-                          onChange={(e) => setEditValues({ ...editValues, email: e.target.value.toLowerCase() })} />
-                      ) : participant.email}
+                      {participant.program_belajar_name ?? programName(programs, participant.program_belajar_id)}
                     </TableCell>
-                    <TableCell>
-                      {editingId === participant.id ? (
-                        <SelectNative value={editValues.program_belajar_id}
-                          onChange={(e) => setEditValues({ ...editValues, program_belajar_id: e.target.value })}>
-                          <option value="">Tanpa program</option>
-                          {programs.map((program) => (
-                            <option key={program.id} value={program.id}>
-                              {program.name} — Kelas {program.kelas}
-                            </option>
-                          ))}
-                        </SelectNative>
-                      ) : participant.program_belajar_name ?? programName(programs, participant.program_belajar_id)}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === participant.id ? (
-                        <Input type="tel" maxLength={20} value={editValues.wa_orang_tua}
-                          placeholder="081234567890"
-                          onChange={(e) => setEditValues({ ...editValues, wa_orang_tua: e.target.value })} />
-                      ) : participant.wa_orang_tua || '—'}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === participant.id ? (
-                        <Input type="number" min={1} max={100} value={editValues.kelas}
-                          onChange={(e) => setEditValues({ ...editValues, kelas: e.target.value })} />
-                      ) : participant.kelas || '—'}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === participant.id ? (
-                        <Input maxLength={255} value={editValues.sekolah}
-                          onChange={(e) => setEditValues({ ...editValues, sekolah: e.target.value })} />
-                      ) : participant.sekolah || '—'}
-                    </TableCell>
+                    <TableCell>{participant.wa_orang_tua || '—'}</TableCell>
+                    <TableCell>{participant.kelas || '—'}</TableCell>
+                    <TableCell>{participant.sekolah || '—'}</TableCell>
                     <TableCell>
                       <Badge variant={participant.is_active ? 'default' : 'secondary'}>
                         {participant.is_active ? 'Aktif' : 'Nonaktif'}
@@ -385,13 +342,6 @@ export default function PesertaManagement() {
                                 }}>Batal</Button>
                             </div>
                           </div>
-                        ) : editingId === participant.id ? (
-                          <>
-                            <Button type="button" size="sm" disabled={saving}
-                              onClick={() => handleUpdate(participant)}>Simpan</Button>
-                            <Button type="button" size="sm" variant="outline"
-                              onClick={() => setEditingId(null)}>Batal</Button>
-                          </>
                         ) : (
                           <>
                             <Button type="button" size="sm" variant="outline"
@@ -432,6 +382,69 @@ export default function PesertaManagement() {
         </CardContent>
       </Card>
 
+      <Dialog open={Boolean(editingParticipant)} onClose={() => setEditingId(null)}
+        title={`Ubah Siswa ${editingParticipant?.nama ?? ''}`}>
+        {editingParticipant && (
+          <form className="space-y-4" onSubmit={(event) => {
+            event.preventDefault();
+            handleUpdate(editingParticipant);
+          }}>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-siswa-nama">Nama</Label>
+                <Input id="edit-siswa-nama" maxLength={128} value={editValues.nama}
+                  onChange={(e) => setEditValues({ ...editValues, nama: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-siswa-email">Email / Username</Label>
+                <Input id="edit-siswa-email" type="email" value={editValues.email}
+                  onChange={(e) => setEditValues({ ...editValues, email: e.target.value.toLowerCase() })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-siswa-jenjang">Jenjang</Label>
+                <SelectNative id="edit-siswa-jenjang" value={editValues.jenjang_id}
+                  onChange={(e) => setEditValues({ ...editValues, jenjang_id: e.target.value })}>
+                  <option value="">Tanpa jenjang</option>
+                  {jenjangs.map((jenjang) => (
+                    <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
+                  ))}
+                </SelectNative>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-siswa-program">Program Belajar</Label>
+                <SelectNative id="edit-siswa-program" value={editValues.program_belajar_id}
+                  onChange={(e) => setEditValues({ ...editValues, program_belajar_id: e.target.value })}>
+                  <option value="">Tanpa program</option>
+                  {programs.map((program) => (
+                    <option key={program.id} value={program.id}>{program.name} — Kelas {program.kelas}</option>
+                  ))}
+                </SelectNative>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-siswa-wa">No. WA Orang Tua</Label>
+                <Input id="edit-siswa-wa" type="tel" maxLength={20} placeholder="081234567890"
+                  value={editValues.wa_orang_tua}
+                  onChange={(e) => setEditValues({ ...editValues, wa_orang_tua: e.target.value })} />
+                <p className="text-xs text-muted-foreground">Password default akan mengikuti nomor ini.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-siswa-kelas">Kelas</Label>
+                <Input id="edit-siswa-kelas" type="number" min={1} max={100} value={editValues.kelas}
+                  onChange={(e) => setEditValues({ ...editValues, kelas: e.target.value })} />
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="edit-siswa-sekolah">Sekolah</Label>
+                <Input id="edit-siswa-sekolah" maxLength={255} value={editValues.sekolah}
+                  onChange={(e) => setEditValues({ ...editValues, sekolah: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditingId(null)}>Batal</Button>
+              <Button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
       <Dialog open={Boolean(detailParticipant)} onClose={() => setDetailParticipant(null)} title="Detail Siswa">
         {detailParticipant && (
           <div className="space-y-2 text-sm">

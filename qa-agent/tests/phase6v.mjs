@@ -384,7 +384,7 @@ test('Q6V-04 struktur XLSX dua level, grup mapel, statistik, dan tanpa kunci', a
 
   ['MAKSIMAL', 'MINIMAL', 'RATA-RATA'].forEach((label, statIndex) => {
     const row = sheet.getRow(notesRow.number + statIndex);
-    assert.equal(cellText(row.getCell(2)), label);
+    assert.equal(cellText(row.getCell(5)), label);
     scoreColumns.forEach((column, groupIndex) => {
       const values = scoreValues[groupIndex];
       const expected = statIndex === 0

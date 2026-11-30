@@ -11,6 +11,9 @@ const ROOT = '/opt/virtual-office-bank-soal';
 const TRYOUT_PAGE = `${ROOT}/frontend-agent/src/pages/TryoutManagement.jsx`;
 const PARTICIPANTS_PAGE = `${ROOT}/frontend-agent/src/pages/TryoutParticipantsPage.jsx`;
 const PROSPEKTUS_PAGE = `${ROOT}/frontend-agent/src/pages/ProspektusManagement.jsx`;
+const REPORT_PAGE = `${ROOT}/frontend-agent/src/pages/TryoutReport.jsx`;
+const COMBOBOX = `${ROOT}/frontend-agent/src/components/ui/combobox.jsx`;
+const SELECT_NATIVE = `${ROOT}/frontend-agent/src/components/ui/select-native.jsx`;
 const APP = `${ROOT}/frontend-agent/src/App.jsx`;
 const SISWA_PAGE = `${ROOT}/frontend-agent/src/pages/PesertaManagement.jsx`;
 const DIST = `${ROOT}/frontend-agent/dist/assets`;
@@ -302,10 +305,31 @@ test('PR-06 prospek draft Umum dan menu Prospektus benar', async () => {
   const prospektusPage = readFileSync(PROSPEKTUS_PAGE, 'utf8');
   assert.ok(prospektusPage.includes('getProspektus'));
   assert.ok(prospektusPage.includes('Klik baris untuk melihat detail dan mendaftarkannya sebagai siswa.'));
+  assert.ok(prospektusPage.includes('prospektus-filter-status'));
+  assert.ok(prospektusPage.includes('Semua status'));
+  assert.ok(prospektusPage.includes("statusFilter === 'bergabung'"));
+
+  const reportPage = readFileSync(REPORT_PAGE, 'utf8');
+  assert.ok(reportPage.includes('flex flex-wrap items-start justify-between gap-4'));
+  assert.ok(reportPage.includes('Unduh Excel'));
+  assert.ok(reportPage.indexOf('Unduh Excel') < reportPage.indexOf('Filter Laporan Tryout'));
+  assert.ok(reportPage.includes('allowFreeText'));
+  assert.ok(!reportPage.includes('w-full max-w-xs'));
+  assert.ok(!reportPage.includes('Unduh Laporan</CardTitle>'));
+
+  const comboBox = readFileSync(COMBOBOX, 'utf8');
+  const selectNative = readFileSync(SELECT_NATIVE, 'utf8');
+  assert.ok(comboBox.includes('allowFreeText'));
+  assert.ok(comboBox.includes('stopPropagation'));
+  assert.ok(selectNative.includes("from '@/components/ui/combobox'"));
+  assert.ok(!selectNative.includes('<select'));
 
   const siswaPage = readFileSync(SISWA_PAGE, 'utf8');
   assert.ok(siswaPage.includes('Kelola Siswa'));
   assert.ok(!siswaPage.includes('Kelola Siswa Tryout'));
+  assert.ok(siswaPage.includes('Ubah Siswa '));
+  assert.ok(siswaPage.includes('Simpan Perubahan'));
+  assert.ok(!siswaPage.includes('editingId === participant.id'));
 });
 
 test('PR-07 dokumentasi dan regresi siap', async () => {

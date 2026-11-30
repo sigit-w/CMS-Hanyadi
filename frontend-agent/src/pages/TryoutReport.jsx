@@ -153,11 +153,16 @@ export default function TryoutReport() {
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Laporan Tryout</h1>
-        <p className="text-sm text-muted-foreground">
-          Sesi tryout dan rekap jumlah benar, salah, serta skor per siswa dan mapel.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Laporan Tryout</h1>
+          <p className="text-sm text-muted-foreground">
+            Sesi tryout dan rekap jumlah benar, salah, serta skor per siswa dan mapel.
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={() => setDownloadOpen(true)}>
+          Unduh Excel
+        </Button>
       </div>
       <Card>
         <CardHeader><CardTitle className="text-base">Filter Laporan Tryout</CardTitle></CardHeader>
@@ -171,6 +176,7 @@ export default function TryoutReport() {
                 onChange={setSearch}
                 options={tryoutOptions}
                 placeholder="Cari tryout"
+                allowFreeText
               />
             </div>
             <div className="space-y-1.5">
@@ -203,18 +209,6 @@ export default function TryoutReport() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Unduh Laporan</CardTitle></CardHeader>
-        <CardContent>
-          <Button type="button" variant="outline" onClick={() => setDownloadOpen(true)}>
-            Unduh Excel
-          </Button>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Pilih tryout di popup unduhan. Filter jenjang dan sesi tetap diterapkan.
-          </p>
-        </CardContent>
-      </Card>
-
       <Dialog open={downloadOpen} onClose={() => setDownloadOpen(false)} title="Unduh Laporan Tryout">
         <div className="space-y-4">
           <div className="space-y-1.5">
@@ -225,6 +219,7 @@ export default function TryoutReport() {
               onChange={setDownloadTryout}
               options={tryoutOptions}
               placeholder="Cari tryout"
+              allowFreeText
             />
           </div>
           <div className="flex justify-end gap-2">

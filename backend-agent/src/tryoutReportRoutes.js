@@ -257,7 +257,7 @@ export function buildTryoutReportWorkbook({ titleName, jenjangTitle, reportDateV
 
   ['MAKSIMAL', 'MINIMAL', 'RATA-RATA'].forEach((label, index) => {
     const row = notesStart + index;
-    const labelCell = sheet.getCell(row, 2);
+    const labelCell = sheet.getCell(row, 5);
     labelCell.value = label;
     styleReportCell(labelCell, {
       font: reportFont('Arial', 10, true),

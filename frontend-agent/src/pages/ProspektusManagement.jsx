@@ -39,6 +39,7 @@ export default function ProspektusManagement() {
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [jenjangFilter, setJenjangFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useToastedState('error');
@@ -69,6 +70,8 @@ export default function ProspektusManagement() {
   useEffect(() => { load(); }, [jenjangFilter]);
 
   const visible = items.filter((item) => {
+    if (statusFilter === 'bergabung' && !item.bergabung) return false;
+    if (statusFilter === 'prospek' && item.bergabung) return false;
     const term = search.trim().toLowerCase();
     return !term
       || item.nama.toLowerCase().includes(term)
@@ -145,6 +148,13 @@ export default function ProspektusManagement() {
               {jenjangs.map((jenjang) => (
                 <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
               ))}
+            </SelectNative>
+            <SelectNative id="prospektus-filter-status" aria-label="Filter status peserta umum"
+              className="w-full sm:w-36" value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="">Semua status</option>
+              <option value="prospek">Prospek</option>
+              <option value="bergabung">Bergabung</option>
             </SelectNative>
             <Badge variant="secondary" className="h-9 shrink-0 px-3 sm:ml-auto">{visible.length} data</Badge>
           </div>
