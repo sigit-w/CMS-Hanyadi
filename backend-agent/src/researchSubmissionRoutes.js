@@ -10,7 +10,9 @@ export const researchSubmissionRouter = Router();
 const nowMeta = () => ({ ts: new Date().toISOString() });
 const canReview = authorize('questions.review');
 const canCreate = authorize('research_submissions.create');
+const canCreateDraft = authorize('questions.create');
 const RESEARCH_STATUSES = ['need_review', 'approved', 'rejected'];
+const IMAGE_FIELD_NAMES = ['image', 'image_url', 'imageUrl', 'file', 'files'];
 
 const SUBMISSION_SELECT = `
   SELECT rs.id, rs.status, rs.source_system, rs.external_ref, rs.source_url, rs.stem,
@@ -43,6 +45,42 @@ function optionalObject(value, field) {
   return value;
 }
 
+function rejectImagePayload(req, parsedBody = null) {
+  const isMultipart = typeof req.is === 'function' && req.is('multipart/form-data');
+  if (isMultipart || req.file || req.files) {
+    throw new ApiError(
+      'IMAGE_UPLOAD_NOT_SUPPORTED',
+      'Draft manual tidak menerima gambar/file; kirim JSON tanpa payload gambar',
+      400
+    );
+  }
+  for (const source of [req.body, parsedBody]) {
+    if (source && typeof source === 'object'
+      && IMAGE_FIELD_NAMES.some((field) => source[field] !== undefined)) {
+      throw new ApiError(
+        'IMAGE_UPLOAD_NOT_SUPPORTED',
+        'Draft manual tidak menerima gambar/file; kirim JSON tanpa payload gambar',
+        400
+      );
+    }
+  }
+}
+
+function parseDraftBody(body) {
+  const source = body ?? {};
+  if (typeof source.payload !== 'string') return source;
+  let parsed;
+  try {
+    parsed = JSON.parse(source.payload);
+  } catch {
+    throw new ApiError('VALIDATION_ERROR', 'Payload draft tidak valid');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ApiError('VALIDATION_ERROR', 'Payload draft harus berupa objek');
+  }
+  return { ...source, ...parsed };
+}
+
 async function resolveRefs(client, data) {
   const run = client?.query ? client.query.bind(client) : query;
   const [mapel, jenjang] = await Promise.all([
@@ -56,6 +94,27 @@ async function resolveRefs(client, data) {
     throw new ApiError('VALIDATION_ERROR', 'Jenjang tidak ditemukan atau tidak aktif');
   }
   return { mapelId: mapel.rows[0].id, jenjangId: jenjang.rows[0].id };
+}
+
+async function insertDraft({ sourceSystem, externalRef, sourceUrl, data, metadata, userId }) {
+  const refs = await resolveRefs(null, data);
+  try {
+    const inserted = await query(
+      `INSERT INTO research_submissions
+         (source_system, status, external_ref, source_url, stem, mapel_id, jenjang_id,
+          question_type, payload, metadata, created_by)
+       VALUES ($1, 'need_review', $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id`,
+      [sourceSystem, externalRef, sourceUrl, data.stem, refs.mapelId, refs.jenjangId,
+        data.question_type, JSON.stringify(data), JSON.stringify(metadata), userId]
+    );
+    return inserted.rows[0].id;
+  } catch (error) {
+    if (error.code === '23505') {
+      throw new ApiError('CONFLICT', 'Draft dengan external_ref ini sudah ada', 409);
+    }
+    throw error;
+  }
 }
 
 async function getSubmission(id, client = null) {
@@ -114,26 +173,28 @@ researchSubmissionRouter.post('/research-submissions', canCreate, asyncHandler(a
   const externalRef = optionalText(body.external_ref, 'external_ref', 255);
   const sourceUrl = optionalText(body.source_url, 'source_url', 2000);
   const metadata = optionalObject(body.metadata, 'metadata');
-  const refs = await resolveRefs(null, data);
+  const id = await insertDraft({
+    sourceSystem: 'n8n', externalRef, sourceUrl, data, metadata, userId: req.auth.user.id
+  });
 
-  let id;
-  try {
-    const inserted = await query(
-      `INSERT INTO research_submissions
-         (source_system, external_ref, source_url, stem, mapel_id, jenjang_id,
-          question_type, payload, metadata, created_by)
-       VALUES ('n8n', $1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING id`,
-      [externalRef, sourceUrl, data.stem, refs.mapelId, refs.jenjangId,
-        data.question_type, JSON.stringify(data), JSON.stringify(metadata), req.auth.user.id]
-    );
-    id = inserted.rows[0].id;
-  } catch (error) {
-    if (error.code === '23505') {
-      throw new ApiError('CONFLICT', 'Draft dengan external_ref ini sudah ada', 409);
-    }
-    throw error;
-  }
+  res.status(201).json({
+    ok: true,
+    data: { submission: await getSubmission(id) },
+    meta: nowMeta()
+  });
+}));
+
+researchSubmissionRouter.post('/question-drafts', canCreateDraft, asyncHandler(async (req, res) => {
+  rejectImagePayload(req);
+  const body = parseDraftBody(req.body);
+  rejectImagePayload(req, body);
+  const data = validateQuestionCreate(body);
+  const externalRef = optionalText(body.external_ref, 'external_ref', 255);
+  const sourceUrl = optionalText(body.source_url, 'source_url', 2000);
+  const metadata = optionalObject(body.metadata, 'metadata');
+  const id = await insertDraft({
+    sourceSystem: 'manual', externalRef, sourceUrl, data, metadata, userId: req.auth.user.id
+  });
 
   res.status(201).json({
     ok: true,

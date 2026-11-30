@@ -445,57 +445,101 @@ test('CBT-06 satu perpindahan fokus hanya mencatat satu pelanggaran', async () =
   await recordViolation('fullscreen_exit', {});
   assert.deepEqual(calls, ['tab_hidden']);
 
-  const confirmationBlock = js.match(/  function askConfirmation\(message\) \{[\s\S]*?\n  \}/)?.[0];
+  assert.doesNotMatch(js, /window\.confirm\s*\(/);
+  const confirmationBlock = js.match(/  async function askConfirmation\(message\) \{[\s\S]*?\n  \}/)?.[0];
   const finishBlock = js.match(/  async function finishCbt\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const submitBlock = js.match(/  async function submitAllAnswers\(\) \{[\s\S]*?\n  \}/)?.[0];
   assert.ok(confirmationBlock, 'blok askConfirmation tidak ditemukan');
   assert.ok(finishBlock, 'blok finishCbt tidak ditemukan');
-  assert.match(finishBlock, /askConfirmation\(/);
-  assert.match(finishBlock, /state\.suppressViolations = true/);
+  assert.ok(submitBlock, 'blok submitAllAnswers tidak ditemukan');
+  assert.match(confirmationBlock, /confirmOverlay\.hidden = false/);
+  assert.match(confirmationBlock, /confirmAccept\.addEventListener/);
+  assert.match(confirmationBlock, /confirmCancel\.addEventListener/);
+  assert.match(confirmationBlock, /suppressFocusViolations = true/);
+  assert.match(confirmationBlock, /confirmAccept\.focus\(\)/);
+  assert.match(confirmationBlock, /suppressFocusViolations = previous/);
+  const confirmIndex = finishBlock.indexOf('await askConfirmation(');
+  const suppressIndex = finishBlock.indexOf('state.suppressViolations = true');
+  assert.ok(confirmIndex >= 0, 'finishCbt harus menunggu modal konfirmasi');
+  assert.ok(suppressIndex > confirmIndex, 'suppressViolations tidak boleh aktif sebelum konfirmasi diterima');
   assert.match(finishBlock, /finally \{[\s\S]*state\.suppressViolations = previousSuppress/);
+  assert.doesNotMatch(submitBlock, /suppressViolations/);
 });
 
-test('CBT-07 dialog konfirmasi submit tidak mencatat pelanggaran fokus', async () => {
+test('CBT-07 dialog konfirmasi submit memakai modal dan tidak menekan violation sebelum konfirmasi', async () => {
   const js = readFileSync(`${DIR}/app.js`, 'utf8');
-  const confirmationBlock = js.match(/  function askConfirmation\(message\) \{[\s\S]*?\n  \}/)?.[0];
+  const html = readFileSync(`${DIR}/index.html`, 'utf8');
+  assert.doesNotMatch(js, /window\.confirm\s*\(/);
+  assert.match(html, /id="confirmOverlay"/);
+  assert.match(html, /role="dialog"/);
+  assert.match(html, /aria-modal="true"/);
+  assert.match(html, /aria-labelledby="confirmTitle"/);
+  assert.match(html, /id="confirmAccept"/);
+  assert.match(html, /id="confirmCancel"/);
+
+  const confirmationBlock = js.match(/  async function askConfirmation\(message\) \{[\s\S]*?\n  \}/)?.[0];
   const violationBlock = js.match(/  async function recordViolation\(type, detail = \{\}\) \{[\s\S]*?\n  \}/)?.[0];
+  const finishBlock = js.match(/  async function finishCbt\(\) \{[\s\S]*?\n  \}/)?.[0];
   assert.ok(confirmationBlock, 'blok askConfirmation tidak ditemukan');
   assert.ok(violationBlock, 'blok recordViolation tidak ditemukan');
+  assert.ok(finishBlock, 'blok finishCbt tidak ditemukan');
+  assert.match(violationBlock, /state\.suppressViolations/);
+  assert.match(violationBlock, /state\.suppressFocusViolations/);
+  const confirmIndex = finishBlock.indexOf('await askConfirmation(');
+  const suppressIndex = finishBlock.indexOf('state.suppressViolations = true');
+  assert.ok(confirmIndex >= 0 && suppressIndex > confirmIndex,
+    'suppressViolations hanya aktif setelah konfirmasi diterima');
 
-  const calls = [];
-  const localState = {
-    cbtMode: true,
-    locked: false,
-    lastFocusLossAt: 0,
-    suppressFocusViolations: false,
-    suppressViolations: false,
-    attempt: { status: 'in_progress' }
-  };
-  const windowStub = { confirm: () => true };
+  const localState = { suppressFocusViolations: false, suppressViolations: false };
+  const focusCalls = [];
+  const listeners = { confirmAccept: {}, confirmCancel: {}, keydown: null };
+  function stubElement(name) {
+    return {
+      textContent: '',
+      hidden: true,
+      addEventListener(type, handler) { listeners[name][type] = handler; },
+      removeEventListener(type) { delete listeners[name][type]; },
+      focus() { focusCalls.push(name); }
+    };
+  }
+  const previousFocus = { isConnected: true, hidden: false, focus: () => focusCalls.push('previous') };
   const sandbox = {
     state: localState,
-    window: windowStub,
-    isCbt: () => localState.cbtMode,
-    api: async (_path, options) => {
-      calls.push(JSON.parse(options.body).violation_type);
-      return { status: 'in_progress' };
+    elements: {
+      confirmMessage: { textContent: '' },
+      confirmOverlay: { hidden: true },
+      confirmAccept: stubElement('confirmAccept'),
+      confirmCancel: stubElement('confirmCancel')
     },
-    showLogin: () => {},
-    lockCbt: () => {},
-    toast: () => {},
-    SessionError: class SessionError extends Error {}
+    document: {
+      activeElement: previousFocus,
+      addEventListener(type, handler) { listeners.keydown = handler; },
+      removeEventListener() { listeners.keydown = null; }
+    }
   };
-  const { askConfirmation, recordViolation } = new Function(
-    ...Object.keys(sandbox), `${confirmationBlock}\n${violationBlock}\nreturn { askConfirmation, recordViolation };`
+  const askConfirmation = new Function(
+    ...Object.keys(sandbox), `${confirmationBlock}\nreturn askConfirmation;`
   )(...Object.values(sandbox));
 
-  windowStub.confirm = () => {
-    void recordViolation('window_blur', {});
-    return true;
-  };
-  askConfirmation('Kumpulkan jawaban sekarang?');
-  assert.deepEqual(calls, []);
+  const message = 'Kumpulkan jawaban sekarang?';
+  const pending = askConfirmation(message);
+  assert.equal(sandbox.elements.confirmMessage.textContent, message);
+  assert.equal(sandbox.elements.confirmOverlay.hidden, false);
+  assert.deepEqual(focusCalls, ['confirmAccept'], 'fokus harus berpindah ke tombol konfirmasi');
+  assert.equal(localState.suppressFocusViolations, false, 'suppressFocusViolations hanya aktif saat fokus tombol');
+  assert.equal(localState.suppressViolations, false, 'suppressViolations tidak aktif sebelum konfirmasi');
+  listeners.confirmAccept.click();
+  assert.equal(await pending, true);
+  assert.equal(sandbox.elements.confirmOverlay.hidden, true);
   assert.equal(localState.suppressFocusViolations, false);
+  assert.equal(localState.suppressViolations, false);
 
-  await recordViolation('window_blur', {});
-  assert.deepEqual(calls, ['window_blur']);
+  const cancelled = askConfirmation(message);
+  listeners.confirmCancel.click();
+  assert.equal(await cancelled, false);
+  assert.equal(sandbox.elements.confirmOverlay.hidden, true);
+
+  const escaped = askConfirmation(message);
+  listeners.keydown({ key: 'Escape' });
+  assert.equal(await escaped, false);
 });

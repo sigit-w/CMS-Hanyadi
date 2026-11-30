@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Alert } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useToastedState } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 
 const GROUP_LABELS = {
@@ -36,8 +36,8 @@ export default function RoleManagement() {
   const [selectedRoleId, setSelectedRoleId] = useState(null);
   const [checked, setChecked] = useState([]);
   const [newRole, setNewRole] = useState({ code: '', name: '' });
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
 
   const visiblePermissions = permissions;
@@ -98,9 +98,6 @@ export default function RoleManagement() {
         <h1 className="text-2xl font-semibold tracking-tight">Kelola Role & Hak Akses</h1>
         <p className="text-sm text-muted-foreground">Atur semua opsi CRUD per role. Perubahan berlaku langsung.</p>
       </div>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
-
       <Card>
         <CardHeader><CardTitle>Buat Role Baru</CardTitle></CardHeader>
         <CardContent>

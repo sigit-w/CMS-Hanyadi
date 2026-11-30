@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tryout Bank Soal</title>
-  <link rel="stylesheet" href="/styles.css?v=15">
+  <link rel="stylesheet" href="/styles.css?v=16">
 </head>
 <body>
   <div id="loginGate" class="login-gate">
@@ -81,6 +81,17 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="/app.js?v=23" defer></script>
+
+  <div id="confirmOverlay" class="confirm-overlay" hidden>
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <h2 id="confirmTitle">Konfirmasi</h2>
+      <p id="confirmMessage" class="muted"></p>
+      <div class="confirm-actions">
+        <button id="confirmCancel" type="button" class="small">Batal</button>
+        <button id="confirmAccept" type="button">Ya, lanjutkan</button>
+      </div>
+    </div>
+  </div>
+  <script src="/app.js?v=24" defer></script>
 </body>
 </html>

@@ -4,8 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Alert } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useToastedState } from '@/components/ui/toast';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -21,8 +21,8 @@ export default function UserManagement({ can = () => false }) {
   const [passwordUserId, setPasswordUserId] = useState('');
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [selected, setSelected] = useState({});
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
 
   async function load() {
     const [roleData, userData] = await Promise.all([getRoles(), getUsers()]);
@@ -63,9 +63,6 @@ export default function UserManagement({ can = () => false }) {
           Kelola akun CMS dan penugasan role. Siswa tryout dibuat terpisah lewat menu Kelola Siswa.
         </p>
       </div>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
-
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Buat User Baru</CardTitle><CardDescription>Isi detail akun dan pilih role awal.</CardDescription></CardHeader>

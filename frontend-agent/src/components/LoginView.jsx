@@ -4,12 +4,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Alert } from '@/components/ui/alert';
+import { useToastedState } from '@/components/ui/toast';
 
 export default function LoginView({ onLogin }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useToastedState('error');
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(event) {
@@ -41,7 +41,6 @@ export default function LoginView({ onLogin }) {
           </CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={handleSubmit}>
-              {error && <Alert variant="destructive">{error}</Alert>}
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
                 <Input id="username" required autoComplete="username" placeholder="username" value={username}

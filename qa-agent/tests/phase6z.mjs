@@ -262,7 +262,7 @@ test('Q6Z-02 template CSV bawaan berhasil diimpor', async () => {
   const csv = readFileSync(TEMPLATE_CSV);
   const result = await importFile('template-soal.csv', new Uint8Array(csv), 'text/csv');
   assert.equal(result.status, 201, JSON.stringify(result.body));
-  assert.equal(result.body.data.created, 4);
+  assert.equal(result.body.data.created, 5);
   assert.ok(result.body.data.source_id);
   sourceIds.push(Number(result.body.data.source_id));
   questionIds.push(...result.body.data.question_ids.map(Number));
@@ -274,14 +274,14 @@ test('Q6Z-02 template CSV bawaan berhasil diimpor', async () => {
     assert.equal(detail.body.data.status, 'approved');
     types.push(detail.body.data.question_type);
   }
-  assert.deepEqual(types.sort(), ['multiple_answer', 'multiple_choice', 'short_answer', 'true_false']);
+  assert.deepEqual(types.sort(), ['multiple_answer', 'multiple_choice', 'short_answer', 'true_false', 'true_false_single']);
 });
 
 test('Q6Z-03 template XLSX bawaan berhasil diimpor', async () => {
   const xlsx = readFileSync(TEMPLATE_XLSX);
   const result = await importFile('template-soal.xlsx', new Uint8Array(xlsx), XLSX_MIME);
   assert.equal(result.status, 201, JSON.stringify(result.body));
-  assert.equal(result.body.data.created, 4);
+  assert.equal(result.body.data.created, 5);
   assert.ok(result.body.data.source_id);
   sourceIds.push(Number(result.body.data.source_id));
   questionIds.push(...result.body.data.question_ids.map(Number));
@@ -293,7 +293,7 @@ test('Q6Z-03 template XLSX bawaan berhasil diimpor', async () => {
     assert.equal(detail.body.data.status, 'approved');
     types.push(detail.body.data.question_type);
   }
-  assert.deepEqual(types.sort(), ['multiple_answer', 'multiple_choice', 'short_answer', 'true_false']);
+  assert.deepEqual(types.sort(), ['multiple_answer', 'multiple_choice', 'short_answer', 'true_false', 'true_false_single']);
 });
 
 test('Q6Z-04 payload content dan questions[] ditolak VALIDATION_ERROR', async () => {

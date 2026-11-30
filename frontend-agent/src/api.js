@@ -113,10 +113,7 @@ export const createProgramBelajar = (payload) =>
 export const updateProgramBelajar = (id, payload) =>
   request(`/program-belajar/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
 export const deleteProgramBelajar = (id) => request(`/program-belajar/${id}`, { method: 'DELETE' });
-export const getQuestions = (params) => {
-  const query = new URLSearchParams(params).toString();
-  return request(`/questions${query ? `?${query}` : ''}`);
-};
+export const getQuestions = (params) => request(withQuery('/questions', params ?? {}));
 export const getQuestion = (id) => request(`/questions/${id}`);
 export function createQuestion(payload, imageFile = null) {
   if (!imageFile) {
@@ -136,6 +133,15 @@ export function updateQuestion(id, payload, imageFile = null) {
   form.append('image', imageFile);
   return request(`/questions/${id}`, { method: 'PUT', body: form });
 }
+export function createQuestionDraft(payload, imageFile = null) {
+  if (!imageFile) {
+    return request('/question-drafts', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  const form = new FormData();
+  form.append('payload', JSON.stringify(payload));
+  form.append('image', imageFile);
+  return request('/question-drafts', { method: 'POST', body: form });
+}
 export const deleteQuestion = (id) =>
   request(`/questions/${id}`, { method: 'DELETE' });
 export const getResearchSubmissions = (params) =>
@@ -151,10 +157,7 @@ export const rejectResearchSubmission = (id, decisionNote = '') =>
     method: 'POST',
     body: JSON.stringify({ decision_note: decisionNote })
   });
-export const getQuestionSheets = (params) => {
-  const query = new URLSearchParams(params).toString();
-  return request(`/question-sheets${query ? `?${query}` : ''}`);
-};
+export const getQuestionSheets = (params) => request(withQuery('/question-sheets', params ?? {}));
 export const getQuestionSheet = (id) => request(`/question-sheets/${id}`);
 export const getQuestionSheetCode = (mapel, jenjang) =>
   request(withQuery('/question-sheets/generate-code', { mapel, jenjang }));

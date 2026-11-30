@@ -4,7 +4,6 @@ import {
 } from 'lucide-react';
 import LoginView from './components/LoginView.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import QuestionInput from './pages/QuestionInput.jsx';
 import QuestionSheets from './pages/QuestionSheets.jsx';
 import NeedReview from './pages/NeedReview.jsx';
 import ResearchQueryConfig from './pages/ResearchQueryConfig.jsx';
@@ -83,6 +82,7 @@ const NAV_ITEMS = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_STANDAL
 const ROUTE_ALIASES = {
   '/': '/questions',
   '/questions/new': '/questions',
+  '/question-sheets/new': '/question-sheets',
   '/tryouts/peserta': '/bimbel/siswa',
   '/tryouts/prospektus': '/tryouts/peserta-umum',
   '/program-belajar': '/bimbel/program-belajar'
@@ -172,15 +172,23 @@ export default function App() {
     );
   } else if (activePath === '/questions') {
     page = (
-      <div className="space-y-6">
-        {can('questions.write') && <QuestionInput onCreated={() => setQuestionsRefresh((key) => key + 1)} />}
-        <Dashboard can={can} refreshKey={questionsRefresh} />
-      </div>
+      <Dashboard
+        can={can}
+        refreshKey={questionsRefresh}
+        tab={route === '/questions/new' ? 'create' : 'list'}
+        onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/questions/new' : '#/questions'; }}
+        onDraftCreated={() => setQuestionsRefresh((key) => key + 1)}
+      />
     );
   } else if (activePath === '/questions/need-review') {
-    page = <NeedReview />;
+    page = <NeedReview refreshKey={questionsRefresh} />;
   } else if (activePath === '/question-sheets') {
-    page = <QuestionSheets />;
+    page = (
+      <QuestionSheets
+        tab={route === '/question-sheets/new' ? 'create' : 'list'}
+        onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/question-sheets/new' : '#/question-sheets'; }}
+      />
+    );
   } else if (activePath === '/users/new') {
     page = <UserManagement can={can} />;
   } else if (activePath === '/tryouts') {

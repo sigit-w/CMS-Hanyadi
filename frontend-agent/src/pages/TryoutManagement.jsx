@@ -22,6 +22,8 @@ import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Copy, Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
@@ -212,19 +214,20 @@ export default function TryoutManagement() {
   const [jenjangFilter, setJenjangFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [pesertaDialog, setPesertaDialog] = useState(null);
   const [umumTab, setUmumTab] = useState('manual');
   const [participantSearch, setParticipantSearch] = useState('');
   const [umumForm, setUmumForm] = useState(emptyUmum);
-  const [umumError, setUmumError] = useState('');
+  const [umumError, setUmumError] = useToastedState('error');
   const [savingPeserta, setSavingPeserta] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(editFormFromTryout({}));
   const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState('');
+  const [editError, setEditError] = useToastedState('error');
   const [downloadingId, setDownloadingId] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const draftParticipantRows = selectedParticipants
     .map((id) => draftParticipants.find((participant) => String(participant.id) === String(id)))
@@ -465,7 +468,13 @@ export default function TryoutManagement() {
     const message = isProspektus
       ? `Keluarkan Prospektus "${participant.nama}" dari daftar tryout?`
       : `Keluarkan ${label} "${participant.nama}" dari daftar tryout?`;
-    if (!window.confirm(message)) return;
+    const approved = await confirm({
+      title: 'Keluarkan peserta',
+      description: message,
+      confirmLabel: 'Keluarkan',
+      destructive: true
+    });
+    if (!approved) return;
     setError('');
     setNotice('');
     try {
@@ -655,7 +664,13 @@ export default function TryoutManagement() {
   }
 
   async function handleDelete(tryout) {
-    if (!window.confirm(`Hapus tryout "${tryout.name}"? Submission lama akan tetap tersimpan tanpa sesi.`)) return;
+    const approved = await confirm({
+      title: 'Hapus tryout',
+      description: `Hapus tryout "${tryout.name}"? Submission lama akan tetap tersimpan tanpa sesi.`,
+      confirmLabel: 'Hapus tryout',
+      destructive: true
+    });
+    if (!approved) return;
     setError('');
     setNotice('');
     try {
@@ -747,8 +762,6 @@ export default function TryoutManagement() {
         <h1 className="text-2xl font-semibold tracking-tight">Manajemen Tryout</h1>
         <p className="text-sm text-muted-foreground">Buat Tryout baru, tentukan jadwal, sesi/mapel, lembar soal, dan peserta yang diundang.</p>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
       {loading && <Alert>Memuat data…</Alert>}
 
       <Card>
@@ -977,7 +990,6 @@ export default function TryoutManagement() {
         </div>
         {umumTab === 'manual' && (
           <>
-            {umumError && <Alert variant="destructive">{umumError}</Alert>}
             <form className="mt-3 space-y-4" onSubmit={handleCreateUmum}>
               <div className="space-y-1.5">
                 <Label>Nama</Label>
@@ -1042,7 +1054,6 @@ export default function TryoutManagement() {
       </Dialog>
 
       <Dialog open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Ubah Tryout">
-        {editError && <Alert variant="destructive">{editError}</Alert>}
         {editTarget && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -1199,6 +1210,7 @@ export default function TryoutManagement() {
           )}
         </CardContent>
       </Card>
+      {confirmDialog}
     </>
   );
 }

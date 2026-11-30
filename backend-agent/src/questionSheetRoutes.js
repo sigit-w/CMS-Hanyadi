@@ -261,6 +261,9 @@ questionSheetRouter.get('/question-sheets', manageSheets, asyncHandler(async (re
   }
   const mapel = req.query.mapel ? requireMapelCode(req.query.mapel) : null;
   const jenjang = req.query.jenjang ? requireJenjangCode(req.query.jenjang) : null;
+  const name = req.query.name === undefined || req.query.name === null || req.query.name === ''
+    ? null
+    : requireText(req.query.name, 'nama lembar soal', 128);
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
   const offset = (page - 1) * limit;
@@ -268,10 +271,11 @@ questionSheetRouter.get('/question-sheets', manageSheets, asyncHandler(async (re
     WHERE sh.archived = $1
       AND ($2::text IS NULL OR m.code = $2)
       AND ($3::text IS NULL OR j.kode = $3)
+      AND ($4::text IS NULL OR sh.name ILIKE '%' || $4 || '%')
   `;
-  const params = [status === 'archived', mapel, jenjang];
+  const params = [status === 'archived', mapel, jenjang, name];
   const [list, total] = await Promise.all([
-    query(`${SHEET_SELECT} ${where} ORDER BY sh.id DESC LIMIT $4 OFFSET $5`, [...params, limit, offset]),
+    query(`${SHEET_SELECT} ${where} ORDER BY sh.id DESC LIMIT $5 OFFSET $6`, [...params, limit, offset]),
     query(`SELECT count(*)::int AS total FROM question_sheets sh
            JOIN mapels m ON m.id = sh.mapel_id
            JOIN jenjang j ON j.id = sh.jenjang_id ${where}`,

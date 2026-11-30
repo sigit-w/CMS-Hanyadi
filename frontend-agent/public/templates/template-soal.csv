@@ -3,3 +3,4 @@ stem,mapel,jenjang,type,difficulty,option_a,option_b,option_c,option_d,correct_k
 "Manakah contoh bilangan genap?",BIND,SMP,multiple_answer,medium,"2","3","4","5","","A,C","","2 dan 4 habis dibagi 2.","","","","","",""
 "Pernyataan berikut tentang air.",IPAS,SMA,true_false,easy,"","","","","","","","","Air membeku pada 0 derajat Celsius.",true,"Titik beku air.","Air mendidih pada 0 derajat Celsius.",false,"Titik didih air 100 derajat Celsius."
 "Hasil dari 6 kali 2 adalah?",MTKA,SD,short_answer,easy,"","","","","","","12","Perkalian 6 * 2 = 12.","","","","","",""
+"Air mendidih pada 100 derajat Celsius pada tekanan 1 atm.",IPAS,SD,true_false_single,easy,"Benar","Salah","","","","A","","Air mendidih pada 100 derajat Celsius pada tekanan 1 atm.","","","","","",""

@@ -14,9 +14,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SelectNative } from '@/components/ui/select-native';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import CredentialCopy from '@/components/CredentialCopy';
 
@@ -55,9 +56,10 @@ export default function PesertaManagement() {
   const [passwordId, setPasswordId] = useState(null);
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [detailParticipant, setDetailParticipant] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function load() {
     const [participantData, programData, jenjangData] = await Promise.all([
@@ -128,7 +130,13 @@ export default function PesertaManagement() {
   }
 
   async function handleDelete(participant) {
-    if (!window.confirm(`Nonaktifkan siswa "${participant.nama}"? Sesi login akan dicabut.`)) return;
+    const approved = await confirm({
+      title: 'Nonaktifkan siswa',
+      description: `Nonaktifkan siswa "${participant.nama}"? Sesi login akan dicabut.`,
+      confirmLabel: 'Nonaktifkan',
+      destructive: true
+    });
+    if (!approved) return;
     await run(() => deleteParticipant(participant.id), `Siswa ${participant.nama} dinonaktifkan`);
     setPasswordId((current) => (current === participant.id ? null : current));
   }
@@ -161,9 +169,6 @@ export default function PesertaManagement() {
           Buat, ubah, dan nonaktifkan siswa tryout lengkap dengan jenjang, username, program belajar, kelas, sekolah, dan nomor WA orang tua. Siswa login memakai username dan password yang dibuat di sini; email lama tetap diterima.
         </p>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
-
       <Card>
         <CardHeader>
           <CardTitle>Tambah Siswa</CardTitle>
@@ -441,6 +446,7 @@ export default function PesertaManagement() {
           </div>
         )}
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

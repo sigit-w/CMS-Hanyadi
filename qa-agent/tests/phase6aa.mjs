@@ -33,11 +33,11 @@ test('Q6AA-01 form soal dan filter daftar soal memakai jenjang', () => {
     "jenjang: '', mapel: ''",
     'Pilih jenjang terlebih dahulu',
     'jenjang: form.jenjang',
-    'Daftar soal dengan filter jenjang',
+    'Pilih jenjang',
     'kolom jenjang setelah mapel'
   ], 'form soal');
   hasAll(dashboard, [
-    "const INITIAL_FILTERS = { jenjang: '', mapel: ''",
+    "usage: 'unused', jenjang: '', mapel: '', status: 'approved'",
     'applyFilter({ jenjang: e.target.value })',
     'getQuestions({ ...nextFilters',
     'jenjangLabel(question)'
@@ -58,14 +58,14 @@ test('Q6AA-02 template CSV/XLSX memuat 19 header dengan jenjang setelah mapel', 
   assert.equal(headers[0], 'stem');
   assert.equal(headers[1], 'mapel');
   assert.equal(headers[2], 'jenjang');
-  assert.deepEqual(lines.slice(1, 5).map((line) => line.split(',')[2]), ['SD', 'SMP', 'SMA', 'SD']);
+  assert.deepEqual(lines.slice(1, 6).map((line) => line.split(',')[2]), ['SD', 'SMP', 'SMA', 'SD', 'SD']);
 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(`${ROOT}/frontend-agent/public/templates/template-soal.xlsx`);
   const sheet = workbook.worksheets[0];
   const excelHeaders = Array.from({ length: 19 }, (_, index) => sheet.getRow(1).getCell(index + 1).value);
   assert.deepEqual(excelHeaders, headers);
-  assert.deepEqual([2, 3, 4, 5].map((row) => sheet.getRow(row).getCell(3).value), ['SD', 'SMP', 'SMA', 'SD']);
+  assert.deepEqual([2, 3, 4, 5, 6].map((row) => sheet.getRow(row).getCell(3).value), ['SD', 'SMP', 'SMA', 'SD', 'SD']);
 
   const importer = read('backend-agent/src/importer.js');
   hasAll(importer, [

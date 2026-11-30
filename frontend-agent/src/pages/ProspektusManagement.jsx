@@ -14,6 +14,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
+import { useToastedState } from '@/components/ui/toast';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import CredentialCopy from '@/components/CredentialCopy';
 
@@ -40,8 +41,8 @@ export default function ProspektusManagement() {
   const [jenjangFilter, setJenjangFilter] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -131,8 +132,6 @@ export default function ProspektusManagement() {
           Klik baris untuk melihat detail dan mendaftarkannya sebagai siswa.
         </p>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
       {loading && <Alert>Memuat peserta umum…</Alert>}
 
       <Card>

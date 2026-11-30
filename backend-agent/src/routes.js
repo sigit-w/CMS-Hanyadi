@@ -198,11 +198,15 @@ router.get('/questions', authorize('questions.read'), asyncHandler(async (req, r
   const status = req.query.status || null;
   const search = req.query.search || null;
   const questionType = req.query.question_type || null;
+  const usage = req.query.usage || null;
   if (status && !STATUSES.includes(status)) {
     throw new ApiError('VALIDATION_ERROR', `status tidak valid: ${status}`);
   }
   if (questionType && !QUESTION_TYPES.includes(questionType)) {
     throw new ApiError('VALIDATION_ERROR', `tipe soal tidak valid: ${questionType}`);
+  }
+  if (usage && !['unused', 'used'].includes(usage)) {
+    throw new ApiError('VALIDATION_ERROR', `usage tidak valid: ${usage}`);
   }
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
@@ -215,14 +219,26 @@ router.get('/questions', authorize('questions.read'), asyncHandler(async (req, r
       AND ($3::text IS NULL OR q.stem ILIKE '%' || $3 || '%')
       AND ($4::text IS NULL OR q.question_type = $4)
       AND ($5::text IS NULL OR j.kode = $5)
+      AND ($8::text IS NULL OR (
+        ($8 = 'used' AND EXISTS (
+          SELECT 1 FROM question_sheet_questions qsq
+          JOIN question_sheets sh ON sh.id = qsq.sheet_id AND sh.archived = false
+          WHERE qsq.question_id = q.id
+        )) OR ($8 = 'unused' AND NOT EXISTS (
+          SELECT 1 FROM question_sheet_questions qsq
+          JOIN question_sheets sh ON sh.id = qsq.sheet_id AND sh.archived = false
+          WHERE qsq.question_id = q.id
+        ))
+      ))
   `;
+  const countWhere = where.replaceAll('$8', '$6');
   const [list, total] = await Promise.all([
     query(`${QUESTION_SELECT} ${where} ORDER BY q.id DESC LIMIT $6 OFFSET $7`,
-      [mapel, status, search, questionType, jenjang, limit, offset]),
+      [mapel, status, search, questionType, jenjang, limit, offset, usage]),
     query(`SELECT count(*)::int AS total FROM questions q
            JOIN mapels m ON m.id = q.mapel_id
-           JOIN jenjang j ON j.id = q.jenjang_id ${where}`,
-      [mapel, status, search, questionType, jenjang])
+           JOIN jenjang j ON j.id = q.jenjang_id ${countWhere}`,
+      [mapel, status, search, questionType, jenjang, usage])
   ]);
   const questions = await attachQuestionSheets(list.rows);
 
@@ -363,6 +379,10 @@ router.put('/questions/:id', authorize('questions.write'), imageUpload.single('i
 
       const effectiveQuestionType = changes.question_type ?? current.question_type;
       if (effectiveQuestionType === 'true_false') {
+        if (current.question_type === 'true_false_single') {
+          await client.query('DELETE FROM answer_keys WHERE question_id = $1', [id]);
+          await client.query('DELETE FROM question_options WHERE question_id = $1', [id]);
+        }
         if (changes.statements !== undefined) {
           await replaceStatements(client, id, changes.statements);
         }
@@ -458,23 +478,19 @@ router.delete('/questions/:id', authorize('questions.write'), asyncHandler(async
 
 router.put('/questions/:id/answer-key', authorize('questions.review'), asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
-  const data = validateAnswerKey(req.body);
+  const found = await query('SELECT question_type FROM questions WHERE id = $1', [id]);
+  if (!found.rows[0]) throw new ApiError('NOT_FOUND', 'Soal tidak ditemukan', 404);
+  const questionType = found.rows[0].question_type;
+  if (questionType === 'true_false') {
+    throw new ApiError('VALIDATION_ERROR', 'Kunci soal Benar/Salah diubah lewat field statements pada endpoint questions');
+  }
+  const data = validateAnswerKey(req.body, questionType);
 
   const answerKey = await withTransaction(async (client) => {
-    const found = await client.query(
-      'SELECT id, question_type FROM questions WHERE id = $1', [id]
-    );
-    if (!found.rows[0]) throw new ApiError('NOT_FOUND', 'Soal tidak ditemukan', 404);
-    const questionType = found.rows[0].question_type;
-    if (questionType === 'true_false') {
-      throw new ApiError('VALIDATION_ERROR', 'Kunci soal Benar/Salah diubah lewat field statements pada endpoint questions');
+    if (questionType === 'multiple_choice' && data.correct_keys.length
+      && data.correct_keys.length !== 1) {
+      throw new ApiError('VALIDATION_ERROR', 'Harus tepat satu opsi yang benar');
     }
-    if (data.correct_keys.length) {
-      if (questionType === 'multiple_choice' && data.correct_keys.length !== 1) {
-        throw new ApiError('VALIDATION_ERROR', 'Harus tepat satu opsi yang benar');
-      }
-    }
-
     const options = await client.query(
       `SELECT id, option_key FROM question_options
        WHERE question_id = $1 AND option_key = ANY($2::text[])`,

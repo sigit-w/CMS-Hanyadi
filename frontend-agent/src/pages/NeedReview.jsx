@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   approveResearchSubmission, getJenjangs, getMapels, getResearchSubmission,
   getResearchSubmissions, rejectResearchSubmission
@@ -8,21 +8,24 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Alert } from '@/components/ui/alert';
 import { SelectNative } from '@/components/ui/select-native';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog } from '@/components/ui/dialog';
+import { Pagination, usePageSize } from '@/components/ui/pagination';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const STATUS_LABELS = { need_review: 'Perlu review', approved: 'Disetujui', rejected: 'Ditolak' };
 const QUESTION_TYPE_LABELS = {
   multiple_choice: 'Pilihan ganda',
-  true_false: 'Benar/Salah',
+  true_false: 'Benar/Salah (Multi Pernyataan)',
+  true_false_single: 'Benar/Salah (1 Jawaban)',
   multiple_answer: 'Pilihan ganda multi-jawaban',
   short_answer: 'Jawaban singkat',
   essay: 'Esai'
 };
 const INITIAL_FILTERS = { status: 'need_review', mapel: '', jenjang: '' };
-const PAGE_SIZE = 20;
+const PAGE_SIZE_STORAGE_KEY = 'vobs:page-size:need-review';
 
 function formatDate(value) {
   if (!value) return '-';
@@ -30,27 +33,56 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('id-ID');
 }
 
-export default function NeedReview() {
+function sourceLabel(source) {
+  if (source === 'manual') return 'Manual';
+  if (source === 'n8n') return 'n8n';
+  return source ?? 'n8n';
+}
+
+function SourceBadge({ source }) {
+  const manual = source === 'manual';
+  return (
+    <Badge variant={manual ? 'secondary' : 'outline'}
+      className={manual ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-sky-200 bg-sky-50 text-sky-800'}>
+      {sourceLabel(source)}
+    </Badge>
+  );
+}
+
+export default function NeedReview({ refreshKey = 0 }) {
   const [mapels, setMapels] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [pagination, setPagination] = useState({ total: 0 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE_STORAGE_KEY);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useToastedState('error');
   const [decisionNote, setDecisionNote] = useState('');
   const [deciding, setDeciding] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const latest = useRef({ filters: INITIAL_FILTERS, page: 1, pageSize });
 
-  const load = useCallback(async (nextFilters, nextPage) => {
-    const data = await getResearchSubmissions({ ...nextFilters, page: nextPage, limit: PAGE_SIZE });
+  latest.current = { filters, page, pageSize };
+
+  const load = useCallback(async (nextFilters, nextPage, limit) => {
+    const data = await getResearchSubmissions({ ...nextFilters, page: nextPage, limit });
     setSubmissions(data.submissions ?? []);
     setPagination(data.pagination ?? { total: 0 });
   }, []);
+
+  function reload(nextFilters, nextPage, limit) {
+    setLoading(true);
+    setError('');
+    load(nextFilters, nextPage, limit)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }
 
   useEffect(() => {
     let active = true;
@@ -61,7 +93,7 @@ export default function NeedReview() {
         if (!active) return;
         setMapels(mapelData.mapels ?? []);
         setJenjangs(jenjangData.jenjangs ?? []);
-        await load(INITIAL_FILTERS, 1);
+        await load(INITIAL_FILTERS, 1, pageSize);
       } catch (err) {
         if (active) setError(err.message);
       } finally {
@@ -71,25 +103,28 @@ export default function NeedReview() {
     return () => { active = false; };
   }, [load]);
 
+  useEffect(() => {
+    if (refreshKey === 0) return;
+    const current = latest.current;
+    reload(current.filters, current.page, current.pageSize);
+  }, [refreshKey, load]);
+
   function applyFilter(patch) {
     const next = { ...filters, ...patch };
     setFilters(next);
     setPage(1);
-    setError('');
-    setNotice('');
-    setLoading(true);
-    load(next, 1)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    reload(next, 1, pageSize);
   }
 
   function goToPage(nextPage) {
     setPage(nextPage);
-    setError('');
-    setLoading(true);
-    load(filters, nextPage)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    reload(filters, nextPage, pageSize);
+  }
+
+  function handlePageSizeChange(nextSize) {
+    setPageSize(nextSize);
+    setPage(1);
+    reload(filters, 1, nextSize);
   }
 
   async function openDetail(item) {
@@ -122,7 +157,13 @@ export default function NeedReview() {
       return;
     }
     const label = action === 'approve' ? 'disetujui dan dipublish' : 'ditolak';
-    if (!window.confirm(`Draft #${detail.id} akan ${label}. Lanjutkan?`)) return;
+    const approved = await confirm({
+      title: action === 'approve' ? 'Setujui draft' : 'Tolak draft',
+      description: `Draft #${detail.id} (${sourceLabel(detail.source_system)}) akan ${label}. Lanjutkan?`,
+      confirmLabel: action === 'approve' ? 'Setujui & Publish' : 'Tolak',
+      destructive: action === 'reject'
+    });
+    if (!approved) return;
     setDeciding(action);
     setDetailError('');
     try {
@@ -132,7 +173,7 @@ export default function NeedReview() {
         ? `Draft #${detail.id} disetujui menjadi soal #${result.question?.id ?? result.submission?.question_id}.`
         : `Draft #${detail.id} ditolak.`);
       closeDetail();
-      await load(filters, page);
+      await load(filters, page, pageSize);
     } catch (err) {
       setDetailError(err.message);
     } finally {
@@ -141,17 +182,13 @@ export default function NeedReview() {
   }
 
   const total = pagination.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Need Review — Soal Riset Agent</h1>
-        <p className="text-sm text-muted-foreground">Setujui draft hasil riset sebelum soal masuk bank soal dan bisa dipakai tryout.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Need Review — Antrean Draft Soal</h1>
+        <p className="text-sm text-muted-foreground">Tinjau draft manual dan draft n8n sebelum soal masuk bank soal dan bisa dipakai tryout.</p>
       </div>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
 
       <Card>
         <CardHeader className="pb-4">
@@ -194,7 +231,7 @@ export default function NeedReview() {
           ) : submissions.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-12 text-center">
               <p className="text-sm font-medium">Tidak ada draft</p>
-              <p className="text-sm text-muted-foreground">Draft baru dari agent riset akan muncul di sini.</p>
+              <p className="text-sm text-muted-foreground">Draft manual dari form Buat Soal atau draft agent riset akan muncul di sini.</p>
             </div>
           ) : (
             <ul className="m-0 list-none divide-y rounded-md border p-0">
@@ -211,6 +248,7 @@ export default function NeedReview() {
                     <div className="min-w-0">
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <span className="text-xs font-mono text-muted-foreground">#{submission.id}</span>
+                        <SourceBadge source={submission.source_system} />
                         <Badge variant="outline">{submission.jenjang_kode ?? '—'}</Badge>
                         <Badge variant="outline">{submission.mapel_name ?? submission.mapel_code ?? '—'}</Badge>
                         <Badge variant={submission.status === 'need_review' ? 'secondary' : submission.status === 'approved' ? 'default' : 'destructive'}>
@@ -219,7 +257,7 @@ export default function NeedReview() {
                       </div>
                       <p className="text-sm leading-snug line-clamp-2">{submission.stem}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {QUESTION_TYPE_LABELS[submission.question_type] ?? submission.question_type} · {submission.source_system} · dibuat {formatDate(submission.created_at)}
+                        {QUESTION_TYPE_LABELS[submission.question_type] ?? submission.question_type} · sumber: {sourceLabel(submission.source_system)} · dibuat {formatDate(submission.created_at)}
                       </p>
                       {submission.external_ref && <p className="mt-1 font-mono text-xs text-muted-foreground">ref: {submission.external_ref}</p>}
                     </div>
@@ -228,15 +266,14 @@ export default function NeedReview() {
               ))}
             </ul>
           )}
-          <div className="mt-4 flex items-center justify-between gap-3 border-t pt-4">
-            <span className="text-xs text-muted-foreground">Halaman {currentPage} dari {totalPages}</span>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={loading || currentPage <= 1}
-                onClick={() => goToPage(currentPage - 1)}>Prev</Button>
-              <Button type="button" variant="outline" size="sm" disabled={loading || currentPage >= totalPages}
-                onClick={() => goToPage(currentPage + 1)}>Next</Button>
-            </div>
-          </div>
+          <Pagination
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={goToPage}
+            onPageSizeChange={handlePageSizeChange}
+            loading={loading}
+          />
         </CardContent>
       </Card>
 
@@ -244,10 +281,10 @@ export default function NeedReview() {
         {detailLoading && (
           <div className="space-y-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>
         )}
-        {detailError && <Alert variant="destructive">{detailError}</Alert>}
         {detail && !detailLoading && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
+              <SourceBadge source={detail.source_system} />
               <Badge variant="outline">{detail.jenjang_kode ?? '—'}</Badge>
               <Badge variant="outline">{detail.mapel_name ?? detail.mapel_code ?? '—'}</Badge>
               <Badge variant={detail.status === 'need_review' ? 'secondary' : detail.status === 'approved' ? 'default' : 'destructive'}>
@@ -297,7 +334,10 @@ export default function NeedReview() {
               </div>
             )}
             <div className="space-y-3 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-              <div>Sumber: {detail.source_system}{detail.external_ref ? ` · ref: ${detail.external_ref}` : ''}</div>
+              <div className="flex items-center gap-2">
+                <span>Sumber:</span><SourceBadge source={detail.source_system} />
+                {detail.external_ref ? <span>ref: {detail.external_ref}</span> : null}
+              </div>
               {detail.source_url && <div><a href={detail.source_url} target="_blank" rel="noreferrer" className="break-all underline">{detail.source_url}</a></div>}
               <div>Dibuat {formatDate(detail.created_at)}{detail.question_id ? ` · soal #${detail.question_id}` : ''}</div>
               {detail.reviewed_at && <div>Diproses {formatDate(detail.reviewed_at)}{detail.decision_note ? ` · catatan: ${detail.decision_note}` : ''}</div>}
@@ -323,6 +363,7 @@ export default function NeedReview() {
           </div>
         )}
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

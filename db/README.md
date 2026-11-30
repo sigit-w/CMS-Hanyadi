@@ -4,7 +4,7 @@
 
 Skema ditujukan untuk database `bank_soal_db` dengan user `bank_soal_user` pada PostgreSQL 16 lokal.
 
-Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `037`. `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
+Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `038` (Fase 6ac/ADR-024). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
 
 Inisialisasi baseline arsip Fase 3 (opsional, bukan langkah untuk mendapatkan skema aktif):
 
@@ -307,6 +307,18 @@ PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
 ```
 
 `037` menambah kolom pada `research_query_config`: `is_enabled`, `max_searches` (1–5, default 2), `max_results_per_query` (1–10, default 3), `max_output_tokens` (300–4000, default 1200), dan `max_runs_per_month` (1–100, default 25). Tabel `research_agent_usage` mencatat `runs`, `searches`, dan `questions` per bulan (primary key tanggal awal bulan). Endpoint start/finish memakai permission `research_submissions.create`; admin melihat pemakaian lewat `research_queries.manage`. Backup sebelum migrasi ini: `/tmp/opencode/bank_soal_db-pre037-20261126-111320.dump`. Total permission tetap 50.
+
+Perluasan CHECK tipe soal untuk `true_false_single` (Fase 6ac/ADR-024, migrasi `038`; idempotent, backup wajib lebih dulu), dijalankan setelah `037`:
+
+```bash
+PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
+  -U bank_soal_user -d bank_soal_db \
+  -f /opt/virtual-office-bank-soal/db/migrations/038_question_type_true_false_single.sql
+```
+
+`038` menimpa `questions_question_type_check` pada `public.questions` dan `research_submissions_question_type_check` pada `public.research_submissions` sehingga `question_type` menerima enam nilai: `multiple_choice`, `true_false`, `true_false_single`, `multiple_answer`, `short_answer`, dan `essay`. Makna lama tidak berubah: `true_false` tetap **Benar/Salah (Multi Pernyataan)** dengan 1–5 baris di `question_statements`, sedangkan `true_false_single` (**Benar/Salah (1 Jawaban)**) memakai tepat dua `question_options` (`A = Benar`, `B = Salah`) dan tepat satu `answer_keys`, tanpa tabel baru. Tidak ada `UPDATE`, backfill, atau konversi data lama: soal `true_false` yang sudah ada tidak diubah menjadi `true_false_single`, dan tidak ada pernyataan lama yang dihapus.
+
+Istilah **dipakai** pada daftar soal berarti `usage_count > 0`, yaitu soal muncul di minimal satu `question_sheet_questions` yang bergabung ke `question_sheets` dengan `archived = false`; lembar terarsip/dihapus tidak dihitung. `GET /api/v1/questions?usage=unused|used` menerapkan definisi itu di query list **dan** count, sehingga total pagination konsisten. `GET /api/v1/question-sheets?name=...` memakai `ILIKE` untuk nama dan dapat digabung dengan filter `jenjang`/`mapel` pada list dan count; keduanya tidak mengubah skema.
 
 Backup sebelum `031`/`032`: `/tmp/opencode/bank_soal_db-pre6wx-2026-11-24.dump`. Rollback ke `REL-28` memakai dump tersebut, lalu `REL-29` memakai dump yang sama sebelum menjalankan `032`. `REL-01…REL-28` tidak dibuka ulang; Fase 7 tetap dibatalkan.
 

@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SelectNative } from '@/components/ui/select-native';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const EMPTY_FORM = { code: '', name: '', description: '' };
@@ -27,9 +28,10 @@ export default function MapelManagement() {
   const [jenjangForm, setJenjangForm] = useState(EMPTY_JENJANG_FORM);
   const [editingJenjangId, setEditingJenjangId] = useState(null);
   const [jenjangEdit, setJenjangEdit] = useState(EMPTY_JENJANG_EDIT);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function load() {
     const [data, jenjangData] = await Promise.all([
@@ -73,7 +75,13 @@ export default function MapelManagement() {
   }
 
   async function handleDelete(mapel) {
-    if (!window.confirm(`Hapus mapel "${mapel.name}"? Aksi ini permanen bila mapel belum dipakai.`)) return;
+    const approved = await confirm({
+      title: 'Hapus mapel',
+      description: `Hapus mapel "${mapel.name}"? Aksi ini permanen bila mapel belum dipakai.`,
+      confirmLabel: 'Hapus mapel',
+      destructive: true
+    });
+    if (!approved) return;
     await run(() => deleteMapel(mapel.id), `Mapel ${mapel.name} dihapus`);
   }
 
@@ -97,7 +105,13 @@ export default function MapelManagement() {
   }
 
   async function handleJenjangDelete(jenjang) {
-    if (!window.confirm(`Hapus jenjang "${jenjang.nama}"?`)) return;
+    const approved = await confirm({
+      title: 'Hapus jenjang',
+      description: `Hapus jenjang "${jenjang.nama}"?`,
+      confirmLabel: 'Hapus jenjang',
+      destructive: true
+    });
+    if (!approved) return;
     await run(() => deleteJenjang(jenjang.id), `Jenjang ${jenjang.nama} dihapus`);
   }
 
@@ -109,9 +123,6 @@ export default function MapelManagement() {
           Tambah, ubah, nonaktifkan, atau hapus mata pelajaran. Kode mapel 4 karakter dipakai filter soal, import, tryout, dan prefix kode lembar soal.
         </p>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
-
       <Card>
         <CardHeader>
           <CardTitle>Tambah Mapel</CardTitle>
@@ -343,6 +354,7 @@ export default function MapelManagement() {
           </div>
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

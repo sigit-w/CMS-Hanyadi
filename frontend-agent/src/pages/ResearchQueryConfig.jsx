@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { SelectNative } from '@/components/ui/select-native';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
+import { useToastedState } from '@/components/ui/toast';
 
 const EMPTY_FORM = {
   queries: '', mapel: 'IPAS', jenjang: 'SD', max_questions: 3,
@@ -39,8 +40,8 @@ export default function ResearchQueryConfig() {
   const [jenjangs, setJenjangs] = useState([]);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [usage, setUsage] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
 
   async function load() {
@@ -96,8 +97,6 @@ export default function ResearchQueryConfig() {
         </p>
       </div>
 
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
       {usage && (
         <Alert>
           Siklus bulan ini: <strong>{usage.usage.runs}</strong> / {usage.limit} · Tavily search {usage.usage.searches} · Soal dibuat {usage.usage.questions} · Sisa {usage.remaining}.

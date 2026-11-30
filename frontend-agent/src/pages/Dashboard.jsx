@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Search, Trash2 } from 'lucide-react';
 import { deleteQuestion, getJenjangs, getMapels, getQuestion, getQuestions, updateQuestion } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,22 +7,33 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Alert } from '@/components/ui/alert';
 import { SelectNative } from '@/components/ui/select-native';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog } from '@/components/ui/dialog';
+import { Tabs } from '@/components/ui/tabs';
+import { Pagination, usePageSize } from '@/components/ui/pagination';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import QuestionInput from './QuestionInput.jsx';
 
 const STATUS_LABELS = { approved: 'Disetujui', archived: 'Diarsipkan' };
 const QUESTION_TYPE_LABELS = {
   multiple_choice: 'Pilihan ganda',
-  true_false: 'Benar/Salah',
+  true_false: 'Benar/Salah (Multi Pernyataan)',
+  true_false_single: 'Benar/Salah (1 Jawaban)',
   multiple_answer: 'Pilihan ganda multi-jawaban',
   short_answer: 'Jawaban singkat',
   essay: 'Esai'
 };
-const INITIAL_FILTERS = { jenjang: '', mapel: '', status: 'approved', search: '', question_type: '' };
-const PAGE_SIZE = 20;
-const CHOICE_TYPES = ['multiple_choice', 'multiple_answer'];
+const INITIAL_FILTERS = {
+  usage: 'unused', jenjang: '', mapel: '', status: 'approved', search: '', question_type: ''
+};
+const PAGE_SIZE_STORAGE_KEY = 'vobs:page-size:questions-dashboard';
+const CHOICE_TYPES = ['multiple_choice', 'multiple_answer', 'true_false_single'];
+const TRUE_FALSE_SINGLE_OPTIONS = [
+  { key: 'A', content: 'Benar', is_correct: true },
+  { key: 'B', content: 'Salah', is_correct: false }
+];
 const DEFAULT_STATEMENTS = [
   { text: '', is_correct: true },
   { text: '', is_correct: false }
@@ -67,32 +78,46 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('id-ID');
 }
 
-export default function Dashboard({ can, refreshKey = 0 }) {
+export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChange = () => {}, onDraftCreated }) {
   const [mapels, setMapels] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [pagination, setPagination] = useState({ total: 0 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE_STORAGE_KEY);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
-  const [detailNotice, setDetailNotice] = useState('');
+  const [detailError, setDetailError] = useToastedState('error');
+  const [detailNotice, setDetailNotice] = useToastedState('success');
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState(null);
   const [editImage, setEditImage] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
-  const [editError, setEditError] = useState('');
+  const [editError, setEditError] = useToastedState('error');
+  const [confirm, confirmDialog] = useConfirm();
+  const listPanelId = useId();
+  const latest = useRef({ filters: INITIAL_FILTERS, pageSize });
 
-  const refreshQuestions = useCallback(async (nextFilters, nextPage) => {
-    const data = await getQuestions({ ...nextFilters, page: nextPage, limit: PAGE_SIZE });
+  latest.current = { filters, pageSize };
+
+  const refreshQuestions = useCallback(async (nextFilters, nextPage, limit) => {
+    const data = await getQuestions({ ...nextFilters, page: nextPage, limit });
     setQuestions(data.questions ?? []);
     setPagination(data.pagination ?? { total: 0 });
   }, []);
+
+  function reload(nextFilters, nextPage, limit) {
+    setLoading(true);
+    setError('');
+    refreshQuestions(nextFilters, nextPage, limit)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }
 
   useEffect(() => {
     let active = true;
@@ -103,7 +128,7 @@ export default function Dashboard({ can, refreshKey = 0 }) {
         if (!active) return;
         setMapels(mapelData.mapels ?? []);
         setJenjangs(jenjangData.jenjangs ?? []);
-        await refreshQuestions(INITIAL_FILTERS, 1);
+        await refreshQuestions(INITIAL_FILTERS, 1, pageSize);
       } catch (err) {
         if (active) setError(err.message);
       } finally {
@@ -115,43 +140,44 @@ export default function Dashboard({ can, refreshKey = 0 }) {
 
   useEffect(() => {
     if (refreshKey === 0) return;
+    const current = latest.current;
     setPage(1);
-    setError('');
-    setLoading(true);
-    refreshQuestions(filters, 1)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [refreshKey]);
+    reload(current.filters, 1, current.pageSize);
+  }, [refreshKey, refreshQuestions]);
 
   function applyFilter(patch) {
     const next = { ...filters, ...patch };
     setFilters(next);
     setPage(1);
-    setError('');
-    setLoading(true);
-    refreshQuestions(next, 1)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    reload(next, 1, pageSize);
   }
 
   function goToPage(nextPage) {
     setPage(nextPage);
-    setError('');
-    setLoading(true);
-    refreshQuestions(filters, nextPage)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    reload(filters, nextPage, pageSize);
+  }
+
+  function handlePageSizeChange(nextSize) {
+    setPageSize(nextSize);
+    setPage(1);
+    reload(filters, 1, nextSize);
   }
 
   async function handleDelete(question) {
-    if (!window.confirm(`Hapus soal #${question.id}? Soal akan diarsipkan dan tidak tampil di daftar aktif.`)) return;
+    const approved = await confirm({
+      title: 'Hapus soal',
+      description: `Hapus soal #${question.id}? Soal akan diarsipkan dan tidak tampil di daftar aktif.`,
+      confirmLabel: 'Hapus soal',
+      destructive: true
+    });
+    if (!approved) return;
     setError(''); setNotice(''); setDeletingId(question.id);
     try {
       await deleteQuestion(question.id);
       setNotice(`Soal #${question.id} berhasil dihapus dari daftar aktif.`);
       const targetPage = questions.length === 1 && page > 1 ? page - 1 : page;
       setPage(targetPage);
-      await refreshQuestions(filters, targetPage);
+      await refreshQuestions(filters, targetPage, pageSize);
     } catch (err) { setError(err.message); }
     finally { setDeletingId(null); }
   }
@@ -193,14 +219,19 @@ export default function Dashboard({ can, refreshKey = 0 }) {
   function handleEditTypeChange(questionType) {
     setEditForm((current) => {
       const isChoice = CHOICE_TYPES.includes(questionType);
-      const keys = isChoice ? (current.correct_keys.length ? current.correct_keys : ['A']) : [];
+      const isSingle = questionType === 'true_false_single';
+      const keys = isSingle
+        ? ['A']
+        : isChoice ? (current.correct_keys.length ? current.correct_keys : ['A']) : [];
       const statements = questionType === 'true_false' && current.statements.length === 0
         ? DEFAULT_STATEMENTS.map((statement) => ({ ...statement }))
         : current.statements;
       return {
         ...current,
         question_type: questionType,
-        options: isChoice ? (current.options.length ? current.options : defaultOptions()) : [],
+        options: isSingle
+          ? TRUE_FALSE_SINGLE_OPTIONS.map((option) => ({ ...option }))
+          : isChoice ? (current.options.length ? current.options : defaultOptions()) : [],
         statements,
         correct_keys: keys,
         correct_key: keys[0] ?? null
@@ -229,6 +260,7 @@ export default function Dashboard({ can, refreshKey = 0 }) {
       if (!editForm.mapel) { setEditError('Pilih mapel terlebih dahulu'); return; }
       const isChoice = CHOICE_TYPES.includes(editForm.question_type);
       const isTrueFalse = editForm.question_type === 'true_false';
+      const isTrueFalseSingle = editForm.question_type === 'true_false_single';
       let options = [];
       let correctKeys = [];
       let statements = [];
@@ -239,12 +271,16 @@ export default function Dashboard({ can, refreshKey = 0 }) {
         if (!statements.some((statement) => statement.is_correct)) { setEditError('Pilih minimal satu pernyataan yang benar'); return; }
       }
       if (isChoice) {
-        options = editForm.options.filter((option) => option.content.trim());
+        options = isTrueFalseSingle
+          ? TRUE_FALSE_SINGLE_OPTIONS.map((option) => ({ ...option }))
+          : editForm.options.filter((option) => option.content.trim());
         if (options.length < 2) { setEditError('Isi minimal dua opsi jawaban'); return; }
         const availableKeys = options.map((option) => option.key);
         correctKeys = editForm.correct_keys.filter((key) => availableKeys.includes(key));
         if (editForm.question_type === 'multiple_answer') {
           if (correctKeys.length < 1) { setEditError('Pilih minimal satu kunci jawaban benar'); return; }
+        } else if (isTrueFalseSingle) {
+          if (correctKeys.length !== 1) { setEditError('Pilih tepat satu jawaban Benar atau Salah'); return; }
         } else {
           correctKeys = correctKeys.length ? correctKeys.slice(0, 1) : [availableKeys[0]];
         }
@@ -298,7 +334,7 @@ export default function Dashboard({ can, refreshKey = 0 }) {
       setDetailNotice(adjustedFilters.length
         ? `Perubahan soal berhasil disimpan. Filter ${adjustedFilters.join(' dan ')} disesuaikan.`
         : 'Perubahan soal berhasil disimpan.');
-      await refreshQuestions(nextFilters, nextPage);
+      await refreshQuestions(nextFilters, nextPage, pageSize);
     } catch (err) {
       setEditError(err.message);
     } finally {
@@ -307,22 +343,29 @@ export default function Dashboard({ can, refreshKey = 0 }) {
   }
 
   const total = pagination.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = Math.min(Math.max(page, 1), totalPages);
   const editIsChoice = editForm ? CHOICE_TYPES.includes(editForm.question_type) : false;
   const editIsTrueFalse = editForm?.question_type === 'true_false';
+  const editIsTrueFalseSingle = editForm?.question_type === 'true_false_single';
   const editIsMultiple = editForm?.question_type === 'multiple_answer';
 
-  return (
+  const listContent = (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Daftar Soal</h1>
-        <p className="text-sm text-muted-foreground">Kelola bank soal; soal baru langsung disetujui dan tampil di tryout.</p>
+        <h2 className="text-xl font-semibold tracking-tight">Daftar Soal</h2>
+        <p className="text-sm text-muted-foreground">Kelola bank soal berdasarkan pemakaian, jenjang, mapel, tipe, status, dan kata kunci.</p>
       </div>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
 
-      {can('questions.read') && (
+      <Tabs
+        value={filters.usage}
+        onValueChange={(usage) => applyFilter({ usage })}
+        tabs={[
+          {
+            value: 'unused',
+            label: 'Belum Dipakai',
+            panelId: listPanelId,
+            content: (
+              <>
+                {can('questions.read') && (
         <Card>
           <CardHeader className="pb-4">
             <CardTitle className="text-base">Filter</CardTitle>
@@ -376,7 +419,7 @@ export default function Dashboard({ can, refreshKey = 0 }) {
             ) : questions.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-12 text-center">
                 <p className="text-sm font-medium">Belum ada soal</p>
-                <p className="text-sm text-muted-foreground">Ubah filter atau tambahkan lewat form Buat Soal di atas ini.</p>
+                <p className="text-sm text-muted-foreground">Ubah filter atau buat soal melalui tab Buat Soal.</p>
               </div>
             ) : (
               <ul className="m-0 list-none divide-y rounded-md border p-0">
@@ -420,15 +463,14 @@ export default function Dashboard({ can, refreshKey = 0 }) {
                 ))}
               </ul>
             )}
-            <div className="mt-4 flex items-center justify-between gap-3 border-t pt-4">
-              <span className="text-xs text-muted-foreground">Halaman {currentPage} dari {totalPages}</span>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" disabled={loading || currentPage <= 1}
-                  onClick={() => goToPage(currentPage - 1)}>Prev</Button>
-                <Button type="button" variant="outline" size="sm" disabled={loading || currentPage >= totalPages}
-                  onClick={() => goToPage(currentPage + 1)}>Next</Button>
-              </div>
-            </div>
+            <Pagination
+              total={total}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={goToPage}
+              onPageSizeChange={handlePageSizeChange}
+              loading={loading}
+            />
           </CardContent>
         </Card>
       )}
@@ -437,8 +479,6 @@ export default function Dashboard({ can, refreshKey = 0 }) {
         {detailLoading && (
           <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
         )}
-        {detailError && <Alert variant="destructive">{detailError}</Alert>}
-        {detailNotice && <Alert variant="success">{detailNotice}</Alert>}
 
         {detail && !detailLoading && !editing && (
           <div className="space-y-5">
@@ -498,7 +538,6 @@ export default function Dashboard({ can, refreshKey = 0 }) {
 
         {detail && editForm && !detailLoading && editing && (
           <form className="space-y-5" onSubmit={handleSaveEdit}>
-            {editError && <Alert variant="destructive">{editError}</Alert>}
             <div className="space-y-2">
               <Label>Pertanyaan</Label>
               <Textarea rows="4" value={editForm.stem}
@@ -535,7 +574,8 @@ export default function Dashboard({ can, refreshKey = 0 }) {
               <div className="space-y-2"><Label>Tipe</Label>
                 <SelectNative value={editForm.question_type} onChange={(event) => handleEditTypeChange(event.target.value)}>
                   <option value="multiple_choice">Pilihan ganda</option>
-                  <option value="true_false">Benar/Salah</option>
+                  <option value="true_false">Benar/Salah (Multi Pernyataan)</option>
+                  <option value="true_false_single">Benar/Salah (1 Jawaban)</option>
                   <option value="multiple_answer">Pilihan ganda multi-jawaban</option>
                   <option value="short_answer">Jawaban singkat</option>
                   <option value="essay">Esai</option>
@@ -549,7 +589,7 @@ export default function Dashboard({ can, refreshKey = 0 }) {
                 </SelectNative>
               </div>
             </div>
-            {editIsChoice && (
+            {editIsChoice && !editIsTrueFalseSingle && (
               <div className="space-y-3 rounded-lg border p-4">
                 <Label className="text-sm font-semibold">Opsi Jawaban</Label>
                 {editForm.options.map((option, index) => (
@@ -566,6 +606,21 @@ export default function Dashboard({ can, refreshKey = 0 }) {
                       }))} />
                   </div>
                 ))}
+              </div>
+            )}
+            {editIsTrueFalseSingle && (
+              <div className="space-y-3 rounded-lg border p-4">
+                <Label className="text-sm font-semibold">Jawaban Benar/Salah</Label>
+                <p className="text-xs text-muted-foreground">Pilih tepat satu jawaban yang benar.</p>
+                <div className="flex flex-wrap gap-6">
+                  {TRUE_FALSE_SINGLE_OPTIONS.map((option) => (
+                    <label key={option.key} className="flex items-center gap-2 text-sm">
+                      <input type="radio" name="edit-true-false-single" className="accent-primary"
+                        checked={editForm.correct_key === option.key}
+                        onChange={() => toggleCorrectKey(option.key)} />{option.content}
+                    </label>
+                  ))}
+                </div>
               </div>
             )}
             {editIsTrueFalse && (
@@ -633,6 +688,29 @@ export default function Dashboard({ can, refreshKey = 0 }) {
           </form>
         )}
       </Dialog>
+              </>
+            )
+          },
+          { value: 'used', label: 'Sudah Dipakai', panelId: listPanelId }
+        ]}
+      />
+    </div>
+  );
+
+  const tabs = [];
+  if (can('questions.write')) {
+    tabs.push({ value: 'create', label: 'Buat Soal', content: <QuestionInput onCreated={onDraftCreated} /> });
+  }
+  tabs.push({ value: 'list', label: 'Daftar Soal', content: listContent });
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Manajemen Soal</h1>
+        <p className="text-sm text-muted-foreground">Buat draft soal untuk ditinjau, lalu kelola soal yang sudah disetujui.</p>
+      </div>
+      <Tabs value={tab} onValueChange={onTabChange} tabs={tabs} />
+      {confirmDialog}
     </div>
   );
 }

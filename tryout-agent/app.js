@@ -40,6 +40,10 @@
     questionBody: document.getElementById('questionBody'),
     nav: document.getElementById('nav'),
     toast: document.getElementById('toast'),
+    confirmOverlay: document.getElementById('confirmOverlay'),
+    confirmMessage: document.getElementById('confirmMessage'),
+    confirmAccept: document.getElementById('confirmAccept'),
+    confirmCancel: document.getElementById('confirmCancel'),
     loginGate: document.getElementById('loginGate'),
     loginForm: document.getElementById('loginForm'),
     loginUsername: document.getElementById('loginUsername'),
@@ -79,11 +83,36 @@
     toast.timer = window.setTimeout(() => { elements.toast.hidden = true; }, 3500);
   }
 
-  function askConfirmation(message) {
+  async function askConfirmation(message) {
     const previous = state.suppressFocusViolations;
-    state.suppressFocusViolations = true;
+    const previousFocus = document.activeElement;
+    elements.confirmMessage.textContent = message;
+    elements.confirmOverlay.hidden = false;
     try {
-      return window.confirm(message);
+      return await new Promise((resolve) => {
+        const close = (result) => {
+          elements.confirmAccept.removeEventListener('click', accept);
+          elements.confirmCancel.removeEventListener('click', cancel);
+          document.removeEventListener('keydown', onKeydown);
+          elements.confirmOverlay.hidden = true;
+          if (previousFocus?.isConnected && !previousFocus.hidden) previousFocus.focus();
+          resolve(result);
+        };
+        const accept = () => close(true);
+        const cancel = () => close(false);
+        const onKeydown = (event) => {
+          if (event.key === 'Escape') cancel();
+        };
+        elements.confirmAccept.addEventListener('click', accept);
+        elements.confirmCancel.addEventListener('click', cancel);
+        document.addEventListener('keydown', onKeydown);
+        state.suppressFocusViolations = true;
+        try {
+          elements.confirmAccept.focus();
+        } finally {
+          state.suppressFocusViolations = previous;
+        }
+      });
     } finally {
       state.suppressFocusViolations = previous;
     }
@@ -624,6 +653,7 @@
     const options = Array.isArray(detail.options) ? detail.options : [];
     const statements = Array.isArray(detail.statements) ? detail.statements : [];
     const isTrueFalse = detail.question_type === 'true_false';
+    const isTrueFalseSingle = detail.question_type === 'true_false_single';
     const isMultipleAnswer = detail.question_type === 'multiple_answer';
     const savedAnswer = state.answers[String(id)];
     const savedKeys = Array.isArray(savedAnswer) && !savedAnswer.some((item) => item && typeof item === 'object')
@@ -638,7 +668,7 @@
       });
     }
 
-    if (isTrueFalse && statements.length) {
+    if (isTrueFalse && !isTrueFalseSingle && statements.length) {
       statements.forEach((statement, statementIndex) => {
         const group = document.createElement('fieldset');
         group.className = 'option statement-group';
@@ -737,10 +767,11 @@
 
   async function finishCbt() {
     if (state.locked) return;
+    if (!(await askConfirmation('Kumpulkan jawaban sekarang? Hasil hanya dapat dilihat oleh administrator.'))) return;
+    if (state.locked) return;
     const previousSuppress = state.suppressViolations;
     state.suppressViolations = true;
     try {
-      if (!askConfirmation('Kumpulkan jawaban sekarang? Hasil hanya dapat dilihat oleh administrator.')) return;
       await flushDrafts();
       const result = await api('/presentation/cbt/attempt/finalize', {
         method: 'POST',
@@ -792,7 +823,7 @@
 
   async function submitAllAnswers() {
     if (state.locked || isCbt()) return;
-    if (!askConfirmation('Kirim semua jawaban sekarang? Hasil hanya dapat dilihat oleh administrator.')) return;
+    if (!(await askConfirmation('Kirim semua jawaban sekarang? Hasil hanya dapat dilihat oleh administrator.'))) return;
     captureActiveAnswer();
     const answers = collectAllAnswers();
     elements.finalizeButton.disabled = true;

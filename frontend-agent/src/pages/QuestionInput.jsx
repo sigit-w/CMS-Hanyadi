@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { createQuestion, getJenjangs, getMapels, importFile } from '../api.js';
+import { createQuestionDraft, getJenjangs, getMapels, importFile } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Alert } from '@/components/ui/alert';
 import { SelectNative } from '@/components/ui/select-native';
 import { Separator } from '@/components/ui/separator';
+import { useToastedState } from '@/components/ui/toast';
 
-const CHOICE_TYPES = ['multiple_choice', 'multiple_answer'];
+const CHOICE_TYPES = ['multiple_choice', 'multiple_answer', 'true_false_single'];
+const TRUE_FALSE_SINGLE_OPTIONS = [
+  { key: 'A', content: 'Benar' },
+  { key: 'B', content: 'Salah' }
+];
 const DEFAULT_STATEMENTS = [
   { text: '', is_correct: true },
   { text: '', is_correct: false }
@@ -29,8 +33,8 @@ export default function QuestionInput({ onCreated }) {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [sourceType, setSourceType] = useState('file_upload');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
 
   useEffect(() => {
     Promise.all([getMapels(), getJenjangs()])
@@ -60,18 +64,30 @@ export default function QuestionInput({ onCreated }) {
     : { ...p, statements: p.statements.filter((_, i) => i !== index) });
   const isMultipleAnswer = form.question_type === 'multiple_answer';
   const isTrueFalse = form.question_type === 'true_false';
+  const isTrueFalseSingle = form.question_type === 'true_false_single';
   const withOptions = CHOICE_TYPES.includes(form.question_type);
 
   function handleTypeChange(questionType) {
     setForm((p) => {
       const current = p.correct_keys.length ? p.correct_keys : [p.correct_key].filter(Boolean);
-      const nextKeys = questionType === 'multiple_answer'
-        ? [...new Set([...current, ...p.options.map((option) => option.key)])].slice(0, 1)
-        : current.slice(0, 1);
+      const nextKeys = questionType === 'true_false_single'
+        ? ['A']
+        : questionType === 'multiple_answer'
+          ? [...new Set([...current, ...p.options.map((option) => option.key)])].slice(0, 1)
+          : current.slice(0, 1);
       const statements = questionType === 'true_false' && p.statements.length === 0
         ? DEFAULT_STATEMENTS.map((statement) => ({ ...statement }))
         : p.statements;
-      return { ...p, question_type: questionType, statements, correct_keys: nextKeys, correct_key: nextKeys[0] ?? null };
+      return {
+        ...p,
+        question_type: questionType,
+        options: questionType === 'true_false_single'
+          ? TRUE_FALSE_SINGLE_OPTIONS.map((option) => ({ ...option }))
+          : p.options,
+        statements,
+        correct_keys: nextKeys,
+        correct_key: nextKeys[0] ?? null
+      };
     });
   }
 
@@ -90,7 +106,8 @@ export default function QuestionInput({ onCreated }) {
   async function handleCreate(event) {
     event.preventDefault(); setError(''); setNotice('');
     try {
-      if (!form.stem.trim() && !imageFile) { setError('Isi teks pertanyaan atau unggah gambar soal'); return; }
+      if (imageFile) { setError('Draft manual belum mendukung gambar. Tulis pertanyaan dalam bentuk teks tanpa gambar.'); return; }
+      if (!form.stem.trim()) { setError('Isi teks pertanyaan terlebih dahulu'); return; }
       if (!form.jenjang) { setError('Pilih jenjang terlebih dahulu'); return; }
       if (!form.mapel) { setError('Pilih mapel terlebih dahulu'); return; }
       let options = []; let correctKeys = []; let statements = [];
@@ -107,6 +124,8 @@ export default function QuestionInput({ onCreated }) {
         correctKeys = form.correct_keys.filter((key) => availableKeys.includes(key));
         if (isMultipleAnswer) {
           if (correctKeys.length < 1) { setError('Pilih minimal satu kunci jawaban benar'); return; }
+        } else if (isTrueFalseSingle) {
+          if (options.length !== 2 || correctKeys.length !== 1) { setError('Pilih tepat satu jawaban Benar atau Salah'); return; }
         } else {
           correctKeys = correctKeys.length ? correctKeys.slice(0, 1) : [availableKeys[0]];
         }
@@ -129,11 +148,22 @@ export default function QuestionInput({ onCreated }) {
         payload.explanation = form.explanation || null;
       }
       if (isTrueFalse) payload.statements = statements;
-      await createQuestion(payload, imageFile);
-      event.target.reset(); setForm(EMPTY_FORM); setImageFile(null);
+      const data = await createQuestionDraft(payload, imageFile);
+      event.target.reset();
+      setForm(EMPTY_FORM);
+      setImageFile(null);
       onCreated?.();
-      setNotice('Soal berhasil disimpan. Lihat daftar di bawah halaman ini.');
-    } catch (err) { setError(err.message); }
+      const draftId = data?.draft?.id ?? data?.submission?.id ?? data?.id;
+      setNotice(draftId
+        ? `Draft manual #${draftId} berhasil dikirim ke antrean Need Review.`
+        : 'Draft manual berhasil dikirim ke antrean Need Review.');
+    } catch (err) {
+      if (imageFile && err.status === 400) {
+        setError(`Draft manual belum mendukung gambar. Hapus gambar terlebih dahulu lalu kirim kembali. Detail: ${err.message}`);
+      } else {
+        setError(err.message);
+      }
+    }
   }
 
   async function handleImport(event) {
@@ -145,7 +175,7 @@ export default function QuestionInput({ onCreated }) {
     }
     try {
       const data = await importFile(selectedFile, sourceType);
-      setNotice(`Import berhasil: ${data.created} soal dari sumber #${data.source_id} dengan kolom jenjang SD/SMP/SMA sesuai template.`);
+      setNotice(`Import berhasil: ${data.created} soal dari sumber #${data.source_id} dengan kolom jenjang SD/SMP/SMA sesuai template. Soal impor langsung masuk bank soal.`);
       setSelectedFile(null);
       onCreated?.();
     } catch (err) {
@@ -156,25 +186,23 @@ export default function QuestionInput({ onCreated }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Buat Soal</h1>
-        <p className="text-sm text-muted-foreground">Tambah soal manual atau impor dari file CSV/XLSX. Daftar soal dengan filter jenjang diperbarui otomatis di bawah halaman ini.</p>
+        <h2 className="text-xl font-semibold tracking-tight">Buat Soal</h2>
+        <p className="text-sm text-muted-foreground">Draft manual masuk antrean Need Review; impor CSV/XLSX langsung masuk bank soal. Daftar soal dengan filter jenjang diperbarui otomatis di bawah halaman ini.</p>
       </div>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
-          <CardHeader><CardTitle>Soal Manual</CardTitle><CardDescription>Isi pertanyaan teks, gambar, atau keduanya.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Soal Manual</CardTitle><CardDescription>Tulis pertanyaan dalam bentuk teks. Draft menunggu tinjauan sebelum dipakai; gambar belum didukung.</CardDescription></CardHeader>
           <CardContent>
             <form className="space-y-5" onSubmit={handleCreate}>
               <div className="space-y-2">
                 <Label>Pertanyaan</Label>
-                <Textarea rows="4" value={form.stem} placeholder="Tuliskan pertanyaan… kosongkan bila pertanyaan berupa gambar"
+                <Textarea rows="4" value={form.stem} placeholder="Tuliskan pertanyaan…"
                   onChange={(e) => updateForm({ stem: e.target.value })} />
                 <div className="flex flex-wrap items-center gap-3">
-                  <Label className="inline-flex cursor-pointer items-center rounded-md border bg-background px-3 py-2 text-xs font-medium shadow-sm hover:bg-accent" htmlFor="question-image">Unggah gambar</Label>
-                  <input id="question-image" className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
-                  <span className="text-xs text-muted-foreground">PNG/JPEG/WebP/GIF · maks 5 MB</span>
+                  <span className="inline-flex cursor-not-allowed items-center rounded-md border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground opacity-70">Unggah gambar (belum tersedia)</span>
+                  <input id="question-image" className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
+                  <span className="text-xs text-muted-foreground">Gambar belum didukung untuk draft manual. Tulis pertanyaan dalam bentuk teks.</span>
                 </div>
                 {imagePreview && (
                   <div className="flex items-center gap-3 rounded-md border border-dashed p-3">
@@ -200,7 +228,12 @@ export default function QuestionInput({ onCreated }) {
                   {mapels.length === 0 && <p className="text-xs text-muted-foreground">Belum ada mapel tersedia. Tambahkan mapel di Kelola Mapel.</p>}</div>
                 <div className="space-y-2"><Label>Tipe</Label>
                   <SelectNative value={form.question_type} onChange={(e) => handleTypeChange(e.target.value)}>
-                    <option value="multiple_choice">Pilihan ganda</option><option value="true_false">Benar/Salah</option><option value="multiple_answer">Pilihan ganda multi-jawaban</option><option value="short_answer">Jawaban singkat</option><option value="essay">Esai</option>
+                    <option value="multiple_choice">Pilihan ganda</option>
+                    <option value="true_false">Benar/Salah (Multi Pernyataan)</option>
+                    <option value="true_false_single">Benar/Salah (1 Jawaban)</option>
+                    <option value="multiple_answer">Pilihan ganda multi-jawaban</option>
+                    <option value="short_answer">Jawaban singkat</option>
+                    <option value="essay">Esai</option>
                   </SelectNative></div>
                 <div className="space-y-2"><Label>Kesulitan</Label>
                   <SelectNative value={form.difficulty} onChange={(e) => updateForm({ difficulty: e.target.value })}>
@@ -208,7 +241,7 @@ export default function QuestionInput({ onCreated }) {
                   </SelectNative></div>
               </div>
 
-              {withOptions && (
+              {withOptions && !isTrueFalseSingle && (
                 <div className="space-y-3 rounded-lg border p-4">
                   <Label className="text-sm font-semibold">Opsi Jawaban</Label>
                   {form.options.map((option, index) => (
@@ -226,6 +259,22 @@ export default function QuestionInput({ onCreated }) {
                     </div>
                   ))}
                   <p className="text-xs text-muted-foreground">{isMultipleAnswer ? 'Centang semua opsi yang benar (minimal satu).' : 'Pilih radio untuk menandai kunci jawaban benar.'}</p>
+                </div>
+              )}
+
+              {isTrueFalseSingle && (
+                <div className="space-y-3 rounded-lg border p-4">
+                  <Label className="text-sm font-semibold">Jawaban Benar/Salah</Label>
+                  <p className="text-xs text-muted-foreground">Dua opsi tetap, pilih tepat satu jawaban yang benar.</p>
+                  <div className="flex flex-wrap gap-6">
+                    {TRUE_FALSE_SINGLE_OPTIONS.map((option) => (
+                      <label key={option.key} className="flex items-center gap-2 text-sm">
+                        <input type="radio" name="correct_key" className="accent-primary"
+                          checked={form.correct_key === option.key}
+                          onChange={() => toggleCorrectKey(option.key)} />{option.content}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -267,7 +316,7 @@ export default function QuestionInput({ onCreated }) {
 
               <div className="space-y-2"><Label>Pembahasan (opsional)</Label>
                 <Textarea rows="2" value={form.explanation} onChange={(e) => updateForm({ explanation: e.target.value })} /></div>
-              <Button type="submit">Simpan Soal</Button>
+              <Button type="submit">Kirim Draft ke Need Review</Button>
             </form>
           </CardContent>
         </Card>

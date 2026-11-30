@@ -14,18 +14,22 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Alert } from '@/components/ui/alert';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog } from '@/components/ui/dialog';
+import { Tabs } from '@/components/ui/tabs';
+import { Pagination, usePageSize } from '@/components/ui/pagination';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 
 const EMPTY_FORM = { name: '', jenjang: '', mapel_code: '', code: '', description: '', duration_minutes: 60 };
 const CODE_PATTERN = /^LS-[A-Z0-9]{4}-(SD|SMP|SMA)-[0-9]{4}$/;
-const PAGE_SIZE = 20;
+const PAGE_SIZE_STORAGE_KEY = 'vobs:page-size:question-sheets';
 const DETAIL_BATCH_SIZE = 5;
+const INITIAL_FILTERS = { status: 'active', name: '', jenjang: '', mapel: '' };
 
 async function loadQuestions(ids) {
   const result = [];
@@ -43,19 +47,22 @@ function jenjangLabel(item) {
 
 const QUESTION_TYPE_LABELS = {
   multiple_choice: 'Pilihan ganda',
-  true_false: 'Benar/Salah',
+  true_false: 'Benar/Salah (Multi Pernyataan)',
+  true_false_single: 'Benar/Salah (1 Jawaban)',
   multiple_answer: 'Pilihan ganda multi-jawaban',
   short_answer: 'Jawaban singkat',
   essay: 'Esai'
 };
 
-export default function QuestionSheets() {
+export default function QuestionSheets({ tab = 'list', onTabChange = () => {} }) {
   const [sheets, setSheets] = useState([]);
   const [sheetPage, setSheetPage] = useState(1);
   const [sheetPagination, setSheetPagination] = useState({ total: 0 });
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE_STORAGE_KEY);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [mapels, setMapels] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
-  const [status, setStatus] = useState('active');
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [selectedQuestions, setSelectedQuestions] = useState([]);
@@ -65,24 +72,30 @@ export default function QuestionSheets() {
   const [pickerLoading, setPickerLoading] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
+  const [detailError, setDetailError] = useToastedState('error');
   const [sheetDetail, setSheetDetail] = useState(null);
   const [sheetDetailLoading, setSheetDetailLoading] = useState(false);
-  const [sheetDetailError, setSheetDetailError] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [sheetDetailError, setSheetDetailError] = useToastedState('error');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
-  async function loadSheets(nextPage = sheetPage, allowBacktrack = false) {
-    let page = nextPage;
-    let data = await getQuestionSheets({ status, page, limit: PAGE_SIZE });
-    if (allowBacktrack && (data.sheets ?? []).length === 0 && page > 1) {
-      page -= 1;
-      data = await getQuestionSheets({ status, page, limit: PAGE_SIZE });
+  async function loadSheets(nextPage = sheetPage, limit = pageSize, allowBacktrack = false) {
+    setSheetLoading(true);
+    try {
+      let page = nextPage;
+      let data = await getQuestionSheets({ ...filters, page, limit });
+      if (allowBacktrack && (data.sheets ?? []).length === 0 && page > 1) {
+        page -= 1;
+        data = await getQuestionSheets({ ...filters, page, limit });
+      }
+      setSheets(data.sheets ?? []);
+      setSheetPagination(data.pagination ?? { total: 0 });
+      setSheetPage(page);
+    } finally {
+      setSheetLoading(false);
     }
-    setSheets(data.sheets ?? []);
-    setSheetPagination(data.pagination ?? { total: 0 });
-    setSheetPage(page);
   }
 
   useEffect(() => {
@@ -102,12 +115,10 @@ export default function QuestionSheets() {
 
   useEffect(() => {
     let active = true;
-    setError('');
-    setNotice('');
     setSheetPage(1);
-    loadSheets(1).catch((err) => { if (active) setError(err.message); });
+    loadSheets(1, pageSize).catch((err) => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [status]);
+  }, [filters]);
 
   useEffect(() => {
     let active = true;
@@ -136,7 +147,7 @@ export default function QuestionSheets() {
     setSaving(true);
     try {
       await action();
-      await loadSheets(sheetPage, true);
+      await loadSheets(sheetPage, pageSize, true);
       setNotice(message);
     } catch (err) {
       setError(err.message);
@@ -158,6 +169,21 @@ export default function QuestionSheets() {
     resetForm();
     setError('');
     setNotice('');
+    onTabChange('create');
+  }
+
+  function applyFilters(patch) {
+    setFilters((current) => ({ ...current, ...patch }));
+  }
+
+  function goToPage(nextPage) {
+    loadSheets(nextPage, pageSize).catch((err) => setError(err.message));
+  }
+
+  function handlePageSizeChange(nextSize) {
+    setPageSize(nextSize);
+    setSheetPage(1);
+    loadSheets(1, nextSize).catch((err) => setError(err.message));
   }
 
   async function refreshCode(jenjang, mapelCode) {
@@ -212,6 +238,7 @@ export default function QuestionSheets() {
       setEditingId(sheet.id);
       setError('');
       setNotice('');
+      onTabChange('create');
     } catch (err) {
       setError(err.message);
     }
@@ -306,168 +333,197 @@ export default function QuestionSheets() {
   }
 
   async function handleArchive(sheet) {
-    if (!window.confirm(`Arsipkan lembar soal "${sheet.name}"? Relasi soal tetap tersimpan.`)) return;
+    const approved = await confirm({
+      title: 'Arsipkan lembar soal',
+      description: `Arsipkan lembar soal "${sheet.name}"? Relasi soal tetap tersimpan.`,
+      confirmLabel: 'Arsipkan',
+      destructive: true
+    });
+    if (!approved) return;
     await run(() => deleteQuestionSheet(sheet.id), `Lembar soal ${sheet.name} diarsipkan`);
   }
 
   const sheetTotal = sheetPagination.total ?? 0;
-  const totalSheetPages = Math.max(1, Math.ceil(sheetTotal / PAGE_SIZE));
-  const currentSheetPage = Math.min(Math.max(sheetPage, 1), totalSheetPages);
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Lembar Soal</h1>
-        <p className="text-sm text-muted-foreground">
-          Isi nama, pilih jenjang, pilih mapel, gunakan kode otomatis yang bisa diubah, lalu pilih soal sesuai jenjang dan mapel. Klik baris soal untuk melihat detail.
-        </p>
-      </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
-
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-          <div>
-            <CardTitle>{editingId ? 'Ubah Lembar Soal' : 'Lembar Soal Baru'}</CardTitle>
-            <CardDescription>Kode otomatis berformat LS-[mapel]-[jenjang]-[mmyy], contoh LS-MTKA-SD-1126.</CardDescription>
+  const createContent = (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
+        <div>
+          <h2 className="text-lg font-semibold">{editingId ? 'Ubah Lembar Soal' : 'Buat Lembar Soal'}</h2>
+          <CardDescription>Kode otomatis berformat LS-[mapel]-[jenjang]-[mmyy], contoh LS-MTKA-SD-1126.</CardDescription>
+        </div>
+        <Button type="button" variant="outline" onClick={startCreate}>Kosongkan Form</Button>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-5" onSubmit={handleSubmit}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="sheet-name">Nama Lembar Soal</Label>
+              <Input id="sheet-name" required maxLength={128} placeholder="Contoh: Tryout Matematika Genap"
+                value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sheet-jenjang">Jenjang</Label>
+              <SelectNative id="sheet-jenjang" required value={form.jenjang} onChange={handleJenjangChange}>
+                <option value="">Pilih jenjang terlebih dahulu</option>
+                {jenjangs.map((jenjang) => <option key={jenjang.id} value={jenjang.kode}>{jenjang.kode}</option>)}
+              </SelectNative>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sheet-mapel">Mapel</Label>
+              <SelectNative id="sheet-mapel" required value={form.mapel_code} onChange={handleMapelChange}>
+                <option value="">Pilih mapel terlebih dahulu</option>
+                {mapels.map((mapel) => <option key={mapel.id} value={mapel.code}>{mapel.name}</option>)}
+              </SelectNative>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sheet-code">Kode Lembar Soal</Label>
+              <Input id="sheet-code" required maxLength={16} pattern="LS-[A-Z0-9]{4}-(SD|SMP|SMA)-[0-9]{4}" className="font-mono"
+                placeholder="Otomatis setelah jenjang dan mapel dipilih"
+                disabled={!form.jenjang || !form.mapel_code}
+                value={form.code}
+                onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} />
+              <p className="text-xs text-muted-foreground">Kode generation mengikuti jenjang dan mapel; contoh LS-MTKA-SD-1126.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sheet-duration">Waktu Pengerjaan (menit)</Label>
+              <Input id="sheet-duration" required type="number" min="1" step="1"
+                value={form.duration_minutes}
+                onChange={(event) => setForm({ ...form, duration_minutes: event.target.value })} />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="sheet-description">Keterangan</Label>
+              <Textarea id="sheet-description" maxLength={1000} rows={2} placeholder="Opsional"
+                value={form.description}
+                onChange={(event) => setForm({ ...form, description: event.target.value })} />
+            </div>
           </div>
-          <Button type="button" variant="outline" onClick={startCreate}>Kosongkan Form</Button>
+
+          <div className="space-y-3 rounded-md border p-4">
+            {!form.jenjang || !form.mapel_code ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                Pilih jenjang dan mapel terlebih dahulu untuk menampilkan soal.
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-[220px] flex-1 space-y-2">
+                    <Label htmlFor="picker-search">Cari Soal pada Jenjang dan Mapel Ini</Label>
+                    <Input id="picker-search" placeholder="Kata kunci pada teks soal"
+                      value={pickerSearch} onChange={(event) => setPickerSearch(event.target.value)} />
+                  </div>
+                  <div className="min-w-[220px] space-y-2">
+                    <Label htmlFor="picker-question-type">Tipe soal</Label>
+                    <SelectNative id="picker-question-type" value={pickerQuestionType}
+                      onChange={(event) => setPickerQuestionType(event.target.value)}>
+                      <option value="">Semua tipe</option>
+                      {Object.entries(QUESTION_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </SelectNative>
+                  </div>
+                  <Badge variant="secondary">{selectedQuestions.length} soal dipilih</Badge>
+                </div>
+
+                {selectedQuestions.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedQuestions.map((question) => (
+                      <Button key={question.id} type="button" size="sm" variant="outline"
+                        onClick={() => toggleQuestion(question)}>
+                        #{question.id} · {jenjangLabel(question)} · {question.mapel_code} · hapus
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                {pickerLoading ? (
+                  <p className="text-sm text-muted-foreground">Memuat soal...</p>
+                ) : picker.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Tidak ada soal approved yang cocok pada jenjang dan mapel ini.</p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Soal</TableHead>
+                        <TableHead>Tipe</TableHead>
+                        <TableHead>Jenjang</TableHead>
+                        <TableHead>Mapel</TableHead>
+                        <TableHead>Aksi</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {picker.map((question) => (
+                        <TableRow key={question.id} className="cursor-pointer" onClick={() => openDetail(question)}>
+                          <TableCell className="max-w-[420px] truncate text-sm">{question.stem}</TableCell>
+                          <TableCell className="text-xs">{QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type}</TableCell>
+                          <TableCell className="text-xs">{jenjangLabel(question)}</TableCell>
+                          <TableCell className="text-xs">{question.mapel_code}</TableCell>
+                          <TableCell>
+                            <Button type="button" size="sm" variant="outline"
+                              onClick={(event) => { event.stopPropagation(); toggleQuestion(question); }}>
+                              {selectedQuestions.some((item) => item.id === question.id) ? 'Hapus' : 'Pilih'}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="flex gap-2">
+            <Button type="submit" disabled={saving}>{editingId ? 'Simpan Perubahan' : 'Buat Lembar Soal'}</Button>
+            {editingId && <Button type="button" variant="outline" onClick={startCreate}>Batal Edit</Button>}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+
+  const listContent = (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base">Filter Lembar Soal</CardTitle>
+          <CardDescription>Cari berdasarkan nama, jenjang, dan mapel; filter diteruskan ke server.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="sheet-name">Nama Lembar Soal</Label>
-                <Input id="sheet-name" required maxLength={128} placeholder="Contoh: Tryout Matematika Genap"
-                  value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sheet-jenjang">Jenjang</Label>
-                <SelectNative id="sheet-jenjang" required value={form.jenjang} onChange={handleJenjangChange}>
-                  <option value="">Pilih jenjang terlebih dahulu</option>
-                  {jenjangs.map((jenjang) => <option key={jenjang.id} value={jenjang.kode}>{jenjang.kode}</option>)}
-                </SelectNative>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sheet-mapel">Mapel</Label>
-                <SelectNative id="sheet-mapel" required value={form.mapel_code} onChange={handleMapelChange}>
-                  <option value="">Pilih mapel terlebih dahulu</option>
-                  {mapels.map((mapel) => <option key={mapel.id} value={mapel.code}>{mapel.name}</option>)}
-                </SelectNative>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sheet-code">Kode Lembar Soal</Label>
-                <Input id="sheet-code" required maxLength={16} pattern="LS-[A-Z0-9]{4}-(SD|SMP|SMA)-[0-9]{4}" className="font-mono"
-                  placeholder="Otomatis setelah jenjang dan mapel dipilih"
-                  disabled={!form.jenjang || !form.mapel_code}
-                  value={form.code}
-                  onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} />
-                <p className="text-xs text-muted-foreground">Kode generation mengikuti jenjang dan mapel; contoh LS-MTKA-SD-1126.</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sheet-duration">Waktu Pengerjaan (menit)</Label>
-                <Input id="sheet-duration" required type="number" min="1" step="1"
-                  value={form.duration_minutes}
-                  onChange={(event) => setForm({ ...form, duration_minutes: event.target.value })} />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="sheet-description">Keterangan</Label>
-                <Textarea id="sheet-description" maxLength={1000} rows={2} placeholder="Opsional"
-                  value={form.description}
-                  onChange={(event) => setForm({ ...form, description: event.target.value })} />
-              </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="space-y-2"><Label htmlFor="sheet-filter-name">Nama</Label>
+              <Input id="sheet-filter-name" placeholder="Cari nama lembar soal"
+                value={filters.name} onChange={(event) => applyFilters({ name: event.target.value })} />
             </div>
-
-            <div className="space-y-3 rounded-md border p-4">
-              {!form.jenjang || !form.mapel_code ? (
-                <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                  Pilih jenjang dan mapel terlebih dahulu untuk menampilkan soal.
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div className="min-w-[220px] flex-1 space-y-2">
-                      <Label htmlFor="picker-search">Cari Soal pada Jenjang dan Mapel Ini</Label>
-                      <Input id="picker-search" placeholder="Kata kunci pada teks soal"
-                        value={pickerSearch} onChange={(event) => setPickerSearch(event.target.value)} />
-                    </div>
-                    <div className="min-w-[220px] space-y-2">
-                      <Label htmlFor="picker-question-type">Tipe soal</Label>
-                      <SelectNative id="picker-question-type" value={pickerQuestionType}
-                        onChange={(event) => setPickerQuestionType(event.target.value)}>
-                        <option value="">Semua tipe</option>
-                        {Object.entries(QUESTION_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                      </SelectNative>
-                    </div>
-                    <Badge variant="secondary">{selectedQuestions.length} soal dipilih</Badge>
-                  </div>
-
-                  {selectedQuestions.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedQuestions.map((question) => (
-                        <Button key={question.id} type="button" size="sm" variant="outline"
-                          onClick={() => toggleQuestion(question)}>
-                          #{question.id} · {jenjangLabel(question)} · {question.mapel_code} · hapus
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-
-                  {pickerLoading ? (
-                    <p className="text-sm text-muted-foreground">Memuat soal...</p>
-                  ) : picker.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Tidak ada soal approved yang cocok pada jenjang dan mapel ini.</p>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Soal</TableHead>
-                          <TableHead>Tipe</TableHead>
-                          <TableHead>Jenjang</TableHead>
-                          <TableHead>Mapel</TableHead>
-                          <TableHead>Aksi</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {picker.map((question) => (
-                          <TableRow key={question.id} className="cursor-pointer" onClick={() => openDetail(question)}>
-                            <TableCell className="max-w-[420px] truncate text-sm">{question.stem}</TableCell>
-                            <TableCell className="text-xs">{QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type}</TableCell>
-                            <TableCell className="text-xs">{jenjangLabel(question)}</TableCell>
-                            <TableCell className="text-xs">{question.mapel_code}</TableCell>
-                            <TableCell>
-                              <Button type="button" size="sm" variant="outline"
-                                onClick={(event) => { event.stopPropagation(); toggleQuestion(question); }}>
-                                {selectedQuestions.some((item) => item.id === question.id) ? 'Hapus' : 'Pilih'}
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </>
-              )}
+            <div className="space-y-2"><Label htmlFor="sheet-filter-jenjang">Jenjang</Label>
+              <SelectNative id="sheet-filter-jenjang" value={filters.jenjang}
+                onChange={(event) => applyFilters({ jenjang: event.target.value })}>
+                <option value="">Semua jenjang</option>
+                {jenjangs.map((jenjang) => <option key={jenjang.id} value={jenjang.kode}>{jenjang.kode}</option>)}
+              </SelectNative>
             </div>
-
-            <div className="flex gap-2">
-              <Button type="submit" disabled={saving}>{editingId ? 'Simpan Perubahan' : 'Buat Lembar Soal'}</Button>
-              {editingId && <Button type="button" variant="outline" onClick={startCreate}>Batal Edit</Button>}
+            <div className="space-y-2"><Label htmlFor="sheet-filter-mapel">Mapel</Label>
+              <SelectNative id="sheet-filter-mapel" value={filters.mapel}
+                onChange={(event) => applyFilters({ mapel: event.target.value })}>
+                <option value="">Semua mapel</option>
+                {mapels.map((mapel) => <option key={mapel.id} value={mapel.code}>{mapel.name}</option>)}
+              </SelectNative>
             </div>
-          </form>
+            <div className="space-y-2"><Label htmlFor="sheet-filter-status">Status</Label>
+              <SelectNative id="sheet-filter-status" value={filters.status}
+                onChange={(event) => applyFilters({ status: event.target.value })}>
+                <option value="active">Aktif</option>
+                <option value="archived">Arsip</option>
+              </SelectNative>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
+        <CardHeader className="pb-4">
           <div>
-            <CardTitle>Daftar Lembar Soal</CardTitle>
-            <CardDescription>{sheetTotal} lembar ditemukan · {PAGE_SIZE} per halaman. Klik baris untuk melihat soal yang dipilih.</CardDescription>
+            <CardTitle className="text-base">Daftar Lembar Soal</CardTitle>
+            <CardDescription>{sheetTotal} lembar ditemukan · {pageSize} per halaman. Klik baris untuk melihat soal yang dipilih.</CardDescription>
           </div>
-          <SelectNative value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="active">Aktif</option>
-            <option value="archived">Arsip</option>
-          </SelectNative>
         </CardHeader>
         <CardContent>
           {sheets.length === 0 ? (
@@ -513,21 +569,19 @@ export default function QuestionSheets() {
               </TableBody>
             </Table>
           )}
-          <div className="mt-4 flex items-center justify-between gap-3 border-t pt-4">
-            <span className="text-xs text-muted-foreground">Halaman {currentSheetPage} dari {totalSheetPages}</span>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={currentSheetPage <= 1}
-                onClick={() => loadSheets(currentSheetPage - 1).catch((err) => setError(err.message))}>Prev</Button>
-              <Button type="button" variant="outline" size="sm" disabled={currentSheetPage >= totalSheetPages}
-                onClick={() => loadSheets(currentSheetPage + 1).catch((err) => setError(err.message))}>Next</Button>
-            </div>
-          </div>
+          <Pagination
+            total={sheetTotal}
+            page={sheetPage}
+            pageSize={pageSize}
+            onPageChange={goToPage}
+            onPageSizeChange={handlePageSizeChange}
+            loading={sheetLoading || saving}
+          />
         </CardContent>
       </Card>
 
       <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={`Detail Soal #${detail?.id ?? ''}`}>
         {detailLoading && <p className="text-sm text-muted-foreground">Memuat detail soal...</p>}
-        {detailError && <Alert variant="destructive">{detailError}</Alert>}
         {detail && !detailLoading && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -567,7 +621,6 @@ export default function QuestionSheets() {
 
       <Dialog open={Boolean(sheetDetail)} onClose={() => setSheetDetail(null)} title={`Soal pada Lembar ${sheetDetail?.code ?? ''}`}>
         {sheetDetailLoading && <p className="text-sm text-muted-foreground">Memuat soal lembar...</p>}
-        {sheetDetailError && <Alert variant="destructive">{sheetDetailError}</Alert>}
         {sheetDetail && !sheetDetailLoading && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -610,6 +663,26 @@ export default function QuestionSheets() {
           </div>
         )}
       </Dialog>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Lembar Soal</h1>
+        <p className="text-sm text-muted-foreground">
+          Isi nama, pilih jenjang, pilih mapel, gunakan kode otomatis yang bisa diubah, lalu pilih soal sesuai jenjang dan mapel.
+        </p>
+      </div>
+      <Tabs
+        value={tab}
+        onValueChange={onTabChange}
+        tabs={[
+          { value: 'create', label: 'Buat Lembar Soal', content: createContent },
+          { value: 'list', label: 'Daftar Lembar Soal', content: listContent }
+        ]}
+      />
+      {confirmDialog}
     </div>
   );
 }

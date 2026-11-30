@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SelectNative } from '@/components/ui/select-native';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -68,9 +69,10 @@ export default function ProgramBelajarManagement() {
   const [jenjangs, setJenjangs] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function load() {
     const data = await getProgramsBelajar();
@@ -145,7 +147,13 @@ export default function ProgramBelajarManagement() {
   }
 
   async function handleDelete(program) {
-    if (!window.confirm(`Hapus program belajar "${program.name}" beserta jadwalnya?`)) return;
+    const approved = await confirm({
+      title: 'Hapus program belajar',
+      description: `Hapus program belajar "${program.name}" beserta jadwalnya?`,
+      confirmLabel: 'Hapus program',
+      destructive: true
+    });
+    if (!approved) return;
     await run(() => deleteProgramBelajar(program.id), `Program belajar ${program.name} dihapus`);
   }
 
@@ -157,9 +165,6 @@ export default function ProgramBelajarManagement() {
           Tambah, ubah, atau hapus program belajar. Satu program dapat memiliki beberapa jadwal hari dan jam.
         </p>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
-
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
           <div>
@@ -307,6 +312,7 @@ export default function ProgramBelajarManagement() {
           )}
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

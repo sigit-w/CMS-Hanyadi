@@ -676,7 +676,7 @@ paths:
         - { name: jenjang, in: query, required: true, schema: { $ref: '#/components/schemas/JenjangKode' }, description: 'Wajib; hanya soal pada jenjang ini.' }
         - { name: mapel, in: query, schema: { type: string } }
         - { name: search, in: query, schema: { type: string } }
-        - { name: question_type, in: query, schema: { type: string, enum: [multiple_choice, true_false, multiple_answer, short_answer, essay] } }
+        - { name: question_type, in: query, schema: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay] } }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
       responses:
@@ -686,8 +686,10 @@ paths:
   /api/v1/question-sheets:
     get:
       summary: Daftar lembar soal aktif atau arsip dengan jenjang_kode/jenjang_nama (question_sheets.manage)
+      description: 'Filter name (ILIKE) digabungkan dengan jenjang dan mapel pada query list DAN count.'
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [active, archived], default: active } }
+        - { name: name, in: query, schema: { type: string, maxLength: 128 }, description: 'Filter nama lembar soal berupa ILIKE substring.' }
         - { name: mapel, in: query, schema: { type: string } }
         - { name: jenjang, in: query, schema: { $ref: '#/components/schemas/JenjangKode' }, description: 'Filter opsional kode jenjang.' }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
@@ -894,7 +896,8 @@ paths:
         '409': { description: Mapel masih dipakai soal atau tryout }
   /api/v1/questions:
     get:
-      summary: 'Daftar soal dengan filter jenjang/mapel; sheets berisi lembar aktif dan usage_count menghitung jumlah lembar aktif yang memakai soal (arsip tidak dihitung)'
+      summary: 'Daftar soal dengan filter jenjang/mapel/usage; sheets berisi lembar aktif dan usage_count menghitung jumlah lembar aktif yang memakai soal (arsip tidak dihitung)'
+      description: 'Filter usage diproses server-side pada query list DAN count: used berarti usage_count > 0 dari lembar aktif non-arsip, unused berarti usage_count = 0.'
       parameters:
         - { name: mapel, in: query, schema: { type: string } }
         - { name: jenjang, in: query, schema: { $ref: '#/components/schemas/JenjangKode' }, description: 'Filter kode jenjang SD/SMP/SMA.' }
@@ -904,14 +907,15 @@ paths:
           schema:
             $ref: '#/components/schemas/QuestionStatus'
         - { name: search, in: query, schema: { type: string } }
-        - { name: question_type, in: query, schema: { type: string, enum: [multiple_choice, true_false, multiple_answer, short_answer, essay] } }
+        - { name: question_type, in: query, schema: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay] } }
+        - { name: usage, in: query, schema: { type: string, enum: [unused, used] }, description: 'Filter pemakaian soal pada lembar aktif non-arsip; memengaruhi pagination total.' }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 20 } }
       responses:
         '200':
           description: Daftar soal + pagination dengan jenjang_kode/jenjang_nama
         '400':
-          description: Status, tipe soal, atau jenjang tidak valid
+          description: Status, tipe soal, usage, atau jenjang tidak valid
     post:
       summary: Buat soal manual dengan status approved otomatis (JSON atau multipart dengan payload + image PNG/JPEG/WebP/GIF; stem boleh kosong bila ada image)
       requestBody:
@@ -925,17 +929,18 @@ paths:
                 stem: { type: string, nullable: true }
                 jenjang: { $ref: '#/components/schemas/JenjangKode' }
                 mapel: { type: string, pattern: '^[A-Z0-9]{4}$' }
-                question_type: { type: string, enum: [multiple_choice, true_false, multiple_answer, short_answer, essay] }
+                question_type: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay] }
                 difficulty: { type: string, enum: [easy, medium, hard], default: medium }
                 statements:
                   type: array
                   minItems: 1
                   maxItems: 5
                   items: { $ref: '#/components/schemas/TrueFalseStatement' }
-                  description: 'Wajib untuk true_false; stem/image_url menjadi cerita bersama'
+                  description: 'Hanya untuk true_false (multi pernyataan, 1–5); ditolak untuk true_false_single'
                 options:
                   type: array
                   maxItems: 6
+                  description: 'true_false_single wajib tepat dua opsi A dan B berlabel Benar/Salah; true_false tidak memakai options'
                   items:
                     type: object
                     required: [key, content]
@@ -947,7 +952,8 @@ paths:
                   type: array
                   minItems: 1
                   items: { type: string, pattern: '^[A-F]$' }
-                  description: 'Semua kunci benar; wajib minimal 1 untuk multiple_answer'
+                  description: 'Semua kunci benar; tepat satu kunci A/B untuk true_false_single (contoh: ["A"]), minimal 1 untuk multiple_answer. Label Benar/Salah hanya teks opsi/konversi CSV.'
+                  example: ['A']
                 correct_key: { type: string, pattern: '^[A-F]$', deprecated: true, description: 'Kompatibilitas lama; diisi otomatis dari correct_keys[0]' }
                 answer_text: { type: string, nullable: true }
                 explanation: { type: string, nullable: true }
@@ -979,16 +985,17 @@ paths:
                 stem: { type: string }
                 jenjang: { $ref: '#/components/schemas/JenjangKode' }
                 mapel: { type: string }
-                question_type: { type: string, enum: [multiple_choice, true_false, multiple_answer, short_answer, essay] }
+                question_type: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay] }
                 difficulty: { type: string, enum: [easy, medium, hard] }
                 statements:
                   type: array
                   minItems: 1
                   maxItems: 5
                   items: { $ref: '#/components/schemas/TrueFalseStatement' }
-                  description: 'Hanya untuk true_false; menggantikan seluruh pernyataan lama'
+                  description: 'Hanya untuk true_false; menggantikan seluruh pernyataan lama; ditolak untuk true_false_single'
                 options:
                   type: array
+                  description: 'Saat mengubah ke true_false_single wajib mengirim tepat dua opsi A dan B berlabel Benar/Salah'
                   items:
                     type: object
                     required: [key, content]
@@ -996,7 +1003,7 @@ paths:
                       key: { type: string }
                       content: { type: string }
                       is_correct: { type: boolean }
-                correct_keys: { type: array, items: { type: string } }
+                correct_keys: { type: array, items: { type: string }, description: 'Tepat satu untuk true_false_single' }
                 answer_text: { type: string, nullable: true }
                 explanation: { type: string, nullable: true }
           multipart/form-data:
@@ -1017,7 +1024,7 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
     put:
-      summary: Upsert kunci jawaban (correct_keys untuk multi-jawaban; tidak dipakai untuk true_false yang memakai statements)
+      summary: 'Upsert kunci jawaban (tepat satu untuk multiple_choice/true_false_single; beberapa untuk multiple_answer; tidak dipakai untuk true_false yang memakai statements)'
       requestBody:
         required: true
         content:
@@ -1025,7 +1032,7 @@ paths:
             schema:
               type: object
               properties:
-                correct_keys: { type: array, items: { type: string, pattern: '^[A-F]$' } }
+                correct_keys: { type: array, items: { type: string, pattern: '^[A-F]$' }, description: 'Untuk true_false_single wajib tepat satu kunci A/B' }
                 correct_key: { type: string, pattern: '^[A-F]$', deprecated: true }
                 answer_text: { type: string, nullable: true }
                 explanation: { type: string, nullable: true }
@@ -1043,7 +1050,7 @@ paths:
   /api/v1/import:
     post:
       summary: 'Impor soal dari file CSV atau XLSX saja (questions.write); payload tidak diterima'
-      description: 'Fase 6aa/ADR-023: 19 header wajib dengan jenjang tepat setelah mapel: stem,mapel,jenjang,type,difficulty,option_a,option_b,option_c,option_d,correct_key,correct_keys,answer_text,explanation,statement_1,statement_1_correct,statement_1_explanation,statement_2,statement_2_correct,statement_2_explanation. Nilai jenjang harus SD/SMP/SMA. Template valid tersedia di /templates/template-soal.csv dan /templates/template-soal.xlsx.'
+      description: 'Fase 6aa/ADR-023 + 6ac: 19 header wajib dengan jenjang tepat setelah mapel: stem,mapel,jenjang,type,difficulty,option_a,option_b,option_c,option_d,correct_key,correct_keys,answer_text,explanation,statement_1,statement_1_correct,statement_1_explanation,statement_2,statement_2_correct,statement_2_explanation. Nilai jenjang harus SD/SMP/SMA. Baris type=true_false memakai statement_1..statement_2; baris type=true_false_single memakai option_a/option_b berisi Benar/Salah dan correct_keys tepat satu kunci A/B (contoh template: correct_keys=A), bukan statements. Template valid tersedia di /templates/template-soal.csv dan /templates/template-soal.xlsx. Import langsung menjadi approved dan tidak masuk alur need_review.'
       requestBody:
         required: true
         content:
@@ -1077,6 +1084,25 @@ paths:
           description: Tidak memiliki permission questions.write
         '413':
           description: File terlalu besar
+  /api/v1/question-drafts:
+    post:
+      summary: 'Buat draft soal manual berstatus need_review (permission questions.create); belum publish sampai draft lolos review'
+      description: 'Payload soal divalidasi seperti POST /questions dan disimpan di research_submissions dengan source_system=manual serta status=need_review. external_ref opsional/null. Endpoint ini TIDAK meng-upload gambar: multipart/form-data atau field image/file ditolak 400 IMAGE_UPLOAD_NOT_SUPPORTED sebelum insert. Untuk soal dengan gambar, tetap gunakan POST /questions.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResearchSubmissionCreate'
+      responses:
+        '201':
+          description: 'Draft manual tersimpan dengan source_system=manual dan status=need_review'
+        '400':
+          description: 'Validasi soal gagal atau IMAGE_UPLOAD_NOT_SUPPORTED (gambar/file tidak didukung draft manual)'
+        '403':
+          description: Tidak memiliki permission questions.create
+        '409':
+          description: external_ref dari source_system manual sudah ada
   /api/v1/sources:
     get:
       summary: Daftar sumber soal
@@ -1085,7 +1111,8 @@ paths:
           description: Daftar sumber
   /api/v1/research-submissions:
     get:
-      summary: 'Antrean draft soal hasil riset agent; default need_review (permission questions.review)'
+      summary: 'Antrean gabungan draft n8n dan manual (source_system); default need_review (permission questions.review)'
+      description: 'Satu antrean berisi draft dari source_system=n8n (research agent) dan manual (form Buat Soal); field source_system pada tiap draft membedakan asalnya. Filter status/mapel/jenjang berlaku untuk keduanya.'
       parameters:
         - name: status
           in: query
@@ -1360,17 +1387,18 @@ components:
         stem: { type: string, minLength: 1 }
         jenjang: { $ref: '#/components/schemas/JenjangKode' }
         mapel: { type: string, pattern: '^[A-Z0-9]{4}$' }
-        question_type: { type: string, enum: [multiple_choice, true_false, multiple_answer, short_answer, essay], default: multiple_choice }
+        question_type: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay], default: multiple_choice }
         difficulty: { type: string, enum: [easy, medium, hard], default: medium }
         statements:
           type: array
           minItems: 1
           maxItems: 5
           items: { $ref: '#/components/schemas/TrueFalseStatement' }
-          description: 'Wajib untuk true_false'
+          description: 'Hanya untuk true_false (multi pernyataan); ditolak untuk true_false_single'
         options:
           type: array
           maxItems: 6
+          description: 'true_false_single wajib tepat dua opsi A dan B berlabel Benar/Salah'
           items:
             type: object
             required: [key, content]
@@ -1382,10 +1410,12 @@ components:
           type: array
           minItems: 1
           items: { type: string, pattern: '^[A-F]$' }
+          description: 'Tepat satu kunci A/B untuk true_false_single (contoh: ["B"]); label Benar/Salah hanya teks opsi/konversi CSV'
+          example: ['B']
         correct_key: { type: string, pattern: '^[A-F]$', deprecated: true }
         answer_text: { type: string, nullable: true }
         explanation: { type: string, nullable: true }
-        external_ref: { type: string, maxLength: 255, nullable: true, description: 'Id unik dari agent untuk dedupe' }
+        external_ref: { type: string, maxLength: 255, nullable: true, description: 'Id unik dari sumber untuk dedupe; opsional untuk draft manual (null bila tidak diisi)' }
         source_url: { type: string, nullable: true }
         metadata: { type: object, description: 'run_id, model, confidence, dan provenance lain' }
     ResearchSubmission:
@@ -1393,7 +1423,7 @@ components:
       properties:
         id: { type: integer }
         status: { $ref: '#/components/schemas/ResearchSubmissionStatus' }
-        source_system: { type: string }
+        source_system: { type: string, enum: [n8n, manual], description: 'n8n untuk draft research agent; manual untuk draft dari form CMS' }
         external_ref: { type: string, nullable: true }
         source_url: { type: string, nullable: true }
         stem: { type: string }
@@ -1401,7 +1431,7 @@ components:
         mapel_name: { type: string }
         jenjang_kode: { $ref: '#/components/schemas/JenjangKode' }
         jenjang_nama: { type: string }
-        question_type: { type: string }
+        question_type: { type: string, enum: [multiple_choice, true_false, true_false_single, multiple_answer, short_answer, essay] }
         payload: { type: object }
         metadata: { type: object }
         question_id: { type: integer, nullable: true }

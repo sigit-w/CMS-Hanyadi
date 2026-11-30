@@ -8,8 +8,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { useToastedState } from '@/components/ui/toast';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
@@ -56,7 +56,7 @@ export default function TryoutReport() {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [downloadTryout, setDownloadTryout] = useState('');
   const [report, setReport] = useState({ summary: [], attempts: [], violations: [] });
-  const [error, setError] = useState('');
+  const [error, setError] = useToastedState('error');
   const [downloading, setDownloading] = useState(false);
   const [openViolations, setOpenViolations] = useState({});
 
@@ -159,8 +159,6 @@ export default function TryoutReport() {
           Sesi tryout dan rekap jumlah benar, salah, serta skor per siswa dan mapel.
         </p>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-
       <Card>
         <CardHeader><CardTitle className="text-base">Filter Laporan Tryout</CardTitle></CardHeader>
         <CardContent>

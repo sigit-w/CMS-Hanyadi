@@ -18,6 +18,8 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
+import { useToastedState } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import CredentialCopy from '@/components/CredentialCopy';
@@ -58,8 +60,8 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
   const [prospektus, setProspektus] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useToastedState('error');
+  const [notice, setNotice] = useToastedState('success');
   const [search, setSearch] = useState('');
   const [jenjangFilter, setJenjangFilter] = useState('');
   const [addMode, setAddMode] = useState(null);
@@ -67,9 +69,10 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
   const [sourceSearch, setSourceSearch] = useState('');
   const [sourceJenjangFilter, setSourceJenjangFilter] = useState('');
   const [umumForm, setUmumForm] = useState(emptyUmum);
-  const [umumError, setUmumError] = useState('');
+  const [umumError, setUmumError] = useToastedState('error');
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function loadParticipants() {
     const [participantData, siswaData, prospektusData] = await Promise.all([
@@ -212,7 +215,13 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
     const message = isUmum
       ? `Keluarkan Peserta Umum "${row.nama}" dari tryout ini? Datanya akan disimpan di Prospektus.`
       : `Keluarkan Siswa "${row.nama}" dari tryout ini? Data siswa tidak akan dihapus.`;
-    if (!window.confirm(message)) return;
+    const approved = await confirm({
+      title: 'Keluarkan peserta',
+      description: message,
+      confirmLabel: 'Keluarkan',
+      destructive: true
+    });
+    if (!approved) return;
     setError('');
     setNotice('');
     try {
@@ -282,8 +291,6 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
         </div>
         <Button type="button" variant="outline" onClick={onBack}>Kembali ke Daftar Tryout</Button>
       </div>
-      {error && <Alert variant="destructive">Error: {error}</Alert>}
-      {notice && <Alert variant="success">{notice}</Alert>}
       {loading && <Alert>Memuat peserta tryout…</Alert>}
 
       <Card>
@@ -400,7 +407,6 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
               </div>
               {umumTab === 'manual' && (
                 <>
-                  {umumError && <Alert variant="destructive">{umumError}</Alert>}
                   <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleCreateUmum}>
                     <div className="space-y-1.5">
                       <Label>Nama</Label>
@@ -462,6 +468,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
           </div>
         )}
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

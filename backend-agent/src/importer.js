@@ -36,6 +36,32 @@ function isTrue(value) {
   return TRUE_FALSE_VALUES.has(cellText(value).toLowerCase());
 }
 
+function parseCorrectKeys(row, questionType) {
+  const rawKeys = cellText(row.correct_keys) || cellText(row.correct_key);
+  if (questionType !== 'true_false_single') {
+    return rawKeys.toUpperCase().split(/[^A-F]+/).filter((key) => /^[A-F]$/.test(key));
+  }
+
+  const keyByLabel = new Map();
+  for (const key of ['a', 'b']) {
+    const label = cellText(row[`option_${key}`]).toLowerCase();
+    if (label === 'benar' || label === 'salah') keyByLabel.set(label, key.toUpperCase());
+  }
+  const normalized = rawKeys.toLowerCase()
+    .replace(/^(jawaban|kunci)\s*[:=-]?\s*/, '')
+    .replace(/[.:;!?]+$/, '')
+    .trim();
+  if (normalized === 'a' || normalized === 'b') return [normalized.toUpperCase()];
+  if (normalized === 'benar' || normalized === 'salah') {
+    return [keyByLabel.get(normalized) ?? (normalized === 'benar' ? 'A' : 'B')];
+  }
+  if (!normalized) return [];
+  throw new ApiError(
+    'VALIDATION_ERROR',
+    `Kunci true_false_single tidak dikenal: "${rawKeys}". Gunakan A/B atau Benar/Salah sesuai isi option_a/option_b.`
+  );
+}
+
 function parseCsvLine(line) {
   const cells = [];
   let current = '';
@@ -133,14 +159,14 @@ function normalizeImportedRow(row) {
     return result;
   }
 
+  const optionKeys = questionType === 'true_false_single' ? ['a', 'b'] : OPTION_KEYS;
   const options = [];
-  for (const key of OPTION_KEYS) {
+  for (const key of optionKeys) {
     const content = cellText(row[`option_${key}`]);
     if (content) options.push({ key: key.toUpperCase(), content });
   }
   result.options = options;
-  const rawKeys = cellText(row.correct_keys) || cellText(row.correct_key);
-  result.correct_keys = rawKeys.toUpperCase().split(/[^A-F]+/).filter((key) => /^[A-F]$/.test(key));
+  result.correct_keys = parseCorrectKeys(row, questionType);
   return result;
 }
 

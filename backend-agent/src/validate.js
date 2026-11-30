@@ -2,9 +2,15 @@ import { ApiError } from './errors.js';
 
 export const MAPELS = ['MTKA', 'BIND', 'IPAS', 'BING'];
 export const MAPEL_CODE_PATTERN = /^[A-Z0-9]{4}$/;
-export const CHOICE_TYPES = ['multiple_choice', 'multiple_answer'];
-export const QUESTION_TYPES = ['multiple_choice', 'true_false', 'multiple_answer', 'short_answer', 'essay'];
+export const CHOICE_TYPES = ['multiple_choice', 'multiple_answer', 'true_false_single'];
+export const QUESTION_TYPES = [
+  'multiple_choice', 'true_false', 'true_false_single', 'multiple_answer', 'short_answer', 'essay'
+];
 export const TRUE_FALSE_MAX_STATEMENTS = 5;
+const TRUE_FALSE_SINGLE_LABELS = new Map([
+  ['benar', 'Benar'], ['true', 'Benar'],
+  ['salah', 'Salah'], ['false', 'Salah']
+]);
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 export const STATUSES = ['approved', 'rejected', 'archived'];
 export const JENJANG_KODES = ['SD', 'SMP', 'SMA'];
@@ -113,6 +119,25 @@ export function normalizeOptions(options, questionType) {
     throw new ApiError('VALIDATION_ERROR', 'Maksimal satu opsi yang benar');
   }
 
+  if (questionType === 'true_false_single') {
+    const hasExactKeys = result.length === 2
+      && ['A', 'B'].every((key) => result.some((option) => option.key === key));
+    if (!hasExactKeys) {
+      throw new ApiError('VALIDATION_ERROR', 'Soal Benar/Salah (1 jawaban) wajib memiliki tepat dua opsi A dan B');
+    }
+    const labels = result.map((option) => {
+      const label = TRUE_FALSE_SINGLE_LABELS.get(option.content.trim().toLowerCase());
+      if (!label) {
+        throw new ApiError('VALIDATION_ERROR', `Opsi ${option.key} harus Benar atau Salah`);
+      }
+      return { ...option, content: label };
+    });
+    if (new Set(labels.map((option) => option.content)).size !== 2) {
+      throw new ApiError('VALIDATION_ERROR', 'Opsi Benar dan Salah tidak boleh sama');
+    }
+    return labels;
+  }
+
   return result;
 }
 
@@ -153,8 +178,15 @@ export function validateQuestionCreate(body, hasImage = false) {
   const questionType = requireEnum(body.question_type ?? 'multiple_choice', QUESTION_TYPES, 'question_type');
   const difficulty = requireEnum(body.difficulty ?? 'medium', DIFFICULTIES, 'difficulty');
   const isTrueFalse = questionType === 'true_false';
+  const isTrueFalseSingle = questionType === 'true_false_single';
   if (isTrueFalse && (hasContent(body.options) || hasContent(body.correct_keys) || hasContent(body.correct_key))) {
     throw new ApiError('VALIDATION_ERROR', 'Soal Benar/Salah memakai field statements, bukan options/correct_key');
+  }
+  if (isTrueFalseSingle && hasContent(body.statements)) {
+    throw new ApiError('VALIDATION_ERROR', 'Soal Benar/Salah (1 jawaban) tidak memakai field statements');
+  }
+  if (isTrueFalseSingle && body.options === undefined) {
+    throw new ApiError('VALIDATION_ERROR', 'Soal Benar/Salah (1 jawaban) wajib menyertakan opsi Benar/Salah');
   }
   const statements = normalizeStatements(body.statements, questionType);
   const options = isTrueFalse ? [] : normalizeOptions(body.options, questionType);
@@ -174,7 +206,7 @@ export function validateQuestionCreate(body, hasImage = false) {
       throw new ApiError('VALIDATION_ERROR', `Kunci jawaban ${key} tidak sesuai opsi mana pun`);
     }
   }
-  if (questionType === 'multiple_choice' && correctKeys.length !== 1) {
+  if ((questionType === 'multiple_choice' || isTrueFalseSingle) && correctKeys.length !== 1) {
     throw new ApiError('VALIDATION_ERROR', 'Harus tepat satu opsi yang benar');
   }
   if (CHOICE_TYPES.includes(questionType) && correctKeys.length === 0) {
@@ -225,14 +257,22 @@ export function validateQuestionUpdate(body, currentQuestionType = 'multiple_cho
 
   const questionType = result.question_type ?? currentQuestionType;
   const isTrueFalse = questionType === 'true_false';
+  const isTrueFalseSingle = questionType === 'true_false_single';
   if (isTrueFalse && (hasContent(body.options) || hasContent(body.correct_keys) || hasContent(body.correct_key))) {
     throw new ApiError('VALIDATION_ERROR', 'Soal Benar/Salah memakai field statements, bukan options/correct_key');
   }
-  if (!isTrueFalse && hasContent(body.statements)) {
+  if (isTrueFalseSingle && hasContent(body.statements)) {
+    throw new ApiError('VALIDATION_ERROR', 'Soal Benar/Salah (1 jawaban) tidak memakai field statements');
+  }
+  if (!isTrueFalse && !isTrueFalseSingle && hasContent(body.statements)) {
     throw new ApiError('VALIDATION_ERROR', 'Field statements hanya untuk soal Benar/Salah');
   }
   if (result.question_type === 'true_false' && currentQuestionType !== 'true_false' && body.statements === undefined) {
     throw new ApiError('VALIDATION_ERROR', 'Perubahan ke Benar/Salah wajib menyertakan statements');
+  }
+  if (result.question_type === 'true_false_single'
+    && currentQuestionType !== 'true_false_single' && body.options === undefined) {
+    throw new ApiError('VALIDATION_ERROR', 'Perubahan ke Benar/Salah (1 jawaban) wajib menyertakan opsi Benar/Salah');
   }
 
   const wantsContent = body.statements !== undefined
@@ -271,7 +311,7 @@ export function validateQuestionUpdate(body, currentQuestionType = 'multiple_cho
           }
         }
       }
-      if (questionType === 'multiple_choice' && correctKeys.length !== 1) {
+      if ((questionType === 'multiple_choice' || isTrueFalseSingle) && correctKeys.length !== 1) {
         throw new ApiError('VALIDATION_ERROR', 'Harus tepat satu opsi yang benar');
       }
       if (CHOICE_TYPES.includes(questionType) && correctKeys.length === 0) {
@@ -302,7 +342,7 @@ export function validateQuestionUpdate(body, currentQuestionType = 'multiple_cho
   return result;
 }
 
-export function validateAnswerKey(body) {
+export function validateAnswerKey(body, questionType = null) {
   if (!body || typeof body !== 'object') {
     throw new ApiError('VALIDATION_ERROR', 'Body harus berupa objek');
   }
@@ -312,6 +352,9 @@ export function validateAnswerKey(body) {
       ? normalizeCorrectKeys(body.correct_key, 'correct_key')
       : [];
   const answerText = body.answer_text ? requireText(body.answer_text, 'answer_text') : null;
+  if (questionType === 'true_false_single' && correctKeys.length !== 1) {
+    throw new ApiError('VALIDATION_ERROR', 'Harus tepat satu opsi yang benar');
+  }
   if (correctKeys.length === 0 && !answerText) {
     throw new ApiError('VALIDATION_ERROR', 'correct_key/correct_keys atau answer_text wajib diisi');
   }

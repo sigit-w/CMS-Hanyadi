@@ -300,8 +300,8 @@ test('U-09 aturan login halaman tryout diperbarui', () => {
   const js = readFileSync(TRYOUT_JS, 'utf8');
   assert.match(html, /Username peserta/);
   assert.match(html, /Password atau PIN/);
-  assert.match(html, /styles\.css\?v=14/);
-  assert.match(html, /app\.js\?v=21/);
+  assert.match(html, /styles\.css\?v=16/);
+  assert.match(html, /app\.js\?v=24/);
   assert.doesNotMatch(html, /type="email"/);
   assert.match(js, /Nama\/email atau PIN\/password salah/);
   assert.match(js, /username: elements\.loginUsername\.value/);
