@@ -93,15 +93,15 @@
 <main id="deck">
 
 <section class="slide active">
-  <div class="kicker">Laporan Inventarisasi Sistem · diperbarui 25 November 2026 (REL-31 &amp; REL-32 · Final 6y/6z)</div>
+  <div class="kicker">Laporan Inventarisasi Sistem · diperbarui 30 November 2026 (Fase 6ab · Research Agent &amp; OpenRouter)</div>
   <h1>Kondisi Sistem Hanyadi<br>Virtual Office &amp; Bank Soal</h1>
   <p class="sub">Inventarisasi menyeluruh mulai dari server, database, peran agen, domain/subdomain, CMS dashboard, hingga halaman pengguna — disusun runtut untuk pengambilan keputusan manajemen.</p>
   <div class="chips">
     <span class="chip"><b>1</b> server</span>
-    <span class="chip"><b>034</b> migrasi database terakhir</span>
-    <span class="chip"><b>5</b> peran agen</span>
+    <span class="chip"><b>037</b> migrasi database terakhir</span>
+    <span class="chip"><b>5</b> peran agen + n8n</span>
     <span class="chip"><b>5</b> layanan + 2 alias root</span>
-    <span class="chip"><b>216/216</b> test lolos</span>
+    <span class="chip"><b>29/29</b> skenario riset lolos</span>
   </div>
   <p class="hint">Navigasi: tombol ← → / spasi · Tekan P untuk cetak · Ctrl+P untuk simpan PDF</p>
 </section>
@@ -111,11 +111,11 @@
   <h2>Ringkasan Eksekutif</h2>
   <div class="grid g2">
     <div class="card"><h4>Infrastruktur</h4><p>Satu VM Ubuntu 24.04.4 LTS (2 vCPU, 1,9 GiB RAM, 40 GB disk). Hanya port 22/80/443 yang terbuka publik; semua backend terikat di <code>127.0.0.1</code>.</p></div>
-    <div class="card"><h4>Data</h4><p>PostgreSQL 16.15 lokal dengan 3 database aplikasi; skema aktif <code>bank_soal_db</code> berasal dari migrasi <code>002…034</code>. Fase 6w/6x menambah master <code>jenjang</code> (SD/SMP/SMA), <code>username</code> peserta, dan permission <code>tryout_questions.key_export</code>. Fase 6y/6z tidak menambah skema; Fase 6aa menambah <code>jenjang_id</code> wajib pada soal, lembar soal, tryout, dan program belajar serta kode lembar <code>LS-[mapel]-[jenjang]-[mmyy]</code>. Varian historis tetap ada sebagai data lama tetapi tidak dipakai sejak Fase 6j. Referensi produksi 441 soal/565 varian historis belum tersedia dump-nya.</p></div>
-    <div class="card"><h4>Agen &amp; proses</h4><p>5 peran agen operasional (PM, Backend, Frontend, QA, Tryout) + layanan Presentation dan Infra. Alur kerja ber-RELEASE GATE dengan regresi penuh <b>216/216</b> lolos; gate <code>REL-01…REL-33</code> seluruhnya <span class="tag ok">GO</span>, termasuk <code>REL-31</code>, <code>REL-32</code>, dan <code>REL-33</code>.</p></div>
-    <div class="card"><h4>Jangkauan publik</h4><p>5 host layanan di balik Cloudflare + Nginx: <code>hanyadi.web.id</code>, <code>api.</code>, <code>cms.</code>, <code>tryout.</code>, <code>n8n.</code>. <code>crm.</code> dan <code>office.</code> kini memakai halaman root yang sama; <code>api.</code> tidak lagi menampilkan dashboard CMS.</p></div>
+    <div class="card"><h4>Data</h4><p>PostgreSQL 16.15 lokal dengan 3 database aplikasi; skema aktif <code>bank_soal_db</code> berasal dari migrasi <code>002…037</code>. Fase 6aa menambah <code>jenjang_id</code> wajib pada soal, lembar soal, tryout, dan program belajar. Fase 6ab menambah <code>research_submissions</code>, <code>research_query_config</code>, dan <code>research_agent_usage</code> untuk alur riset → <code>need_review</code> → <code>approved</code>/<code>rejected</code>. Varian historis tetap ada sebagai data lama tetapi tidak dipakai sejak Fase 6j.</p></div>
+    <div class="card"><h4>Agen &amp; proses</h4><p>5 peran agen operasional (PM, Backend, Frontend, QA, Tryout) + layanan Presentation/Infra dan workflow n8n. Gate <code>REL-01…REL-33</code> <span class="tag ok">GO</span> dengan regresi 216/216; Fase 6ab menambah 29/29 skenario riset dan menjalankan workflow riset end-to-end. Gate <code>REL-34</code> masih <span class="tag warn">open</span> karena 17 deviasi regresi lama.</p></div>
+    <div class="card"><h4>Jangkauan publik</h4><p>5 host layanan di balik Cloudflare + Nginx: <code>hanyadi.web.id</code>, <code>api.</code>, <code>cms.</code>, <code>tryout.</code>, <code>n8n.</code>. CMS kini memuat halaman <code>#/questions/need-review</code> dan <code>#/research-query-config</code>; <code>api.</code> tidak lagi menampilkan dashboard CMS.</p></div>
   </div>
-  <div class="note"><b>Dua perhatian utama:</b> (1) backup harian tidak aktif dan skripnya masih bergantung pada kontainer Docker yang berhenti; (2) build final memakai <code>NODE_OPTIONS=--max-old-space-size=384</code> tanpa OOM. Backup sebelum REL-31 tersimpan di <code>/tmp/opencode/bank_soal_db-pre031-2026-11-25.dump</code>, sebelum REL-32 di <code>/tmp/opencode/bank_soal_db-pre032-2026-11-25.dump</code>, dan dump pra-<code>034</code> disiapkan untuk rollback REL-33.</div>
+  <div class="note"><b>Dua perhatian utama:</b> (1) backup harian tidak aktif dan skripnya masih bergantung pada kontainer Docker yang berhenti; (2) build frontend memakai <code>NODE_OPTIONS=--max-old-space-size=256</code> tanpa OOM. Backup sebelum REL-31/32/33 tersimpan di <code>/tmp/opencode</code>, disusul dump pra-<code>035</code>, pra-<code>036</code>, dan pra-<code>037</code> untuk rollback Fase 6ab.</div>
 </section>
 
 <section class="slide">
@@ -238,7 +238,7 @@
     <div class="card"><h4>5 · Tryout Agent</h4><p>UI peserta: login gate, tanpa pilihan versi, daftar soal <code>approved</code> dengan pagination, menjawab, submit tanpa feedback; rekap nilai ada di CMS.</p></div>
     <div class="card"><h4>Pendukung · Presentation &amp; Infra</h4><p>Renderer soal dari tabel inti (PRES-02/ADR-004; varian historis tidak dipakai) dan owner infrastruktur/Deploy (INF-01…03) bukan direktori agen.</p></div>
   </div>
-  <div class="note"><b>Catatan:</b> dokumentasi lama menyebut 4 agen; kondisi aktual di repository dan handoff Fase 6 memuat 5 peran. OpenCode 1.19.6 terpasang dengan agen bawaan <code>build</code> dan <code>explore</code> (konfigurasi masih default). n8n 2.16.0 terpasang tetapi <b>0 workflow</b>.</div>
+  <div class="note"><b>Catatan:</b> dokumentasi lama menyebut 4 agen; kondisi aktual di repository dan handoff Fase 6 memuat 5 peran. OpenCode 1.19.6 terpasang dengan agen bawaan <code>build</code> dan <code>explore</code>. n8n 2.16.0 terpasang dengan <b>1 workflow aktif</b>, <code>researchAgentNeedReview</code>, untuk riset soal ke CMS.</div>
 </section>
 
 <section class="slide">
@@ -307,9 +307,9 @@
   <h2>Integrasi, Otomasi &amp; Backup</h2>
   <table>
     <tr><th>Komponen</th><th>Kondisi</th><th>Dampak</th></tr>
-    <tr><td>Webhook stok menipis</td><td>API 8081 mengirim POST bertanda tangan HMAC-SHA256 ke <code>n8n.hanyadi.web.id/webhook/hanyadi-stock</code>; timeout 3 detik; setiap percobaan dicatat di <code>webhook_events</code>.</td><td><span class="tag warn">Belum aktif end-to-end</span>: n8n punya 0 workflow dan tabel log 0 baris.</td></tr>
-    <tr><td>Backup database</td><td>12 dump <code>pg_dump -Fc</code> (20–22 Nov, termasuk 3 dump <code>bank_soal_db</code>) di <code>/opt/hanyadi-vo/backups</code>, retensi 14 hari.</td><td><span class="tag bad">Timer harian disabled</span>; skrip memanggil kontainer Docker yang tidak berjalan.</td></tr>
-    <tr><td>n8n</td><td>v2.16.0, aktif, SQLite di <code>/home/n8n/.n8n/database.sqlite</code>, 0 workflow.</td><td>Platform siap, otomasi belum dibangun.</td></tr>
+    <tr><td>Webhook stok menipis</td><td>API 8081 mengirim POST bertanda tangan HMAC-SHA256 ke <code>n8n.hanyadi.web.id/webhook/hanyadi-stock</code>; timeout 3 detik; setiap percobaan dicatat di <code>webhook_events</code>.</td><td><span class="tag warn">Belum aktif end-to-end</span>: workflow stok belum ada; workflow riset sudah aktif.</td></tr>
+    <tr><td>Backup database</td><td>Dump <code>pg_dump -Fc</code> di <code>/opt/hanyadi-vo/backups</code> dan dump pra-rilis di <code>/tmp/opencode</code>, termasuk pra-<code>035</code>/<code>036</code>/<code>037</code>.</td><td><span class="tag bad">Timer harian disabled</span>; skrip memanggil kontainer Docker yang tidak berjalan.</td></tr>
+    <tr><td>n8n</td><td>v2.16.0, aktif, SQLite di <code>/home/n8n/.n8n/database.sqlite</code>, 1 workflow aktif: <code>researchAgentNeedReview</code>.</td><td>Riset soal → Tavily → LLM OpenRouter → draft <code>need_review</code> di CMS.</td></tr>
     <tr><td>Office dashboard</td><td>Dijalankan lewat <code>scripts/start.sh</code> (nohup + PID file).</td><td>Unit <code>office-hanyadi.service</code> tersedia sebagai template, belum dipasang.</td></tr>
   </table>
 </section>
@@ -323,7 +323,7 @@
     <tr><td><span class="tag bad">Tinggi</span></td><td>Memori bebas ≈129 MiB, swap 1,4 GiB terpakai; n8n pernah memuncak 683 MB.</td><td>Tambah RAM atau batasi konkurensi; pertahankan MemoryMax/heap.</td></tr>
     <tr><td><span class="tag warn">Sedang</span></td><td>Database &amp; vhost <code>office.hanyadi.web.id</code> belum aktif; label status dashboard sudah usang.</td><td>Selaraskan status board dan dokumentasi sebelum diaktifkan.</td></tr>
     <tr><td><span class="tag warn">Sedang</span></td><td>Rute lama API 8081 tidak lagi dipetakan di vhost aktif;</td><td>Dokumentasikan sebagai internal-only atau beri rute khusus.</td></tr>
-    <tr><td><span class="tag warn">Sedang</span></td><td>Otomasi stok belum berjalan (0 workflow di n8n).</td><td>Buat workflow webhook + notifikasi lalu uji dengan endpoint manual.</td></tr>
+    <tr><td><span class="tag warn">Sedang</span></td><td>Otomasi stok belum berjalan; workflow riset sudah aktif.</td><td>Buat workflow webhook stok + notifikasi lalu uji dengan endpoint manual.</td></tr>
     <tr><td><span class="tag info">Rendah</span></td><td>Kunci API tidak punya rotasi; TLSv1/1.1 masih di konfigurasi global Nginx; endpoint office tanpa auth.</td><td>Rotasi berkala, seragamkan TLS 1.2/1.3, tambahkan auth bila diekspos.</td></tr>
   </table>
 </section>
@@ -454,7 +454,7 @@ Jangan mengubah backend. Simpan ke docs/replikasi/fase-5-cms.md.</pre>
   <div class="kicker">Slide 24 · Fase 6</div>
   <h2>F6 — Tryout, Domain Tambahan &amp; n8n</h2>
   <h3>Langkah</h3>
-  <ol><li>Pasang vhost <code>tryout.*</code> dan <code>api.*</code>, satu per satu.</li><li>Pasang vhost landing <code>hanyadi.web.id</code>.</li><li>Pasang n8n 2.16.0 dengan systemd dan vhost websocket.</li><li>Biarkan workflow kosong agar sesuai kondisi saat ini.</li></ol>
+  <ol><li>Pasang vhost <code>tryout.*</code> dan <code>api.*</code>, satu per satu.</li><li>Pasang vhost landing <code>hanyadi.web.id</code>.</li><li>Pasang n8n 2.16.0 dengan systemd dan vhost websocket.</li><li>Impor dan aktifkan workflow <code>researchAgentNeedReview</code>.</li></ol>
   <div class="prompt-label">Prompt OpenCode</div>
   <pre>Fase 6 — HALAMAN PESERTA, ROUTING, DAN n8n. Satu vhost per langkah; nginx -t sebelum reload.
 1. tryout.hanyadi.web.id: root statis /opt/virtual-office-bank-soal/tryout-agent, /api/ ke 8082, /api/v1/presentation/ ke 8083.
@@ -462,7 +462,7 @@ Jangan mengubah backend. Simpan ke docs/replikasi/fase-5-cms.md.</pre>
 3. hanyadi.web.id: root /var/www/html untuk halaman "coming soon".
 4. Instal n8n 2.16.0 sebagai user n8n; unit systemd dengan N8N_HOST=n8n.hanyadi.web.id, N8N_PORT=5678, WEBHOOK_URL=https://n8n.hanyadi.web.id/, listen 127.0.0.1, timezone Asia/Jakarta, EnvironmentFile=/etc/n8n.env.
 5. Pasang vhost n8n.* dengan proxy 127.0.0.1:5678 dan websocket upgrade.
-6. Biarkan jumlah workflow = 0 agar sama dengan kondisi saat ini; dokumentasikan webhook /webhook/hanyadi-stock sebagai rencana, jangan dibuat workflow baru.
+6. Impor n8n/research-agent.workflow.json, publish, dan aktifkan researchAgentNeedReview; isi /etc/n8n.env dari secret store tanpa menampilkan nilainya. Webhook /webhook/hanyadi-stock tetap menjadi rencana terpisah.
 Simpan ke docs/replikasi/fase-6-domain-dan-n8n.md.</pre>
 </section>
 
@@ -484,14 +484,14 @@ Simpan ke docs/replikasi/fase-7-legacy.md.</pre>
   <div class="kicker">Slide 26 · Fase 8</div>
   <h2>F8 — Verifikasi, QA &amp; Serah Terima</h2>
   <h3>Langkah</h3>
-  <ol><li>Jalankan 216 test berurutan lewat <code>npm test</code> di <code>backend-agent</code> dengan heap 128 MB.</li><li>Cek gate <code>REL-01…REL-33</code> dan status seluruh service; pastikan <code>REL-31</code>/<code>REL-32</code>/<code>REL-33</code> GO bersama gate lainnya.</li><li>Tulis deviasi, verifikasi bundle CMS <code>index-H1JcLzJU.js</code> dan aset tryout <code>app.js?v=23</code>, lalu pastikan fixture QA dibersihkan.</li></ol>
+  <ol><li>Jalankan 228 test berurutan lewat <code>npm test</code> di <code>backend-agent</code>; pastikan 29/29 skenario riset lolos dan catat 17 deviasi lama.</li><li>Cek gate <code>REL-01…REL-33</code> GO, status <code>REL-34</code> masih open, dan workflow riset aktif.</li><li>Tulis deviasi, verifikasi bundle CMS <code>index-Bkn_rHRe.js</code> dan aset tryout <code>app.js?v=23</code>, lalu pastikan fixture QA dibersihkan.</li></ol>
   <div class="prompt-label">Prompt OpenCode</div>
   <pre>Fase 8 — VERIFIKASI SAJA. Jangan mengubah kode; cukup uji dan laporkan.
-  1. Jalankan 216 test secara berurutan, bukan paralel, lewat <code>NODE_OPTIONS=--max-old-space-size=128 npm test</code> di <code>backend-agent</code>. Target 216/216 lolos, 0 P0/P1; fixture QA dibersihkan otomatis.
-   2. Periksa gate REL-01 sampai REL-33; seluruh gate GO, termasuk REL-31 (grouping/URL sesi), REL-32 (pemakaian soal, impor CSV/XLSX, dan Peserta Umum), serta REL-33 (jenjang wajib).
+  1. Jalankan 228 test secara berurutan, bukan paralel, lewat <code>NODE_OPTIONS=--max-old-space-size=128 npm test</code> di <code>backend-agent</code>. Target 29/29 skenario riset lolos, 0 P0/P1 baru; 17 deviasi lama tetap dicatat.
+   2. Periksa gate REL-01 sampai REL-33; seluruh gate GO. REL-34 Fase 6ab masih open sampai deviasi lama ditutup.
  3. Verifikasi systemctl is-active untuk nginx, postgresql@16-main, bank-soal-api, bank-soal-presentation, n8n, hanyadi-api; jalankan nginx -t; curl /health pada 8082 dan 8083.
 
-4. Tulis docs/replikasi/fase-8-verifikasi.md yang berisi hasil test, status layanan, dan deviasi terhadap kondisi produksi: referensi 441 soal/565 varian historis/133 sesi, kondisi lokal setelah cleanup 3 soal/7 varian historis/307 sesi login/1 user admin/1 peserta tryout manual/1 sesi tryout tanpa relasi peserta dan submission, 12 dump, 0 workflow n8n, timer backup disabled, vhost 8080 untuk office belum aktif (host publik mengikuti root).
+4. Tulis docs/replikasi/fase-8-verifikasi.md yang berisi hasil test, status layanan, dan deviasi terhadap kondisi produksi: referensi 441 soal/565 varian historis/133 sesi, kondisi lokal setelah cleanup 3 soal/7 varian historis/307 sesi login/1 user admin/1 peserta tryout manual/1 sesi tryout tanpa relasi peserta dan submission, dump pra-rilis hingga 037, 1 workflow n8n aktif, timer backup disabled, vhost 8080 untuk office belum aktif (host publik mengikuti root).
 Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung memperbaiki di sesi ini.</pre>
 </section>
 
@@ -592,13 +592,41 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 </section>
 
 <section class="slide">
-  <div class="kicker">Slide 34 · Penutup</div>
+  <div class="kicker">Slide 35 · Fase 6ab, REL-34 (open)</div>
+  <h2>Research Agent: dari Riset ke Draft Need Review</h2>
+  <div class="grid g2">
+    <div class="card"><h4>Migrasi 035–037</h4><p><code>research_submissions</code> menampung draft sebelum publish; <code>research_query_config</code> menyimpan query, mapel/jenjang default, batas search, output token, dan siklus; <code>research_agent_usage</code> mencatat runs/searches/questions per bulan.</p></div>
+    <div class="card"><h4>Alur workflow n8n</h4><p>Penjadwal → <code>Start</code> (baca config) → Tavily search → <code>POST /chat/completions</code> OpenRouter → parse JSON + validasi → <code>POST /api/v1/research-submissions</code> → <code>Selesai</code>. Draft masuk <code>need_review</code>, tidak langsung jadi soal publik.</p></div>
+    <div class="card"><h4>Halaman CMS</h4><p><code>#/questions/need-review</code> menampilkan daftar draft dengan tombol <b>Setujui</b> / <b>Tolak</b>. Persetujuan memakai <code>insertQuestion()</code>; penolakan hanya mengubah status submission.</p></div>
+    <div class="card"><h4>Konfigurasi &amp; soft limit</h4><p><code>#/research-query-config</code> mengatur query aktif <code>soal pilihan ganda kurikulum SD kelas 6 IPAS</code>, 2 search per siklus, 2 hasil per search, 2 soal per siklus, 3000 token, dan 25 siklus per bulan. Ledger usage menghentikan siklus saat batas terlampaui.</p></div>
+    <div class="card"><h4>RBAC &amp; keamanan</h4><p>User layanan <code>n8n_research</code> berperan sebagai <code>research_agent</code>; kredensial dan API key disimpan di <code>/etc/n8n.env</code> mode <code>600</code>, tidak di laporan maupun repository. Approve tetap menjadi keputusan editor manusia.</p></div>
+    <div class="card"><h4>QA &amp; gate</h4><p>Skenario <code>R-01…R-05</code> dan <code>QC-01…QC-07</code> lolos <span class="tag ok">29/29</span>. Regresi penuh 211/228 dengan 17 deviasi yang sudah ada sebelumnya; <code>REL-34</code> masih <span class="tag warn">open</span>, <code>REL-01…REL-33</code> tidak dibuka ulang.</p></div>
+  </div>
+  <div class="note">Dampak: riset soal kini menjadi alur resmi dan diaudit, tetapi tidak ada soal yang masuk bank publik sebelum editor menyetujuinya.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Slide 36 · Fase 6ab, Validasi OpenRouter</div>
+  <h2>Eksekusi Manual, Provider &amp; Perbaikan Prompt</h2>
+  <div class="grid g2">
+    <div class="card"><h4>Pergantian provider</h4><p>OpenAI berhenti karena <code>429 credit_balance_exhausted</code>; Gemini direct tertahan batas lokasi. Workflow tetap memakai endpoint OpenAI-compatible, sehingga cukup mengarahkan <code>LLM_BASE_URL</code> ke <code>https://openrouter.ai/api/v1</code>.</p></div>
+    <div class="card"><h4>Pemilihan model</h4><p>Router <code>openrouter/free</code> memilih model acak dan pernah menghasilkan <code>content=None</code> atau JSON terpotong. Model diunci ke <code>recursive/flint-v1.0:free</code> setelah uji model bebas lain menunjukkan JSON valid.</p></div>
+    <div class="card"><h4>Batas output</h4><p>Dengan 1200 token, model mengembalikan <code>finish_reason=length</code> dan array soal terpotong. Batas dinaikkan ke <b>3000 token</b> lewat halaman config; uji ulang menghasilkan <code>finish_reason=stop</code> dan 2 soal lengkap.</p></div>
+    <div class="card"><h4>Normalisasi difficulty</h4><p>LLM menghasilkan <code>difficulty: "sedang"</code>, sedangkan validator CMS hanya menerima <code>easy|medium|hard</code>, sehingga POST draft menghasilkan 400. Workflow kini memetakan <code>mudah/sedang/sulit</code> ke <code>easy/medium/hard</code> dan prompt menyatakan enum yang diperbolehkan.</p></div>
+    <div class="card"><h4>Hasil run terakhir</h4><p>Workflow aktif <code>researchAgentNeedReview</code> berjalan <span class="tag ok">success</span>: 1 search Tavily, 2 pertanyaan tersimpan, dan 2 draft <code>need_review</code> dibuat (<b>#25</b>, <b>#26</b>). Ledger: runs 8, searches 2, questions 2.</p></div>
+    <div class="card"><h4>Batas belum diimplementasi</h4><p>Satu putaran masih memakai satu mapel/jenjang global; komposisi soal multi-mapel belum tersedia. Ekstraksi gambar asli dan target 50% gambar juga belum masuk pipeline; halaman review belum menampilkan <code>image_url</code>.</p></div>
+  </div>
+  <div class="note">Dampak: integrasi LLM sekarang stabil untuk putaran riset IPAS/SD, dengan jejak konfigurasi yang jelas dan tanpa secret yang terekspos.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Slide 37 · Penutup</div>
   <h2>Sumber Data &amp; Batasan Laporan</h2>
   <div class="grid g2">
     <div class="card"><h4>Sumber utama</h4><p><code>/opt/hanyadi-vo</code> (dashboard, API, migrasi, backup, docs) · <code>/opt/virtual-office-bank-soal</code> (agen, backend, frontend, tryout, QA) · <code>/etc/nginx</code> · <code>/etc/systemd/system</code> · PostgreSQL cluster 16/main · <code>/home/n8n</code>.</p></div>
-    <div class="card"><h4>Batasan</h4><p>Semua nilai rahasia sengaja tidak ditampilkan. Data dibaca langsung dari server pada 24–25 Nov 2026 setelah REL-32; dokumentasi diselaraskan dengan ADR-004/006/007/008/009/010/011/012/013/014/015/016/017/018/019/020/021/022/023 dan migrasi <code>025</code>–<code>034</code>. Bundle aktif <code>index-H1JcLzJU.js</code>; backup pre-6wx, pre-31, pre-32, dan pre-034 tersimpan di <code>/tmp/opencode</code>; replikasi data penuh tetap memerlukan ekspor dari sumber.</p></div>
-    <div class="card"><h4>Perbedaan dokumentasi</h4><p>Dokumen lama menyebut 4 agen, arsitektur sampai Fase 4, <code>office.</code> sebagai template, dan dashboard di <code>api.</code>. Kondisi aktual: 5 agen, Fase 6t–6z + REL-26/27/28/29/30/31/32, seluruh gate REL-01…REL-32 GO, status soal <code>approved</code> otomatis, tanpa versi/readiness, serta menu Peserta Umum, Kelola Peserta, Kelola Mapel &amp; Jenjang, URL tryout per sesi, mode CBT, edit tryout, ekspor soal ZIP, impor CSV/XLSX, dan RBAC CRUD tersedia. Opsi mapel di form soal dan tryout kini diambil dari tabel <code>mapels</code>; tidak ada lagi label/default hardcode. Fase 6aa menambah jenjang wajib pada soal, lembar, tryout, dan program belajar dengan kode lembar <code>LS-[mapel]-[jenjang]-[mmyy]</code>.</p></div>
-    <div class="card"><h4>Langkah berikutnya</h4><p>REL-01…REL-33 GO dengan regresi 216/216; Fase 6aa menutup jenjang wajib pada soal, lembar, tryout, dan program belajar. Prioritaskan perbaikan backup harian, aktifkan workflow n8n bila diperlukan, dan simpan prompt replikasi ini sebagai runbook tim. Perubahan Fase 6aa masih berada di working tree; status board dan laporan ini sudah diselaraskan.</p></div>
+    <div class="card"><h4>Batasan</h4><p>Semua nilai rahasia sengaja tidak ditampilkan. Data dibaca langsung dari server pada 24–30 Nov 2026; dokumentasi diselaraskan sampai ADR-023 dan Fase 6ab, migrasi <code>025</code>–<code>037</code>. Bundle CMS aktif <code>index-Bkn_rHRe.js</code>; backup pre-6wx, pre-31/32/33, dan pre-<code>035/036/037</code> tersimpan di <code>/tmp/opencode</code>. Replikasi data penuh tetap memerlukan ekspor dari sumber.</p></div>
+    <div class="card"><h4>Perbedaan dokumentasi</h4><p>Dokumen lama menyebut 4 agen, arsitektur sampai Fase 4, <code>office.</code> sebagai template, dashboard di <code>api.</code>, dan n8n tanpa workflow. Kondisi aktual: 5 agen, Fase 6t–6ab, gate <code>REL-01…REL-33</code> GO, <code>REL-34</code> masih open, jenjang wajib, opsi mapel dinamis, dan workflow riset aktif. Status soal langsung <code>approved</code> tetap berlaku untuk input manual; soal hasil riset harus melewati <code>need_review</code> lebih dulu.</p></div>
+    <div class="card"><h4>Langkah berikutnya</h4><p>Prioritaskan penutupan 17 deviasi regresi lama sebelum <code>REL-34</code> ditutup, perbaikan backup harian, serta penambahan multi-mapel dan gambar asli pada agent riset. Commit <code>c4bc8d0</code> sudah ter-push; status board dan laporan ini diselaraskan dengan kondisi 30 Nov 2026.</p></div>
   </div>
   <p class="hint">Akhir presentasi — tekan Home untuk kembali ke awal.</p>
 </section>
@@ -607,7 +635,7 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
 
 <nav id="nav">
   <button id="prev">← Sebelumnya</button>
-  <span id="counter">1 / 31</span>
+  <span id="counter">1 / 35</span>
   <button id="next">Berikutnya →</button>
 </nav>
 

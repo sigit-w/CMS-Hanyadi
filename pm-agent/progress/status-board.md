@@ -547,3 +547,23 @@ Pemeriksaan awal 2026-11-25: seed `SD`/`SMP`/`SMA` dan `GET /api/v1/jenjangs` su
 | REL-33 | Release | P0 | done / GO | QA-43, DOC-14 | Backup `/tmp/opencode/bank_soal_db-pre034-2026-11-25.dump`, deploy, smoke test 216/216, rollback `REL-32`, gate GO |
 
 Catatan PM 2026-11-25: Handoff development memakai file `tasks/handoff-BE46.md`, `handoff-FE43.md`, `handoff-TRY23.md`, `handoff-QA43.md`, dan `handoff-DOC14.md`; handoff `REL-33` tidak dibuat terpisah dan hasil gate dicatat di sini. Backfill data lama memakai `SD`. Kode lembar lama tidak dipertahankan sebagai alias. Migrasi `034` terpasang setelah backup pra-rilis; regresi penuh 216/216 lolos, 0 fail, build frontend sukses `index-H1JcLzJU.js`, health API OK, dan gate `REL-33` **GO**. Gate `REL-01…REL-32` tidak dibuka ulang; Fase 7 tetap dibatalkan. Perubahan masih berada di working tree dan belum di-commit.
+
+## Fase 6ab — Research Agent, Need Review & OpenRouter — 2026-11-30
+
+Pemilik meminta agent riset n8n yang mencari referensi, membuat draft soal, dan menunggu approval manual sebelum soal masuk bank publik. Implementasi mencakup endpoint `research-submissions`, halaman `Need Review`, config query + soft limit, workflow n8n aktif, dan penyesuaian tampilan label token dari OpenAI ke LLM/OpenRouter. Fase 7 tetap dibatalkan; gate `REL-01…REL-33` tidak dibuka ulang.
+
+Klarifikasi pemilik 2026-11-30: OpenAI tidak dipakai lagi karena kuota habis; provider diganti OpenRouter yang OpenAI-compatible tanpa mengubah endpoint workflow. Draft hasil riset wajib berstatus `need_review` dan hanya dipublish setelah editor menyetujui. Multi-mapel per putaran dan ekstraksi gambar asli 50% belum menjadi requirement yang dikerjakan pada fase ini.
+
+Pemeriksaan awal 2026-11-30: OpenAI API mengembalikan `429 credit_balance_exhausted`; Gemini direct tertahan `User location is not supported`. `ResearchQueryConfig.jsx:200` masih berlabel `Maks. output token OpenAI`. LLM menghasilkan `difficulty: "sedang"` sementara `backend-agent/src/validate.js:8` hanya menerima `easy|medium|hard`, sehingga POST draft menghasilkan 400. Status board berhenti di Fase 6aa; laporan sistem masih 34 slide dengan badge `27 slide` dan narasi n8n `0 workflow`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-32 | PM | P1 | done | - | Ruang lingkup Fase 6ab, keputusan provider, dan sinkronisasi laporan sistem/status board |
+| BE-47 | Backend | P0 | done | PM-32 | Migrasi `035`–`037`, endpoint submit/review/config/usage, RBAC `research_agent`, soft limit, OpenAPI |
+| FE-44 | Frontend | P0 | done | BE-47 (kontrak) | `#/questions/need-review`, `#/research-query-config`, label token LLM (OpenRouter), bundle `index-Bkn_rHRe.js` |
+| N8N-01 | n8n/Ops | P0 | done | BE-47, FE-44 | Workflow `researchAgentNeedReview`, Tavily + OpenRouter, model `recursive/flint-v1.0:free`, normalisasi difficulty, token cap 3000 |
+| QA-44 | QA | P0 | done | BE-47, FE-44, N8N-01 | `R-01…R-05` + `QC-01…QC-07` 29/29 lolos; regresi penuh 211/228 dengan 17 deviasi lama |
+| DOC-15 | Dokumentasi | P1 | done | BE-47, FE-44, QA-44 | Laporan sistem 35 slide dan status board diselaraskan; OpenAPI/README mengikuti commit implementasi |
+| REL-34 | Release | P0 | open | QA-44, DOC-15 | Menunggu penutupan 17 deviasi regresi lama; rollback memakai dump pra-`035`/`036`/`037` |
+
+Catatan PM 2026-11-30: Implementasi ter-push pada commit `cf67392`, `9831c83`, dan `c4bc8d0`. Workflow aktif berhasil dijalankan manual: 1 search Tavily, 2 soal tersimpan, 2 draft `need_review` (#25/#26), ledger runs 8/searches 2/questions 2. Secret tetap di `/etc/n8n.env` mode `600` dan tidak ditampilkan di laporan. Regresi penuh 211/228 dengan 17 deviasi yang sudah ada sebelum Fase 6ab; tidak ada P0/P1 baru pada scope riset. Karena deviasi lama belum ditutup, `REL-34` dinyatakan **open**, bukan GO; `REL-01…REL-33` tetap GO dan Fase 7 tetap dibatalkan. Handoff terpisah tidak dibuat; hasil gate dan keputusan dicatat di board ini.
