@@ -66,7 +66,7 @@ const NAV_GROUPS = [
     key: 'setting',
     label: 'Setting',
     items: [
-      { path: '/mapels', hash: '#/mapels', label: 'Kelola Mapel & Jenjang', permission: 'mapels.manage', icon: BookOpen },
+      { path: '/mapels', hash: '#/mapels', label: 'Pengaturan Umum', permission: 'mapels.manage', icon: BookOpen },
       { path: '/research-query-config', hash: '#/research-query-config', label: 'Query Research Agent', permission: 'research_queries.manage', icon: Settings },
       { path: '/roles', hash: '#/roles', label: 'Kelola Role', permission: 'roles.manage', icon: Shield },
       { path: '/reports/system', hash: '#/reports/system', label: 'Laporan Sistem', permission: 'reports.read', icon: FileText }

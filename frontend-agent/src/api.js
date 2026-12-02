@@ -106,6 +106,9 @@ export const createJenjang = (payload) =>
 export const updateJenjang = (id, payload) =>
   request(`/jenjangs/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
 export const deleteJenjang = (id) => request(`/jenjangs/${id}`, { method: 'DELETE' });
+export const getBankAccountSetting = () => request('/settings/bank-account');
+export const updateBankAccountSetting = (payload) =>
+  request('/settings/bank-account', { method: 'PUT', body: JSON.stringify(payload) });
 export const getProgramsBelajar = () => request('/program-belajar');
 export const getProgramBelajar = (id) => request(`/program-belajar/${id}`);
 export const createProgramBelajar = (payload) =>
@@ -207,6 +210,14 @@ export const addTryoutParticipants = (tryoutId, participantIds) =>
   });
 export const removeTryoutParticipant = (tryoutId, participantId) =>
   request(`/tryouts/${tryoutId}/participants/${participantId}`, { method: 'DELETE' });
+export const getTryoutRegistrations = (tryoutId) => request(`/tryouts/${tryoutId}/registrations`);
+export const confirmTryoutRegistration = (tryoutId, registrationId) =>
+  request(`/tryouts/${tryoutId}/registrations/${registrationId}/confirm`, { method: 'POST' });
+export const rejectTryoutRegistration = (tryoutId, registrationId, reason = '') =>
+  request(`/tryouts/${tryoutId}/registrations/${registrationId}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
 export const getTryoutSessions = (params = {}) => {
   const query = new URLSearchParams();
   if (params.search !== undefined && params.search !== null) query.set('search', String(params.search));

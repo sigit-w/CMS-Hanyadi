@@ -605,3 +605,21 @@ Klarifikasi PM 2026-11-30: format ringkasan mengikuti `Dashboard.jsx:445`, sehin
 | REL-36 | Release | P0 | done / GO | QA-46, DOC-17 | Deploy 2026-11-30: build `index-BXmMYhPm.js`, API direstart, health 200, smoke 8/8; rollback ke `REL-35` via revert commit/build |
 
 Catatan PM 2026-11-30: Handoff Fase 6ad diterbitkan ke Backend, Frontend, QA, Dokumentasi, dan Release. Gate `REL-35` tetap GO, `REL-34` tetap open karena 16 deviasi lama, dan `REL-36` masih target. Baseline QA yang harus dipertahankan adalah 222/238 dengan 0 P0/P1 baru. Hasil terkini: `Q6AD-01…Q6AD-08` 8/8 lolos dan regresi penuh 230/246; 16 kegagalan yang tersisa adalah deviasi lama `S-31`, `S-02`, `L-01`, `Q6V-01`, `Q6V-04`, `Q6X-01…Q6X-04`, `Q6Y-01…Q6Y-05`, `Q6Z-02`, `Q6Z-03`, tanpa P0/P1 baru. Tidak ada handoff ke Tryout atau n8n karena tidak ada perubahan pada kedua area tersebut. Gate `REL-36` **GO** 2026-11-30 setelah build produksi, restart backend, smoke test 8/8, health API/presentation/CMS/tryout/n8n `200`, dan aset CMS `index-BXmMYhPm.js` ter-serve; perubahan di-commit dan di-push ke `origin/main`.
+
+## Fase 6ae — Pendaftaran Mandiri Peserta Tryout (Berbayar) — 2026-12-01/02
+
+Pemilik meminta pendaftaran peserta tryout dapat dilakukan mandiri lewat tautan publik: field biaya saat membuat tryout, unggah bukti pembayaran, URL pendaftaran otomatis yang dapat disalin, status pembayaran di tabel peserta, konfirmasi admin, lalu kredensial dapat disalin setelah dikonfirmasi. Keputusan accepted ada di `pm-agent/decisions/ADR-026-pendaftaran-mandiri-tryout-berbayar.md`; requirement R1–R10, AC, dan breakdown ada di `pm-agent/tasks/phase6ae-backlog.md`.
+
+Revisi pemilik 2026-12-02: (a) akun peserta dibuat saat admin konfirmasi, bukan saat submit; (b) tambah tombol **Tolak**; (c) setiap pendaftaran mendapat username/password baru saat konfirmasi; (d) form pendaftaran publik disatukan tanpa pilihan Peserta Didik/Umum; (e) halaman **Kelola Mapel & Jenjang** diubah menjadi **Pengaturan Umum** dan ditambah section rekening (nama bank, nama rekening, nomor rekening) yang tampil di halaman pendaftaran tryout berbayar.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-35 | PM | P1 | done | - | ADR-026, backlog 6ae, status board, README |
+| BE-50 | Backend | P0 | done | PM-35 | Migrasi `039`/`040`; endpoint publik info/daftar/status + upload bukti; `fee_amount` create/patch; registrations list/confirm/reject; settings rekening; OpenAPI |
+| FE-47 | Frontend | P0 | done | BE-50 | Field biaya, salin URL pendaftaran, tabel pendaftaran mandiri + konfirmasi/tolak/copy kredensial; halaman Pengaturan Umum + form rekening |
+| TRY-25 | Tryout | P0 | done | BE-50 | Halaman `/daftar/{slug}`, form unified, upload bukti, token status, tampil kredensial setelah confirmed, info rekening |
+| QA-47 | QA | P0 | pending | BE-50, FE-47, TRY-25 | Skenario `Q6AE-01…Q6AE-08` dan regresi penuh belum dijalankan |
+| DOC-18 | Dokumentasi | P1 | done | BE-50, FE-47 | Status board dan laporan sistem diselaraskan; OpenAPI/README menyusul di commit berikutnya |
+| REL-37 | Release | P0 | staging / gate pending | QA-47, DOC-18 | Migrasi `039`/`040` terpasang, API direstart, build CMS `index-CRy-WOMf.js`, aset tryout `app.js?v=28`/`styles.css?v=19`; smoke API lulus; gate menunggu QA-47 |
+
+Catatan PM 2026-12-02: Migrasi `039` (`fee_amount`, `tryout_registrations`, marker `sumber_pendaftaran='mandiri'`) dan `040` (`app_settings` rekening) sudah terpasang di staging. Submit publik hanya membuat registrasi `pending`; konfirmasi admin membuat akun baru (`siswa`/`prospektus`), melampirkan ke semua sesi, dan idempotent; tolak hanya mengubah status. Bug `FOR UPDATE` pada outer join sudah diperbaiki dengan `FOR UPDATE OF r`. Form publik kini unified: Nama, Sekolah, Email (opsional), Kelas (opsional), Nomor WA, bukti bayar bila `fee_amount > 0`. Halaman `#/mapels` berganti label menjadi **Pengaturan Umum** dan menyimpan rekening di `app_settings` key `bank_account`; endpoint publik pendaftaran mengembalikan `bank_account`. Smoke staging lulus (create tryout berbayar, daftar pending, konfirmasi + kredensial, cek token, login sesi, reject), akun/fixture uji dibersihkan, dan data rekening uji direset kosong. Perubahan belum di-commit saat catatan ini ditulis.

@@ -28,6 +28,7 @@ import { questionSheetRouter, attachQuestionSheets } from './questionSheetRoutes
 import { researchSubmissionRouter } from './researchSubmissionRoutes.js';
 import { researchQueryConfigRouter } from './researchQueryConfigRoutes.js';
 import { programBelajarRouter } from './programBelajarRoutes.js';
+import { settingsRouter } from './settingsRoutes.js';
 
 export const router = Router();
 
@@ -46,6 +47,7 @@ router.use('/uploads', express.static(config.uploadDir, {
 router.use(authenticate);
 router.use(roleRouter);
 router.use(mapelRouter);
+router.use(settingsRouter);
 router.use(questionSheetRouter);
 router.use(researchSubmissionRouter);
 router.use(researchQueryConfigRouter);

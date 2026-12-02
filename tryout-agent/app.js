@@ -2,9 +2,27 @@
   const API = '/api/v1';
   const IMAGE_ONLY_STEM = '[Gambar soal]';
   const RESERVED_SLUGS = new Set([
-    'api', 'assets', 'health', 'favicon.ico', 'robots.txt', 'login', 'admin', 'tryout'
+    'api', 'assets', 'health', 'favicon.ico', 'robots.txt', 'login', 'admin', 'tryout', 'daftar'
   ]);
-  const TRYOUT_SLUG = resolveTryoutSlug();
+  function resolveRoute() {
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    const first = (parts[0] || '').toLowerCase();
+    if (first === 'daftar') {
+      const slug = (parts[1] || '').toLowerCase();
+      if (/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(slug) && !RESERVED_SLUGS.has(slug)) {
+        return { mode: 'register', slug };
+      }
+      return { mode: 'register', slug: null };
+    }
+    if (!first || RESERVED_SLUGS.has(first)) return { mode: 'login', slug: null };
+    const slug = first.toLowerCase();
+    return /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(slug)
+      ? { mode: 'login', slug }
+      : { mode: 'login', slug: null };
+  }
+  const ROUTE = resolveRoute();
+  const TRYOUT_SLUG = ROUTE.slug;
+
   const state = {
     sessions: [],
     activeSessionId: null,
@@ -58,21 +76,33 @@
     timerDisplay: document.getElementById('timerDisplay'),
     cbtStatus: document.getElementById('cbtStatus'),
     finalizeButton: document.getElementById('finalizeButton'),
-    fullscreenButton: document.getElementById('fullscreenButton')
+    fullscreenButton: document.getElementById('fullscreenButton'),
+    registerGate: document.getElementById('registerGate'),
+    registerInfo: document.getElementById('registerInfo'),
+    registerForm: document.getElementById('registerForm'),
+    registerError: document.getElementById('registerError'),
+    registerResult: document.getElementById('registerResult'),
+    registerButton: document.getElementById('registerButton'),
+    regDidikFields: document.getElementById('regDidikFields'),
+    regDidikPassword: document.getElementById('regDidikPassword'),
+    regProofWrap: document.getElementById('regProofWrap'),
+    regProof: document.getElementById('regProof'),
+    statusCheckForm: document.getElementById('statusCheckForm'),
+    statusToken: document.getElementById('statusToken'),
+    statusResult: document.getElementById('statusResult')
   };
-
-  function resolveTryoutSlug() {
-    const first = window.location.pathname.split('/').filter(Boolean)[0] || '';
-    if (!first || RESERVED_SLUGS.has(first.toLowerCase())) return null;
-    const slug = first.toLowerCase();
-    return /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(slug) ? slug : null;
-  }
 
   class SessionError extends Error {
     constructor(message, status) {
       super(message);
       this.status = status;
     }
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
   }
 
   function toast(message, isError = false) {
@@ -129,6 +159,17 @@
     if (response.status === 401 || response.status === 403) {
       throw new SessionError(body?.error?.message ?? `HTTP ${response.status}`, response.status);
     }
+    if (!response.ok) {
+      const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return body.data;
+  }
+
+  async function publicApi(path, options = {}) {
+    const response = await fetch(`${API}${path}`, options);
+    const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
       error.status = response.status;
@@ -913,6 +954,112 @@
         recordViolation('paste', { target: event.target?.tagName ?? null });
       }
     });
+  }
+
+  function rupiah(n) { return `Rp ${Number(n || 0).toLocaleString('id-ID')}`; }
+
+  function renderRegistrationStatus(data) {
+    const r = data.registration;
+    const cred = data.credentials;
+    const statusText = r.status === 'confirmed' ? 'Dikonfirmasi'
+      : r.status === 'rejected' ? 'Ditolak' : 'Menunggu konfirmasi admin';
+    let html = `<div class="result ${r.status === 'confirmed' ? 'ok' : ''}">
+      <strong>${escapeHtml(r.tryout_name)}</strong><br>
+      Status: <strong>${statusText}</strong><br>
+      Biaya: ${rupiah(r.fee_amount)}<br>
+      Peserta: ${escapeHtml(r.participant_name || '')} (${r.jenis || ''})
+    </div>`;
+    if (cred) {
+      html += `<div class="result ok" style="margin-top:8px">
+        <strong>Kredensial login</strong><br>
+        Username: <code>${escapeHtml(cred.username || '')}</code><br>
+        ${escapeHtml(cred.label || 'Password')}: <code>${escapeHtml(cred.secret || '')}</code><br>
+        <span class="muted">Simpan kredensial ini. Login di <a href="/${encodeURIComponent(r.tryout_slug || '')}">${location.origin}/${escapeHtml(r.tryout_slug || '')}</a></span>
+      </div>`;
+    }
+    return html;
+  }
+
+  async function loadRegistrationPage() {
+    elements.loginGate.hidden = true;
+    elements.appHeader.hidden = true;
+    elements.appMain.hidden = true;
+    elements.registerGate.hidden = false;
+    if (!ROUTE.slug) {
+      elements.registerInfo.textContent = 'Tautan pendaftaran tidak valid.';
+      return;
+    }
+    try {
+      const data = await publicApi(`/public/tryout-registration/${encodeURIComponent(ROUTE.slug)}`);
+      const t = data.tryout;
+      const bank = data.bank_account;
+      const bankInfo = bank ? `<div class="result" style="margin-top:8px"><strong>Pembayaran</strong><br>
+        Bank: ${escapeHtml(bank.bank_name || '-')}<br>
+        Nama rekening: ${escapeHtml(bank.account_name || '-')}<br>
+        Nomor rekening: <code>${escapeHtml(bank.account_number || '-')}</code></div>` : '';
+      elements.registerInfo.innerHTML = `<strong>${escapeHtml(t.name)}</strong><br>
+        Jenjang: ${escapeHtml(t.jenjang_nama || t.jenjang_kode || '-')}<br>
+        Jadwal: ${new Date(t.starts_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} - ${new Date(t.ends_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}<br>
+        Biaya: <strong>${Number(t.fee_amount) > 0 ? rupiah(t.fee_amount) : 'Gratis'}</strong>${bankInfo}`;
+      elements.registerForm.hidden = false;
+      elements.regProofWrap.hidden = !(Number(t.fee_amount) > 0);
+      elements.registerForm.dataset.fee = String(t.fee_amount || 0);
+      elements.registerForm.dataset.slug = t.slug;
+    } catch (error) {
+      elements.registerInfo.innerHTML = `<span class="alert error" style="display:block">${escapeHtml(error.message)}</span>`;
+    }
+  }
+
+  async function handleRegister(event) {
+    event.preventDefault();
+    elements.registerError.hidden = true;
+    elements.registerResult.hidden = true;
+    elements.registerButton.disabled = true;
+    try {
+      const form = new FormData();
+      form.set('nama', document.getElementById('regNama').value.trim());
+      form.set('sekolah', document.getElementById('regSekolah').value.trim());
+      form.set('wa_orang_tua', document.getElementById('regWa').value.trim());
+      const email = document.getElementById('regEmail').value.trim();
+      const kelas = document.getElementById('regKelas').value;
+      if (email) form.set('email', email);
+      if (kelas) form.set('kelas', kelas);
+      if (elements.regProof.files[0]) form.set('payment_proof', elements.regProof.files[0]);
+      const data = await publicApi(`/public/tryout-registration/${encodeURIComponent(elements.registerForm.dataset.slug)}`, {
+        method: 'POST',
+        body: form
+      });
+      elements.registerForm.hidden = true;
+      elements.registerResult.hidden = false;
+      elements.registerResult.innerHTML = `<div class="result ok"><strong>Pendaftaran diterima</strong><br>${escapeHtml(data.message || '')}</div>
+        <p class="muted" style="margin-top:8px">Token status (simpan untuk cek status):<br><code>${escapeHtml(data.registration.status_token)}</code></p>`;
+      elements.statusToken.value = data.registration.status_token;
+    } catch (error) {
+      elements.registerError.textContent = error.message;
+      elements.registerError.hidden = false;
+    } finally {
+      elements.registerButton.disabled = false;
+    }
+  }
+
+  async function handleStatusCheck(event) {
+    event.preventDefault();
+    const token = elements.statusToken.value.trim();
+    if (!token) return;
+    elements.statusResult.textContent = 'Memeriksa…';
+    try {
+      const data = await publicApi(`/public/tryout-registration/status/${encodeURIComponent(token)}`);
+      elements.statusResult.innerHTML = renderRegistrationStatus(data);
+    } catch (error) {
+      elements.statusResult.innerHTML = `<span class="alert error" style="display:block">${escapeHtml(error.message)}</span>`;
+    }
+  }
+
+  if (ROUTE.mode === 'register') {
+    elements.registerForm?.addEventListener('submit', handleRegister);
+    elements.statusCheckForm?.addEventListener('submit', handleStatusCheck);
+    loadRegistrationPage();
+    return;
   }
 
   if (elements.tryoutSlugLabel) {

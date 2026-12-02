@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   createJenjang, createMapel, deleteJenjang, deleteMapel,
-  getJenjangs, getMapels, updateJenjang, updateMapel
+  getBankAccountSetting, getJenjangs, getMapels,
+  updateBankAccountSetting, updateJenjang, updateMapel
 } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ const EMPTY_FORM = { code: '', name: '', description: '' };
 const EMPTY_EDIT = { code: '', name: '', description: '', is_active: true };
 const EMPTY_JENJANG_FORM = { kode: '', nama: '', deskripsi: '' };
 const EMPTY_JENJANG_EDIT = { kode: '', nama: '', deskripsi: '', is_active: true };
+const EMPTY_BANK = { bank_name: '', account_name: '', account_number: '' };
 
 export default function MapelManagement() {
   const [mapels, setMapels] = useState([]);
@@ -28,18 +30,25 @@ export default function MapelManagement() {
   const [jenjangForm, setJenjangForm] = useState(EMPTY_JENJANG_FORM);
   const [editingJenjangId, setEditingJenjangId] = useState(null);
   const [jenjangEdit, setJenjangEdit] = useState(EMPTY_JENJANG_EDIT);
+  const [bankAccount, setBankAccount] = useState(EMPTY_BANK);
   const [error, setError] = useToastedState('error');
   const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
   async function load() {
-    const [data, jenjangData] = await Promise.all([
+    const [data, jenjangData, bankData] = await Promise.all([
       getMapels({ include_inactive: true }),
-      getJenjangs({ include_inactive: true })
+      getJenjangs({ include_inactive: true }),
+      getBankAccountSetting()
     ]);
     setMapels(data.mapels);
     setJenjangs(jenjangData.jenjangs);
+    setBankAccount({
+      bank_name: bankData.bank_account?.bank_name ?? '',
+      account_name: bankData.bank_account?.account_name ?? '',
+      account_number: bankData.bank_account?.account_number ?? ''
+    });
   }
 
   useEffect(() => { load().catch((e) => setError(e.message)); }, []);
@@ -115,18 +124,62 @@ export default function MapelManagement() {
     await run(() => deleteJenjang(jenjang.id), `Jenjang ${jenjang.nama} dihapus`);
   }
 
+  async function handleBankSave(event) {
+    event.preventDefault();
+    await run(async () => {
+      const data = await updateBankAccountSetting(bankAccount);
+      setBankAccount({
+        bank_name: data.bank_account?.bank_name ?? '',
+        account_name: data.bank_account?.account_name ?? '',
+        account_number: data.bank_account?.account_number ?? ''
+      });
+    }, 'Pengaturan rekening bank disimpan');
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Kelola Mapel &amp; Jenjang</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Pengaturan Umum</h1>
         <p className="text-sm text-muted-foreground">
-          Tambah, ubah, nonaktifkan, atau hapus mata pelajaran. Kode mapel 4 karakter dipakai filter soal, import, tryout, dan prefix kode lembar soal.
+          Kelola pengaturan umum sistem, termasuk rekening pembayaran, mata pelajaran, dan jenjang.
         </p>
       </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Tambah Mapel</CardTitle>
-          <CardDescription>Kode unik tepat 4 karakter A-Z atau 0-9; huruf kecil akan diubah ke kapital.</CardDescription>
+          <CardTitle>Rekening Pembayaran Tryout</CardTitle>
+          <CardDescription>Informasi ini ditampilkan di halaman pendaftaran publik tryout berbayar.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="grid gap-4 md:grid-cols-3 md:items-end" onSubmit={handleBankSave}>
+            <div className="space-y-2">
+              <Label htmlFor="bank-name">Nama Bank</Label>
+              <Input id="bank-name" maxLength={64} placeholder="contoh: BCA"
+                value={bankAccount.bank_name}
+                onChange={(e) => setBankAccount({ ...bankAccount, bank_name: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bank-account-name">Nama Rekening</Label>
+              <Input id="bank-account-name" maxLength={128} placeholder="Nama pemilik rekening"
+                value={bankAccount.account_name}
+                onChange={(e) => setBankAccount({ ...bankAccount, account_name: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bank-account-number">Nomor Rekening</Label>
+              <Input id="bank-account-number" maxLength={64} placeholder="Nomor rekening"
+                value={bankAccount.account_number}
+                onChange={(e) => setBankAccount({ ...bankAccount, account_number: e.target.value })} />
+            </div>
+            <div className="md:col-span-3">
+              <Button type="submit" disabled={saving}>Simpan Rekening</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Kelola Mapel</CardTitle>
+          <CardDescription>Kode unik tepat 4 karakter A-Z atau 0-9; huruf kecil akan diubah ke kapital. Dipakai filter soal, import, tryout, dan prefix kode lembar soal.</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="grid gap-4 md:grid-cols-[180px_1fr_2fr_auto] md:items-end" onSubmit={handleCreate}>

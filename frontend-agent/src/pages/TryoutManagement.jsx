@@ -100,6 +100,7 @@ const emptySession = () => ({
 const emptyForm = () => ({
   name: '',
   jenjang: '',
+  fee_amount: 0,
   starts_at: jakartaInputDate(),
   ends_at: jakartaInputDate(2),
   sessions: [emptySession()]
@@ -128,6 +129,7 @@ function editFormFromTryout(tryout) {
   const toInput = (value) => (value ? new Date(new Date(value).getTime() - 7 * 60 * 60 * 1000).toISOString().slice(0, 16) : '');
   return {
     name: tryout.name ?? '',
+    fee_amount: Number(tryout.fee_amount ?? 0),
     starts_at: toInput(tryout.starts_at ?? tryout.start_at),
     ends_at: toInput(tryout.ends_at ?? tryout.end_at)
   };
@@ -577,6 +579,7 @@ export default function TryoutManagement() {
       const created = await createTryout({
         name,
         jenjang: form.jenjang,
+        fee_amount: Number(form.fee_amount) || 0,
         starts_at: form.starts_at,
         ends_at: form.ends_at,
         participant_ids: selectedParticipants.map(Number),
@@ -626,6 +629,7 @@ export default function TryoutManagement() {
     try {
       const updated = await updateTryout(editTarget.id, {
         name: editForm.name.trim(),
+        fee_amount: Number(editForm.fee_amount) || 0,
         starts_at: editForm.starts_at,
         ends_at: editForm.ends_at
       });
@@ -783,11 +787,18 @@ export default function TryoutManagement() {
                   ))}
                 </SelectNative>
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Slug Grup Tryout (otomatis, bukan URL peserta)</Label>
-                <Input readOnly value={slugPreview(form.name)} placeholder="Slug dibuat otomatis setelah nama diisi"
+              <div className="space-y-1.5">
+                <Label>Biaya Pendaftaran (Rp)</Label>
+                <Input type="number" min="0" step="1" value={form.fee_amount}
+                  onChange={(event) => setForm({ ...form, fee_amount: event.target.value })} />
+                <p className="text-xs text-muted-foreground">Isi 0 jika gratis. Bukti bayar wajib jika biaya &gt; 0.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>URL Pendaftaran (otomatis)</Label>
+                <Input readOnly value={slugPreview(form.name) ? `${TRYOUT_BASE_URL}/daftar/${slugPreview(form.name)}` : ''}
+                  placeholder="URL muncul setelah nama diisi"
                   className="bg-muted" />
-                <p className="text-xs text-muted-foreground">Slug dihasilkan backend saat tryout disimpan dan tidak dikirim manual.</p>
+                <p className="text-xs text-muted-foreground">URL final dibuat setelah tryout disimpan.</p>
               </div>
               <div className="space-y-1.5">
                 <Label>Tanggal &amp; Jam Mulai</Label>
@@ -1065,6 +1076,11 @@ export default function TryoutManagement() {
               <Input value={editForm.name} maxLength={128}
                 onChange={(event) => setEditForm({ ...editForm, name: event.target.value })} />
             </div>
+            <div className="space-y-1.5">
+              <Label>Biaya Pendaftaran (Rp)</Label>
+              <Input type="number" min="0" step="1" value={editForm.fee_amount}
+                onChange={(event) => setEditForm({ ...editForm, fee_amount: event.target.value })} />
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Tanggal &amp; Jam Mulai</Label>
@@ -1132,13 +1148,10 @@ export default function TryoutManagement() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nama</TableHead>
-                  <TableHead>URL Peserta per Sesi</TableHead>
-                  <TableHead>Mulai</TableHead>
-                  <TableHead>Selesai</TableHead>
-                  <TableHead>Mapel</TableHead>
-                  <TableHead>Jenjang</TableHead>
+                  <TableHead>URL Pendaftaran</TableHead>
+                  <TableHead>Biaya</TableHead>
+                  <TableHead>Jadwal</TableHead>
                   <TableHead>Peserta</TableHead>
-                  <TableHead>Mode</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Aksi</TableHead>
                 </TableRow>
@@ -1146,36 +1159,32 @@ export default function TryoutManagement() {
               <TableBody>
                 {visibleTryouts.map((tryout) => (
                   <TableRow key={tryout.id}>
-                    <TableCell>#{tryout.id} {tryout.name}</TableCell>
                     <TableCell>
-                      {(tryout.sessions ?? []).length === 0 ? (
-                        <span className="text-xs text-muted-foreground">Tidak ada sesi</span>
-                      ) : (
-                        <div className="flex items-start gap-2">
-                          <div className="font-mono text-xs leading-tight">
-                            {(tryout.sessions ?? []).map((session) => (
-                              <div key={session.id}>{tryoutUrl(session.slug)}</div>
-                            ))}
-                          </div>
-                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
-                            aria-label="Salin semua URL sesi" title="Salin semua URL sesi"
-                            onClick={() => handleCopySessionUrls(tryout)}
-                            disabled={tryoutSessionUrls(tryout).length === 0}>
-                            <Copy className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      )}
+                      <div className="font-medium">#{tryout.id} {tryout.name}</div>
+                      <div className="text-xs text-muted-foreground">{jenjangLabel(tryout)} · {tryoutMapelText(tryout)}</div>
                     </TableCell>
-                    <TableCell>{formatDateTime(tryout.starts_at ?? tryout.start_at)}</TableCell>
-                    <TableCell>{formatDateTime(tryout.ends_at ?? tryout.end_at)}</TableCell>
-                    <TableCell>{tryoutMapelText(tryout)}</TableCell>
-                    <TableCell>{jenjangLabel(tryout)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono text-xs break-all">{tryout.registration_url || `${TRYOUT_BASE_URL}/daftar/${tryout.slug}`}</span>
+                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
+                          aria-label="Salin URL pendaftaran" title="Salin URL pendaftaran"
+                          onClick={async () => {
+                            const url = tryout.registration_url || `${TRYOUT_BASE_URL}/daftar/${tryout.slug}`;
+                            await navigator.clipboard.writeText(url);
+                            setNotice(`URL pendaftaran "${tryout.name}" disalin.`);
+                          }}>
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {Number(tryout.fee_amount ?? 0) > 0 ? `Rp ${Number(tryout.fee_amount).toLocaleString('id-ID')}` : 'Gratis'}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      <div>{formatDateTime(tryout.starts_at ?? tryout.start_at)}</div>
+                      <div className="text-muted-foreground">s.d. {formatDateTime(tryout.ends_at ?? tryout.end_at)}</div>
+                    </TableCell>
                     <TableCell>{tryout.participant_count}</TableCell>
-                    <TableCell>
-                      <Badge variant={tryoutHasCbt(tryout) ? 'default' : 'secondary'}>
-                        {tryoutModeText(tryout)}
-                      </Badge>
-                    </TableCell>
                     <TableCell>
                       <Badge variant={statusVariant(tryout.status)}>{tryout.status ?? '—'}</Badge>
                     </TableCell>

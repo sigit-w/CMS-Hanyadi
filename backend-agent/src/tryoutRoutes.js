@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { query, withTransaction } from './db.js';
+import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
+import { hashPassword } from './auth.js';
+import { generateParticipantUsername } from './identity.js';
 import { parseId, requireJenjangCode, requireMapelCode, requireMapelCodes } from './validate.js';
 import { authorize } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
@@ -59,6 +62,15 @@ function requireName(value) {
     throw new ApiError('VALIDATION_ERROR', 'nama tryout wajib diisi maksimal 128 karakter');
   }
   return value.trim();
+}
+
+function requireFeeAmount(value) {
+  if (value === undefined || value === null || value === '') return 0;
+  const fee = Number(value);
+  if (!Number.isInteger(fee) || fee < 0 || fee > 100000000) {
+    throw new ApiError('VALIDATION_ERROR', 'fee_amount harus bilangan bulat 0–100000000');
+  }
+  return fee;
 }
 
 function requireDate(value) {
@@ -240,7 +252,7 @@ function numbers(values) {
 async function loadEvent(client, eventId, responseId) {
   const run = client?.query ? client.query.bind(client) : query;
   const eventResult = await run(
-    `SELECT e.id, e.name, e.slug, e.starts_at, e.ends_at,
+    `SELECT e.id, e.name, e.slug, e.starts_at, e.ends_at, e.fee_amount,
             j.kode AS jenjang_kode, j.nama AS jenjang_nama,
             public.tryout_event_status(e.id) AS status, e.created_at, e.updated_at
      FROM tryout_events e
@@ -289,6 +301,8 @@ async function loadEvent(client, eventId, responseId) {
     jenjang_nama: event.jenjang_nama,
     starts_at: event.starts_at,
     ends_at: event.ends_at,
+    fee_amount: Number(event.fee_amount ?? 0),
+    registration_url: `${config.publicTryoutBaseUrl}/daftar/${event.slug}`,
     status: event.status,
     created_at: event.created_at,
     updated_at: event.updated_at,
@@ -442,17 +456,18 @@ tryoutRouter.get('/tryouts/:id/sessions', adminOnly, asyncHandler(async (req, re
 tryoutRouter.patch('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const body = req.body ?? {};
-  const allowed = new Set(['name', 'starts_at', 'ends_at']);
+  const allowed = new Set(['name', 'starts_at', 'ends_at', 'fee_amount']);
   const disallowed = Object.keys(body).filter((key) => !allowed.has(key));
   if (disallowed.length > 0) {
     throw new ApiError(
       'VALIDATION_ERROR',
-      `Hanya nama dan jadwal yang dapat diubah; field tidak didukung: ${disallowed.join(', ')}`
+      `Hanya nama, jadwal, dan biaya yang dapat diubah; field tidak didukung: ${disallowed.join(', ')}`
     );
   }
   const name = requireName(body.name);
   const startsAt = requireTimestamp(body.starts_at, 'starts_at');
   const endsAt = requireTimestamp(body.ends_at, 'ends_at');
+  const feeAmount = requireFeeAmount(body.fee_amount);
   if (Date.parse(endsAt) <= Date.parse(startsAt)) {
     throw new ApiError('VALIDATION_ERROR', 'ends_at harus setelah starts_at');
   }
@@ -461,9 +476,9 @@ tryoutRouter.patch('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
     if (!found.rows[0]) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
     await client.query(
       `UPDATE tryout_events
-          SET name = $2, starts_at = $3, ends_at = $4, updated_at = now()
+          SET name = $2, starts_at = $3, ends_at = $4, fee_amount = $5, updated_at = now()
         WHERE id = $1`,
-      [id, name, startsAt, endsAt]
+      [id, name, startsAt, endsAt, feeAmount]
     );
     return loadEvent(client, id, id);
   });
@@ -504,22 +519,245 @@ tryoutRouter.patch('/tryouts/:id/cbt', adminOnly, asyncHandler(async (req, res) 
   res.json({ ok: true, data: { tryout: result }, meta: nowMeta() });
 }));
 
+async function usernameExists(run, username) {
+  const { rows } = await run(
+    `SELECT 1 FROM tryout_participants WHERE lower(username) = lower($1)
+     UNION ALL
+     SELECT 1 FROM contributors WHERE lower(username) = lower($1)
+     LIMIT 1`,
+    [username]
+  );
+  return Boolean(rows[0]);
+}
+
+async function uniqueUsername(run, base) {
+  const seed = String(base ?? '').trim() || `PESERTA${crypto.randomInt(1000, 9999)}`;
+  let candidate = seed.slice(0, 32);
+  let suffix = 0;
+  while (await usernameExists(run, candidate)) {
+    suffix += 1;
+    candidate = `${seed.slice(0, 28)}-${suffix}`;
+    if (suffix > 999) throw new ApiError('CONFLICT', 'Gagal membuat username unik', 409);
+  }
+  return candidate;
+}
+
+function registrationPayload(row) {
+  return {
+    id: Number(row.id),
+    event_id: Number(row.event_id),
+    participant_id: row.participant_id ? Number(row.participant_id) : null,
+    jenis: row.jenis,
+    nama: row.nama,
+    email: row.email,
+    kelas: row.kelas,
+    sekolah: row.sekolah,
+    wa_orang_tua: row.wa_orang_tua,
+    username: row.username ?? null,
+    password_plain: row.password_plain ?? null,
+    pin_plain: row.pin_plain ?? null,
+    fee_amount: Number(row.fee_amount ?? 0),
+    payment_status: row.payment_status,
+    payment_proof_url: row.payment_proof_url,
+    payment_proof_filename: row.payment_proof_filename,
+    submitted_at: row.submitted_at,
+    confirmed_at: row.confirmed_at,
+    rejected_at: row.rejected_at,
+    rejection_reason: row.rejection_reason,
+    attached: Boolean(row.attached)
+  };
+}
+
+async function attachParticipantToEvent(client, eventId, participantId) {
+  const { rows } = await client.query('SELECT id FROM tryout_sessions WHERE event_id = $1 ORDER BY id', [eventId]);
+  for (const row of rows) {
+    await client.query(
+      `INSERT INTO tryout_session_participants (session_id, participant_id)
+       VALUES ($1, $2)
+       ON CONFLICT (session_id, participant_id) DO NOTHING`,
+      [row.id, participantId]
+    );
+  }
+  return rows.map((r) => Number(r.id));
+}
+
 tryoutRouter.get('/tryouts/:id/participants', adminOnly, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
+  const eventId = await eventIdFor(query, id);
+  if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
   const sessionIds = await sessionIdsFor(query, id);
-  if (sessionIds.length === 0) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
   const { rows } = await query(
     `SELECT DISTINCT p.id, p.nama, p.jenis, p.email, p.kelas, p.sekolah, p.username,
-             p.password_plain, p.pin_plain, p.is_active, p.created_at, p.updated_at,
+             p.password_plain, p.pin_plain, p.is_active, p.created_at, p.updated_at, p.sumber_pendaftaran,
             (SELECT count(*)::int FROM tryout_submissions ts
-             WHERE ts.participant_id = p.id AND ts.session_id = ANY($1::bigint[])) AS submission_count
-     FROM tryout_session_participants sp
-     JOIN tryout_participants p ON p.id = sp.participant_id
-     WHERE sp.session_id = ANY($1::bigint[])
-     ORDER BY p.id DESC`,
-    [sessionIds]
+             WHERE ts.participant_id = p.id AND ts.session_id = ANY($1::bigint[])) AS submission_count,
+            r.id AS registration_id, r.payment_status, r.fee_amount,
+            r.payment_proof_url, r.payment_proof_filename, r.submitted_at, r.confirmed_at, r.rejected_at
+     FROM tryout_participants p
+     LEFT JOIN tryout_session_participants sp
+       ON sp.participant_id = p.id AND sp.session_id = ANY($1::bigint[])
+     LEFT JOIN LATERAL (
+       SELECT rr.* FROM tryout_registrations rr
+       WHERE rr.event_id = $2 AND rr.participant_id = p.id
+       ORDER BY rr.id DESC LIMIT 1
+     ) r ON true
+     WHERE sp.participant_id IS NOT NULL
+        OR (r.id IS NOT NULL AND r.payment_status = 'confirmed')
+     ORDER BY COALESCE(r.confirmed_at, p.created_at) DESC, p.id DESC`,
+    [sessionIds, eventId]
   );
-  res.json({ ok: true, data: { tryout_id: id, participants: rows }, meta: nowMeta() });
+  const participants = rows.map((row) => ({
+    id: Number(row.id),
+    nama: row.nama, jenis: row.jenis, email: row.email, kelas: row.kelas, sekolah: row.sekolah,
+    username: row.username, password_plain: row.password_plain, pin_plain: row.pin_plain,
+    is_active: row.is_active, created_at: row.created_at, updated_at: row.updated_at,
+    sumber_pendaftaran: row.sumber_pendaftaran ?? 'admin',
+    submission_count: Number(row.submission_count ?? 0),
+    registration: row.registration_id ? {
+      id: Number(row.registration_id), payment_status: row.payment_status,
+      fee_amount: Number(row.fee_amount ?? 0), payment_proof_url: row.payment_proof_url,
+      payment_proof_filename: row.payment_proof_filename, submitted_at: row.submitted_at,
+      confirmed_at: row.confirmed_at, rejected_at: row.rejected_at
+    } : null
+  }));
+  res.json({ ok: true, data: { tryout_id: id, participants }, meta: nowMeta() });
+}));
+
+tryoutRouter.get('/tryouts/:id/registrations', adminOnly, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const eventId = await eventIdFor(query, id);
+  if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
+  const sessionIds = await sessionIdsFor(query, id);
+  const { rows } = await query(
+    `SELECT r.*, p.username, p.password_plain, p.pin_plain,
+            COALESCE((
+              SELECT bool_or(sp.participant_id IS NOT NULL)
+              FROM tryout_session_participants sp
+              WHERE sp.participant_id = r.participant_id AND sp.session_id = ANY($2::bigint[])
+            ), false) AS attached
+     FROM tryout_registrations r
+     LEFT JOIN tryout_participants p ON p.id = r.participant_id
+     WHERE r.event_id = $1
+     ORDER BY r.submitted_at DESC, r.id DESC`,
+    [eventId, sessionIds]
+  );
+  res.json({ ok: true, data: { tryout_id: id, registrations: rows.map(registrationPayload) }, meta: nowMeta() });
+}));
+
+tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnly, asyncHandler(async (req, res) => {
+  const tryoutId = parseId(req.params.id);
+  const registrationId = parseId(req.params.registrationId, 'registration_id');
+  const result = await withTransaction(async (client) => {
+    const run = client.query.bind(client);
+    const eventId = await eventIdFor(run, tryoutId);
+    if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
+    const sessionIds = await sessionIdsFor(run, tryoutId);
+    if (sessionIds.length === 0) throw new ApiError('NOT_FOUND', 'Tryout tidak memiliki sesi', 404);
+
+    const found = await client.query(
+      `SELECT r.*, e.jenjang_id, j.kode AS jenjang_kode
+       FROM tryout_registrations r
+       JOIN tryout_events e ON e.id = r.event_id
+       LEFT JOIN jenjang j ON j.id = e.jenjang_id
+       WHERE r.id = $1 AND r.event_id = $2
+       FOR UPDATE OF r`,
+      [registrationId, eventId]
+    );
+    const reg = found.rows[0];
+    if (!reg) throw new ApiError('NOT_FOUND', 'Registrasi tidak ditemukan', 404);
+    if (reg.payment_status === 'rejected') {
+      throw new ApiError('INVALID_STATE', 'Registrasi yang ditolak tidak dapat dikonfirmasi', 409);
+    }
+
+    let participantId = reg.participant_id ? Number(reg.participant_id) : null;
+    if (!participantId) {
+      const waDigitsValue = String(reg.wa_orang_tua ?? '').replace(/\D/g, '');
+      const username = await uniqueUsername(run, generateParticipantUsername(reg.jenjang_kode, waDigitsValue));
+      const table = reg.jenis === 'siswa' ? 'siswa' : 'prospektus';
+      const insert = reg.jenis === 'siswa'
+        ? await client.query(
+            `INSERT INTO siswa
+               (nama, jenis, email, password_hash, password_plain, pin_hash, pin_plain,
+                is_active, kelas, sekolah, program_belajar_id, wa_orang_tua, jenjang_id,
+                username, sumber_pendaftaran, tryout_registration_id)
+             VALUES ($1,'siswa',$2,$3,$4,NULL,NULL,true,$5,$6,NULL,$7,$8,$9,'mandiri',$10)
+             RETURNING id, username, password_plain, pin_plain`,
+            [reg.nama, reg.email, reg.password_hash, reg.password_plain, reg.kelas, reg.sekolah,
+             reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
+          )
+        : await client.query(
+            `INSERT INTO prospektus
+               (nama, jenis, email, password_hash, password_plain, pin_hash, pin_plain,
+                is_active, kelas, sekolah, program_belajar_id, wa_orang_tua, jenjang_id,
+                username, prospek, prospek_at, sumber_pendaftaran, tryout_registration_id)
+             VALUES ($1,'umum',NULL,NULL,NULL,$2,$3,true,0,$4,NULL,$5,$6,$7,false,NULL,'mandiri',$8)
+             RETURNING id, username, password_plain, pin_plain`,
+            [reg.nama, reg.pin_hash, reg.pin_plain, reg.sekolah, reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
+          );
+      participantId = Number(insert.rows[0].id);
+      await client.query(
+        `UPDATE tryout_registrations
+         SET participant_id = $2, payment_status = 'confirmed', confirmed_at = now(),
+             confirmed_by = $3, rejected_at = NULL, rejected_by = NULL, rejection_reason = NULL
+         WHERE id = $1`,
+        [reg.id, participantId, req.auth.user.id]
+      );
+    } else if (reg.payment_status !== 'confirmed') {
+      await client.query(
+        `UPDATE tryout_registrations
+         SET payment_status = 'confirmed', confirmed_at = now(), confirmed_by = $2,
+             rejected_at = NULL, rejected_by = NULL, rejection_reason = NULL
+         WHERE id = $1`,
+        [reg.id, req.auth.user.id]
+      );
+    }
+
+    await attachParticipantToEvent(client, eventId, participantId);
+
+    const updated = await client.query(
+      `SELECT r.*, p.username, p.password_plain, p.pin_plain,
+              true AS attached
+       FROM tryout_registrations r
+       LEFT JOIN tryout_participants p ON p.id = r.participant_id
+       WHERE r.id = $1`,
+      [registrationId]
+    );
+    return { registration: registrationPayload(updated.rows[0]) };
+  });
+  res.json({ ok: true, data: result, meta: nowMeta() });
+}));
+
+tryoutRouter.post('/tryouts/:id/registrations/:registrationId/reject', adminOnly, asyncHandler(async (req, res) => {
+  const tryoutId = parseId(req.params.id);
+  const registrationId = parseId(req.params.registrationId, 'registration_id');
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 255) : null;
+  const result = await withTransaction(async (client) => {
+    const eventId = await eventIdFor(client.query.bind(client), tryoutId);
+    if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
+    const found = await client.query(
+      `SELECT * FROM tryout_registrations WHERE id = $1 AND event_id = $2 FOR UPDATE`,
+      [registrationId, eventId]
+    );
+    const reg = found.rows[0];
+    if (!reg) throw new ApiError('NOT_FOUND', 'Registrasi tidak ditemukan', 404);
+    if (reg.payment_status === 'confirmed') {
+      throw new ApiError('INVALID_STATE', 'Registrasi yang sudah dikonfirmasi tidak dapat ditolak', 409);
+    }
+    await client.query(
+      `UPDATE tryout_registrations
+       SET payment_status = 'rejected', rejected_at = now(), rejected_by = $2, rejection_reason = $3
+       WHERE id = $1`,
+      [registrationId, req.auth.user.id, reason || null]
+    );
+    const updated = await client.query(
+      `SELECT r.*, p.username, p.password_plain, p.pin_plain, false AS attached
+       FROM tryout_registrations r LEFT JOIN tryout_participants p ON p.id = r.participant_id
+       WHERE r.id = $1`,
+      [registrationId]
+    );
+    return { registration: registrationPayload(updated.rows[0]) };
+  });
+  res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
 tryoutRouter.delete('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
@@ -745,10 +983,11 @@ tryoutRouter.post('/tryouts', adminOnly, asyncHandler(async (req, res) => {
       await client.query('UPDATE tryout_sessions SET is_active = false WHERE is_active');
     }
 
+    const feeAmount = requireFeeAmount(req.body?.fee_amount);
     const insertedEvent = await client.query(
-      `INSERT INTO tryout_events (name, slug, jenjang_id, starts_at, ends_at)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [name, temporarySlug('event'), jenjangId, schedule.startsAt, schedule.endsAt]
+      `INSERT INTO tryout_events (name, slug, jenjang_id, starts_at, ends_at, fee_amount)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [name, temporarySlug('event'), jenjangId, schedule.startsAt, schedule.endsAt, feeAmount]
     );
     const eventId = Number(insertedEvent.rows[0].id);
     const eventSlug = generateTryoutSlug(name, eventId);

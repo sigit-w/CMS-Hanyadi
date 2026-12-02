@@ -11,7 +11,7 @@ export const PARTICIPANT_ROLES = ['peserta'];
 export const PARTICIPANT_PERMISSIONS = ['tryout.access', 'presentation.read'];
 export const TRYOUT_SLUG_RESERVED = new Set([
   'api', 'assets', 'health', 'favicon-ico', 'favicon.ico', 'robots-txt', 'robots.txt',
-  'login', 'admin', 'tryout'
+  'login', 'admin', 'tryout', 'daftar'
 ]);
 
 export function normalizeTryoutSlug(value, field = 'tryout_slug') {

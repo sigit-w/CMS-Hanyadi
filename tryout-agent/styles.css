@@ -152,3 +152,13 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
   .topbar-actions { width: 100%; justify-content: space-between; }
   .question-list { max-height: 320px; }
 }
+
+.field { margin-bottom: 12px; }
+.radio-row { display:flex; gap:16px; flex-wrap:wrap; margin-top:6px; font-size:13px; }
+.radio-row label { display:inline-flex; gap:6px; align-items:center; margin:0; font-weight:400; }
+.radio-row input { width:auto; margin:0; }
+.status-check { margin-top:16px; padding-top:12px; border-top:1px solid hsl(var(--border)); }
+.status-check summary { cursor:pointer; font-size:13px; }
+.status-check-form { margin-top:10px; }
+.status-check-form button { width:auto; }
+.sep { border:0; border-top:1px solid hsl(var(--border)); margin:16px 0; }

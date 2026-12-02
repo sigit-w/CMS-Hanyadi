@@ -26,6 +26,7 @@ export const config = {
   },
   uploadDir,
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 5) * 1024 * 1024,
+  publicTryoutBaseUrl: process.env.PUBLIC_TRYOUT_BASE_URL || 'https://tryout.hanyadi.web.id',
   auth: {
     jwtSecret: process.env.AUTH_JWT_SECRET || '',
     cookieDomain: process.env.AUTH_COOKIE_DOMAIN || '.hanyadi.web.id',

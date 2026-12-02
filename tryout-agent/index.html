@@ -4,9 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tryout Bank Soal</title>
-  <link rel="stylesheet" href="/styles.css?v=16">
+  <link rel="stylesheet" href="/styles.css?v=19">
 </head>
 <body>
+  <div id="registerGate" class="login-gate" hidden>
+    <div class="login-shell">
+      <div class="login-brand">
+        <div class="brand-mark">BS</div>
+        <h1>Pendaftaran Tryout</h1>
+        <p class="muted" id="registerSubtitle">Daftar mandiri untuk mengikuti tryout.</p>
+      </div>
+      <div class="login-card" id="registerCard">
+        <p id="registerError" class="alert error" hidden></p>
+        <div id="registerInfo" class="muted">Memuat informasi tryout…</div>
+        <form id="registerForm" hidden>
+          <label>Nama Lengkap <input id="regNama" required maxlength="128"></label>
+          <label>Sekolah <input id="regSekolah" required maxlength="255"></label>
+          <label>Email <span class="muted">(opsional)</span> <input id="regEmail" type="email" maxlength="255" placeholder="nama@email.com"></label>
+          <label>Kelas <span class="muted">(opsional)</span> <input id="regKelas" type="number" min="1" max="100"></label>
+          <label>Nomor WA <input id="regWa" required maxlength="20" placeholder="08xxxxxxxxxx"></label>
+          <div id="regProofWrap" hidden>
+            <label>Bukti Pembayaran <input id="regProof" type="file" accept="image/*,.pdf"></label>
+            <p class="muted">Wajib jika tryout berbayar. Gambar atau PDF, maks 5 MB.</p>
+          </div>
+          <button type="submit" id="registerButton">Daftar</button>
+        </form>
+        <div id="registerResult" hidden></div>
+        <details class="status-check">
+          <summary class="muted">Sudah mendaftar? Cek status dengan token</summary>
+          <form id="statusCheckForm" class="status-check-form">
+            <label>Token Status <input id="statusToken" placeholder="Tempel token status dari pendaftaran"></label>
+            <button type="submit" class="small">Cek Status</button>
+          </form>
+          <div id="statusResult" class="muted"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
   <div id="loginGate" class="login-gate">
     <div class="login-shell">
       <div class="login-brand">
@@ -92,6 +127,6 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=24" defer></script>
+  <script src="/app.js?v=28" defer></script>
 </body>
 </html>

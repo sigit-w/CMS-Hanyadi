@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   addTryoutParticipants,
+  confirmTryoutRegistration,
   createParticipant,
   getJenjangs,
   getParticipantDetail,
@@ -8,6 +9,8 @@ import {
   getSiswa,
   getTryout,
   getTryoutParticipants,
+  getTryoutRegistrations,
+  rejectTryoutRegistration,
   removeTryoutParticipant
 } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,6 +43,20 @@ function participantType(row) {
   return row?.jenis === 'umum' ? 'Peserta Umum' : 'Peserta Didik';
 }
 
+function paymentBadgeVariant(status) {
+  if (status === 'confirmed') return 'default';
+  if (status === 'rejected') return 'destructive';
+  if (status === 'pending') return 'secondary';
+  return 'outline';
+}
+
+function paymentLabel(status) {
+  if (status === 'confirmed') return 'Dikonfirmasi';
+  if (status === 'rejected') return 'Ditolak';
+  if (status === 'pending') return 'Menunggu konfirmasi';
+  return 'Belum daftar';
+}
+
 function sourceSubtitle(row, sourceLabel) {
   if (sourceLabel === 'Prospektus') {
     return `${sourceLabel} · ${row.sekolah || '—'} · WA ${row.wa_orang_tua || '—'}`;
@@ -56,12 +73,15 @@ function mergeParticipants(participants, siswaRows, prospektusRows) {
 export default function TryoutParticipantsPage({ tryoutId, onBack }) {
   const [tryout, setTryout] = useState(null);
   const [rows, setRows] = useState([]);
+  const [registrations, setRegistrations] = useState([]);
   const [siswa, setSiswa] = useState([]);
   const [prospektus, setProspektus] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useToastedState('error');
   const [notice, setNotice] = useToastedState('success');
+  const [confirmingId, setConfirmingId] = useState(null);
+  const [rejectingId, setRejectingId] = useState(null);
   const [search, setSearch] = useState('');
   const [jenjangFilter, setJenjangFilter] = useState('');
   const [addMode, setAddMode] = useState(null);
@@ -75,12 +95,14 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
   const [confirm, confirmDialog] = useConfirm();
 
   async function loadParticipants() {
-    const [participantData, siswaData, prospektusData] = await Promise.all([
+    const [participantData, regData, siswaData, prospektusData] = await Promise.all([
       getTryoutParticipants(tryoutId),
+      getTryoutRegistrations(tryoutId),
       getSiswa(),
       getProspektus()
     ]);
     setRows(mergeParticipants(participantData.participants, siswaData.siswa, prospektusData.prospektus));
+    setRegistrations(regData.registrations ?? []);
   }
 
   useEffect(() => {
@@ -89,9 +111,10 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
       try {
         setLoading(true);
         setError('');
-        const [tryoutData, participantData, siswaData, prospektusData, jenjangData] = await Promise.all([
+        const [tryoutData, participantData, regData, siswaData, prospektusData, jenjangData] = await Promise.all([
           getTryout(tryoutId),
           getTryoutParticipants(tryoutId),
+          getTryoutRegistrations(tryoutId),
           getSiswa(),
           getProspektus(),
           getJenjangs()
@@ -102,6 +125,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
         setProspektus(prospektusData.prospektus ?? []);
         setJenjangs(jenjangData.jenjangs ?? []);
         setRows(mergeParticipants(participantData.participants, siswaData.siswa, prospektusData.prospektus));
+        setRegistrations(regData.registrations ?? []);
       } catch (err) {
         if (active) setError(err.message);
       } finally {
@@ -235,6 +259,36 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
     }
   }
 
+  async function handleConfirmPayment(reg) {
+    if (!reg?.id || reg.payment_status === 'confirmed') return;
+    const approved = await confirm({
+      title: 'Konfirmasi pembayaran',
+      description: `Konfirmasi pembayaran "${reg.nama}"? Akun peserta baru akan dibuat, dilampirkan ke semua sesi, dan kredensial dapat dibagikan.`,
+      confirmLabel: 'Konfirmasi'
+    });
+    if (!approved) return;
+    setError(''); setNotice(''); setConfirmingId(reg.id);
+    try {
+      await confirmTryoutRegistration(tryoutId, reg.id);
+      await loadParticipants();
+      setNotice(`Pembayaran "${reg.nama}" dikonfirmasi. Kredensial dapat disalin.`);
+    } catch (err) { setError(err.message); }
+    finally { setConfirmingId(null); }
+  }
+
+  async function handleRejectPayment(reg) {
+    if (!reg?.id || reg.payment_status !== 'pending') return;
+    const reason = window.prompt(`Alasan tolak pendaftaran "${reg.nama}" (opsional):`, '') ?? '';
+    if (reason === null) return;
+    setError(''); setNotice(''); setRejectingId(reg.id);
+    try {
+      await rejectTryoutRegistration(tryoutId, reg.id, reason.trim());
+      await loadParticipants();
+      setNotice(`Pendaftaran "${reg.nama}" ditolak.`);
+    } catch (err) { setError(err.message); }
+    finally { setRejectingId(null); }
+  }
+
   function renderSourcePicker(label) {
     return (
       <div className="space-y-3">
@@ -316,45 +370,137 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nama</TableHead>
+                  <TableHead>Status Bayar</TableHead>
                   <TableHead>Username / Kredensial</TableHead>
-                  <TableHead>Jenjang</TableHead>
-                  <TableHead>Sekolah</TableHead>
-                  <TableHead>Kelas / Email</TableHead>
-                  <TableHead>WA Orang Tua</TableHead>
                   <TableHead>Jenis</TableHead>
+                  <TableHead>WA / Kontak</TableHead>
                   <TableHead>Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visible.map((row) => (
-                  <TableRow key={row.id} role="button" tabIndex={0} className="cursor-pointer hover:bg-muted/40"
-                    onClick={() => openDetail(row)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        openDetail(row);
-                      }
-                    }}>
-                    <TableCell className="font-medium">{row.nama}</TableCell>
-                    <TableCell>
-                      <CredentialCopy name={row.nama} username={row.username}
-                        secret={row.jenis === 'umum' ? row.pin_plain : row.password_plain}
-                        label={row.jenis === 'umum' ? 'PIN' : 'Password'} />
-                    </TableCell>
-                    <TableCell>{jenjangText(row)}</TableCell>
-                    <TableCell>{row.sekolah || '—'}</TableCell>
-                    <TableCell>{row.jenis === 'umum' ? '—' : `Kelas ${row.kelas || '—'} · ${row.email || '—'}`}</TableCell>
-                    <TableCell>{row.wa_orang_tua || '—'}</TableCell>
-                    <TableCell><Badge variant={row.jenis === 'umum' ? 'secondary' : 'outline'}>{participantType(row)}</Badge></TableCell>
-                    <TableCell>
-                      <Button type="button" variant="ghost" size="icon"
-                        aria-label={`Hapus ${row.nama} dari tryout`}
-                        onClick={(event) => { event.stopPropagation(); handleRemove(row); }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {visible.map((row) => {
+                  const reg = row.registration;
+                  const confirmed = reg?.payment_status === 'confirmed';
+                  const showCredential = confirmed || !reg;
+                  return (
+                    <TableRow key={row.id} role="button" tabIndex={0} className="cursor-pointer hover:bg-muted/40"
+                      onClick={() => openDetail(row)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openDetail(row);
+                        }
+                      }}>
+                      <TableCell className="font-medium">
+                        <div>{row.nama}</div>
+                        <div className="text-xs text-muted-foreground">{row.sekolah || '—'}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <Badge variant={paymentBadgeVariant(reg?.payment_status)}>{paymentLabel(reg?.payment_status)}</Badge>
+                          {reg?.payment_proof_url ? (
+                            <a href={reg.payment_proof_url} target="_blank" rel="noreferrer"
+                              className="block text-xs text-primary underline" onClick={(e) => e.stopPropagation()}>
+                              Lihat bukti
+                            </a>
+                          ) : reg ? <div className="text-xs text-muted-foreground">Tanpa bukti</div> : null}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {showCredential ? (
+                          <CredentialCopy name={row.nama} username={row.username}
+                            secret={row.jenis === 'umum' ? row.pin_plain : row.password_plain}
+                            label={row.jenis === 'umum' ? 'PIN' : 'Password'} />
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Muncul setelah konfirmasi</span>
+                        )}
+                      </TableCell>
+                      <TableCell><Badge variant={row.jenis === 'umum' ? 'secondary' : 'outline'}>{participantType(row)}</Badge></TableCell>
+                      <TableCell className="text-xs">
+                        {row.jenis === 'umum' ? (row.wa_orang_tua || '—') : `${row.email || '—'} · Kelas ${row.kelas || '—'}`}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                          <Button type="button" variant="ghost" size="icon"
+                            aria-label={`Hapus ${row.nama} dari tryout`}
+                            onClick={() => handleRemove(row)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Pendaftaran Mandiri</CardTitle></CardHeader>
+        <CardContent className="pt-6">
+          {registrations.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Belum ada pendaftaran mandiri.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nama</TableHead>
+                  <TableHead>Jenis</TableHead>
+                  <TableHead>Status Bayar</TableHead>
+                  <TableHead>Bukti</TableHead>
+                  <TableHead>Kredensial</TableHead>
+                  <TableHead>Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {registrations.map((reg) => {
+                  const confirmed = reg.payment_status === 'confirmed';
+                  return (
+                    <TableRow key={reg.id}>
+                      <TableCell className="font-medium">
+                        <div>{reg.nama}</div>
+                        <div className="text-xs text-muted-foreground">{reg.sekolah || '—'} · {reg.wa_orang_tua || reg.email || '—'}</div>
+                      </TableCell>
+                      <TableCell><Badge variant={reg.jenis === 'umum' ? 'secondary' : 'outline'}>{reg.jenis === 'umum' ? 'Umum' : 'Didik'}</Badge></TableCell>
+                      <TableCell>
+                        <Badge variant={paymentBadgeVariant(reg.payment_status)}>{paymentLabel(reg.payment_status)}</Badge>
+                        <div className="text-xs text-muted-foreground">{Number(reg.fee_amount) > 0 ? `Rp ${Number(reg.fee_amount).toLocaleString('id-ID')}` : 'Gratis'}</div>
+                      </TableCell>
+                      <TableCell>
+                        {reg.payment_proof_url ? (
+                          <a href={reg.payment_proof_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">Lihat bukti</a>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell>
+                        {confirmed && reg.username ? (
+                          <CredentialCopy name={reg.nama} username={reg.username}
+                            secret={reg.jenis === 'umum' ? reg.pin_plain : reg.password_plain}
+                            label={reg.jenis === 'umum' ? 'PIN' : 'Password'} />
+                        ) : <span className="text-xs text-muted-foreground">{reg.payment_status === 'rejected' ? 'Ditolak' : 'Belum dikonfirmasi'}</span>}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          {reg.payment_status === 'pending' && (
+                            <>
+                              <Button type="button" size="sm" disabled={confirmingId === reg.id}
+                                onClick={() => handleConfirmPayment(reg)}>
+                                {confirmingId === reg.id ? 'Memproses…' : 'Konfirmasi'}
+                              </Button>
+                              <Button type="button" size="sm" variant="outline" disabled={rejectingId === reg.id}
+                                onClick={() => handleRejectPayment(reg)}>
+                                {rejectingId === reg.id ? 'Memproses…' : 'Tolak'}
+                              </Button>
+                            </>
+                          )}
+                          {confirmed && <span className="text-xs text-muted-foreground">Akun dibuat</span>}
+                          {reg.payment_status === 'rejected' && <span className="text-xs text-muted-foreground">—</span>}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
