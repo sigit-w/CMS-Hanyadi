@@ -16,12 +16,12 @@ const ROAM_SPOTS = [
 ];
 
 const DESK_LAYOUT = {
-  pm: { x: -7.2, z: -4.7, ry: -Math.PI / 2, label: 'PM' },
-  backend: { x: -7.2, z: 0, ry: -Math.PI / 2, label: 'BACKEND' },
-  frontend: { x: -7.2, z: 4.7, ry: -Math.PI / 2, label: 'FRONTEND' },
-  qa: { x: 7.2, z: -4.7, ry: Math.PI / 2, label: 'QA' },
-  tryout: { x: 7.2, z: 0, ry: Math.PI / 2, label: 'TRYOUT' },
-  research: { x: 7.2, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
+  pm: { x: -8.4, z: -4.7, ry: -Math.PI / 2, label: 'PM' },
+  backend: { x: -8.4, z: 0, ry: -Math.PI / 2, label: 'BACKEND' },
+  frontend: { x: -8.4, z: 4.7, ry: -Math.PI / 2, label: 'FRONTEND' },
+  qa: { x: 1.6, z: -4.7, ry: Math.PI / 2, label: 'QA' },
+  tryout: { x: 1.6, z: 0, ry: Math.PI / 2, label: 'TRYOUT' },
+  research: { x: 1.6, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
 };
 
 const STATUS_COLORS = {
@@ -491,6 +491,16 @@ export class OfficeScene {
     board.rotation.y = Math.PI / 2;
     board.position.set(-11.68, 2.45, 2.4);
     this.scene.add(board);
+
+    // 3 ruang: kiri 2/3; kanan atas + kanan bawah masing-masing 1/6 total (1/3)
+    const roomPartition = standard(0xe2d5bf, { roughness: 0.86 });
+    const partitionHeight = 2.35;
+    const vertical = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, partitionHeight, 18), roomPartition));
+    vertical.position.set(4, partitionHeight / 2, 0);
+    this.scene.add(vertical);
+    const horizontal = addShadow(new THREE.Mesh(new THREE.BoxGeometry(8, partitionHeight, 0.12), roomPartition));
+    horizontal.position.set(8, partitionHeight / 2, 0);
+    this.scene.add(horizontal);
 
     Object.entries(DESK_LAYOUT).forEach(([id, layout]) => {
       const agent = { id, ...layout, accent: AGENT_ACCENTS[id] || '#38bdf8' };
