@@ -176,7 +176,7 @@ Satu worksheet bernama `Laporan Tryout`:
 
 - `POST /api/v1/research-agent-usage/start` memesan satu siklus bulan berjalan dan mengembalikan konfigurasi aktif. Permintaan ditolak lewat `allowed=false` bila `is_enabled=false` atau `runs >= max_runs_per_month`; permission yang dipakai `research_submissions.create`.
 - `POST /api/v1/research-agent-usage/finish` menambah `searches` dan `questions` yang benar-benar terjadi ke ledger bulanan. `GET /api/v1/research-agent-usage` dipakai admin (`research_queries.manage`) untuk menampilkan sisa kuota di CMS.
-- Batas efektif per siklus: `max_searches` (1–5), `max_results_per_query` (1–10), `max_questions` (1–10), dan `max_output_tokens` (300–4000) untuk request OpenAI. Ini melengkapi hard limit yang diatur di dashboard Tavily dan OpenAI.
+- Batas efektif per siklus: `max_searches` (1–5), `max_results_per_query` (1–10), `max_questions` (1–10), dan `max_output_tokens` (300–12000) untuk request LLM OpenAI-compatible/OpenRouter. Ini melengkapi hard limit yang diatur di dashboard Tavily dan OpenRouter.
 
 ## Kontrak Fase 6ac (ADR-024) — Tipe Baru, Draft Manual, dan Filter
 

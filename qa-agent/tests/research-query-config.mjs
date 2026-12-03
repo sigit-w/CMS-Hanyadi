@@ -97,7 +97,7 @@ test('QC-03 PUT menormalkan pipe/baris baru, dedupe, dan menyimpan singleton', a
     is_enabled: true,
     max_searches: 2,
     max_results_per_query: 3,
-    max_output_tokens: 1200,
+    max_output_tokens: 12000,
     max_runs_per_month: 25
   };
   const saved = await api('/api/v1/research-query-config', {
@@ -112,7 +112,7 @@ test('QC-03 PUT menormalkan pipe/baris baru, dedupe, dan menyimpan singleton', a
   assert.equal(saved.body.data.config.is_enabled, true);
   assert.equal(saved.body.data.config.max_searches, 2);
   assert.equal(saved.body.data.config.max_results_per_query, 3);
-  assert.equal(saved.body.data.config.max_output_tokens, 1200);
+  assert.equal(saved.body.data.config.max_output_tokens, 12000);
   assert.equal(saved.body.data.config.max_runs_per_month, 25);
 
   const { rows } = await query(
@@ -138,6 +138,7 @@ test('QC-04 validasi menolak query kosong, mapel/jenjang invalid, dan max di lua
     { ...base, max_searches: 6 },
     { ...base, max_results_per_query: 11 },
     { ...base, max_output_tokens: 299 },
+    { ...base, max_output_tokens: 12001 },
     { ...base, max_runs_per_month: 101 }
   ];
   for (const payload of cases) {

@@ -28,6 +28,7 @@ import { Copy, Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs } from '@/components/ui/tabs';
 import CredentialCopy from '@/components/CredentialCopy';
 
 const TRYOUT_BASE_URL = 'https://tryout.hanyadi.web.id';
@@ -199,7 +200,7 @@ function ParticipantRows({ rows, onDetail, onRemove, emptyText }) {
   );
 }
 
-export default function TryoutManagement() {
+export default function TryoutManagement({ tab = 'list', onTabChange = () => {} }) {
   const [form, setForm] = useState(emptyForm);
   const [mapels, setMapels] = useState([]);
   const [sheetsByMapel, setSheetsByMapel] = useState({});
@@ -760,14 +761,7 @@ export default function TryoutManagement() {
     );
   }
 
-  return (
-    <>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Manajemen Tryout</h1>
-        <p className="text-sm text-muted-foreground">Buat Tryout baru, tentukan jadwal, sesi/mapel, lembar soal, dan peserta yang diundang.</p>
-      </div>
-      {loading && <Alert>Memuat data…</Alert>}
-
+  const createContent = (
       <Card>
         <CardHeader><CardTitle className="text-base">Buat Tryout Baru</CardTitle></CardHeader>
         <CardContent>
@@ -956,7 +950,130 @@ export default function TryoutManagement() {
           </form>
         </CardContent>
       </Card>
+  );
 
+  const listContent = (
+      <Card>
+        <CardHeader className="flex-row items-center gap-2 space-y-0">
+          <CardTitle className="text-base">Daftar Tryout</CardTitle>
+            <Badge variant="secondary">{visibleTryouts.length} tryout</Badge>
+            <SelectNative aria-label="Filter jenjang tryout" className="w-32"
+              value={jenjangFilter} onChange={(event) => setJenjangFilter(event.target.value)}>
+              <option value="">Semua jenjang</option>
+              {jenjangs.map((jenjang) => (
+                <option key={jenjang.id} value={jenjang.kode}>{jenjang.kode}</option>
+              ))}
+            </SelectNative>
+            <SelectNative aria-label="Filter status tryout" className="ml-auto w-36"
+            value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="berlangsung">Berlangsung</option>
+            <option value="terjadwal">Terjadwal</option>
+            <option value="selesai">Selesai</option>
+            <option value="semua">Semua status</option>
+          </SelectNative>
+        </CardHeader>
+        <CardContent>
+          {visibleTryouts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {statusFilter === 'semua' && !jenjangFilter
+                ? 'Belum ada tryout.'
+                : 'Tidak ada tryout untuk filter yang dipilih.'}
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nama</TableHead>
+                  <TableHead>URL Pendaftaran</TableHead>
+                  <TableHead>Biaya</TableHead>
+                  <TableHead>Jadwal</TableHead>
+                  <TableHead>Peserta</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visibleTryouts.map((tryout) => (
+                  <TableRow key={tryout.id}>
+                    <TableCell>
+                      <div className="font-medium">#{tryout.id} {tryout.name}</div>
+                      <div className="text-xs text-muted-foreground">{jenjangLabel(tryout)} · {tryoutMapelText(tryout)}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono text-xs break-all">{tryout.registration_url || `${TRYOUT_BASE_URL}/daftar/${tryout.slug}`}</span>
+                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
+                          aria-label="Salin URL pendaftaran" title="Salin URL pendaftaran"
+                          onClick={async () => {
+                            const url = tryout.registration_url || `${TRYOUT_BASE_URL}/daftar/${tryout.slug}`;
+                            await navigator.clipboard.writeText(url);
+                            setNotice(`URL pendaftaran "${tryout.name}" disalin.`);
+                          }}>
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {Number(tryout.fee_amount ?? 0) > 0 ? `Rp ${Number(tryout.fee_amount).toLocaleString('id-ID')}` : 'Gratis'}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      <div>{formatDateTime(tryout.starts_at ?? tryout.start_at)}</div>
+                      <div className="text-muted-foreground">s.d. {formatDateTime(tryout.ends_at ?? tryout.end_at)}</div>
+                    </TableCell>
+                    <TableCell>{tryout.participant_count}</TableCell>
+                    <TableCell>
+                      <Badge variant={statusVariant(tryout.status)}>{tryout.status ?? '—'}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => openEditTryout(tryout)}>
+                          Ubah
+                        </Button>
+                        <Button type="button" variant="outline" size="sm"
+                          disabled={downloadingId === `${tryout.id}-soal`}
+                          onClick={() => handleDownloadQuestions(tryout, false)}>
+                          {downloadingId === `${tryout.id}-soal` ? 'Mengunduh…' : 'Unduh Soal'}
+                        </Button>
+                        <Button type="button" variant="outline" size="sm"
+                          disabled={downloadingId === `${tryout.id}-keys`}
+                          onClick={() => handleDownloadQuestions(tryout, true)}>
+                          {downloadingId === `${tryout.id}-keys` ? 'Mengunduh…' : 'Unduh Soal + Kunci'}
+                        </Button>
+                        <Button type="button" variant="outline" size="sm"
+                          onClick={() => { window.location.hash = `#/tryouts/${tryout.id}/peserta`; }}>
+                          Kelola Peserta
+                        </Button>
+                        <Button type="button" variant="destructive" size="sm" onClick={() => handleDelete(tryout)}>
+                          Hapus
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+  );
+
+  return (
+    <>
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Manajemen Tryout</h1>
+          <p className="text-sm text-muted-foreground">Buat Tryout baru, tentukan jadwal, sesi/mapel, lembar soal, dan peserta yang diundang.</p>
+        </div>
+        {loading && <Alert>Memuat data…</Alert>}
+        <Tabs
+          value={tab}
+          onValueChange={onTabChange}
+          tabs={[
+            { value: 'create', label: 'Buat Tryout', content: createContent },
+            { value: 'list', label: 'Daftar Tryout', content: listContent }
+          ]}
+        />
+      </div>
       <Dialog open={pesertaDialog === 'choice'} onClose={() => setPesertaDialog(null)} title="Tambah Peserta Umum">
         <p className="mb-4 text-sm text-muted-foreground">Pilih jenis peserta yang akan ditambahkan ke tryout ini.</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1116,109 +1233,6 @@ export default function TryoutManagement() {
           </div>
         )}
       </Dialog>
-
-      <Card>
-        <CardHeader className="flex-row items-center gap-2 space-y-0">
-          <CardTitle className="text-base">Daftar Tryout</CardTitle>
-            <Badge variant="secondary">{visibleTryouts.length} tryout</Badge>
-            <SelectNative aria-label="Filter jenjang tryout" className="w-32"
-              value={jenjangFilter} onChange={(event) => setJenjangFilter(event.target.value)}>
-              <option value="">Semua jenjang</option>
-              {jenjangs.map((jenjang) => (
-                <option key={jenjang.id} value={jenjang.kode}>{jenjang.kode}</option>
-              ))}
-            </SelectNative>
-            <SelectNative aria-label="Filter status tryout" className="ml-auto w-36"
-            value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="berlangsung">Berlangsung</option>
-            <option value="terjadwal">Terjadwal</option>
-            <option value="selesai">Selesai</option>
-            <option value="semua">Semua status</option>
-          </SelectNative>
-        </CardHeader>
-        <CardContent>
-          {visibleTryouts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {statusFilter === 'semua' && !jenjangFilter
-                ? 'Belum ada tryout.'
-                : 'Tidak ada tryout untuk filter yang dipilih.'}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nama</TableHead>
-                  <TableHead>URL Pendaftaran</TableHead>
-                  <TableHead>Biaya</TableHead>
-                  <TableHead>Jadwal</TableHead>
-                  <TableHead>Peserta</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleTryouts.map((tryout) => (
-                  <TableRow key={tryout.id}>
-                    <TableCell>
-                      <div className="font-medium">#{tryout.id} {tryout.name}</div>
-                      <div className="text-xs text-muted-foreground">{jenjangLabel(tryout)} · {tryoutMapelText(tryout)}</div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono text-xs break-all">{tryout.registration_url || `${TRYOUT_BASE_URL}/daftar/${tryout.slug}`}</span>
-                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
-                          aria-label="Salin URL pendaftaran" title="Salin URL pendaftaran"
-                          onClick={async () => {
-                            const url = tryout.registration_url || `${TRYOUT_BASE_URL}/daftar/${tryout.slug}`;
-                            await navigator.clipboard.writeText(url);
-                            setNotice(`URL pendaftaran "${tryout.name}" disalin.`);
-                          }}>
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">
-                      {Number(tryout.fee_amount ?? 0) > 0 ? `Rp ${Number(tryout.fee_amount).toLocaleString('id-ID')}` : 'Gratis'}
-                    </TableCell>
-                    <TableCell className="text-xs whitespace-nowrap">
-                      <div>{formatDateTime(tryout.starts_at ?? tryout.start_at)}</div>
-                      <div className="text-muted-foreground">s.d. {formatDateTime(tryout.ends_at ?? tryout.end_at)}</div>
-                    </TableCell>
-                    <TableCell>{tryout.participant_count}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant(tryout.status)}>{tryout.status ?? '—'}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => openEditTryout(tryout)}>
-                          Ubah
-                        </Button>
-                        <Button type="button" variant="outline" size="sm"
-                          disabled={downloadingId === `${tryout.id}-soal`}
-                          onClick={() => handleDownloadQuestions(tryout, false)}>
-                          {downloadingId === `${tryout.id}-soal` ? 'Mengunduh…' : 'Unduh Soal'}
-                        </Button>
-                        <Button type="button" variant="outline" size="sm"
-                          disabled={downloadingId === `${tryout.id}-keys`}
-                          onClick={() => handleDownloadQuestions(tryout, true)}>
-                          {downloadingId === `${tryout.id}-keys` ? 'Mengunduh…' : 'Unduh Soal + Kunci'}
-                        </Button>
-                        <Button type="button" variant="outline" size="sm"
-                          onClick={() => { window.location.hash = `#/tryouts/${tryout.id}/peserta`; }}>
-                          Kelola Peserta
-                        </Button>
-                        <Button type="button" variant="destructive" size="sm" onClick={() => handleDelete(tryout)}>
-                          Hapus
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
       {confirmDialog}
     </>
   );

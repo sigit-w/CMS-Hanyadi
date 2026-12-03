@@ -201,7 +201,7 @@ export default function ResearchQueryConfig() {
                   id="research-tokens"
                   type="number"
                   min={300}
-                  max={4000}
+                  max={12000}
                   value={form.max_output_tokens}
                   onChange={(event) => setForm({ ...form, max_output_tokens: event.target.value })}
                 />

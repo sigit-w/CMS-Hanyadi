@@ -83,6 +83,7 @@ const ROUTE_ALIASES = {
   '/': '/questions',
   '/questions/new': '/questions',
   '/question-sheets/new': '/question-sheets',
+  '/tryouts/new': '/tryouts',
   '/tryouts/peserta': '/bimbel/siswa',
   '/tryouts/prospektus': '/tryouts/peserta-umum',
   '/program-belajar': '/bimbel/program-belajar'
@@ -192,7 +193,12 @@ export default function App() {
   } else if (activePath === '/users/new') {
     page = <UserManagement can={can} />;
   } else if (activePath === '/tryouts') {
-    page = <TryoutManagement />;
+    page = (
+      <TryoutManagement
+        tab={route === '/tryouts/new' ? 'create' : 'list'}
+        onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/tryouts/new' : '#/tryouts'; }}
+      />
+    );
   } else if (activePath === '/tryouts/peserta-umum') {
     page = <ProspektusManagement />;
   } else if (activePath === '/bimbel/siswa') {

@@ -4,7 +4,7 @@
 
 Skema ditujukan untuk database `bank_soal_db` dengan user `bank_soal_user` pada PostgreSQL 16 lokal.
 
-Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `038` (Fase 6ac/ADR-024). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
+Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `041` (termasuk Fase 6ae dan perbaikan research agent 2026-12-02). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
 
 Inisialisasi baseline arsip Fase 3 (opsional, bukan langkah untuk mendapatkan skema aktif):
 
@@ -317,6 +317,16 @@ PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
 ```
 
 `038` menimpa `questions_question_type_check` pada `public.questions` dan `research_submissions_question_type_check` pada `public.research_submissions` sehingga `question_type` menerima enam nilai: `multiple_choice`, `true_false`, `true_false_single`, `multiple_answer`, `short_answer`, dan `essay`. Makna lama tidak berubah: `true_false` tetap **Benar/Salah (Multi Pernyataan)** dengan 1–5 baris di `question_statements`, sedangkan `true_false_single` (**Benar/Salah (1 Jawaban)**) memakai tepat dua `question_options` (`A = Benar`, `B = Salah`) dan tepat satu `answer_keys`, tanpa tabel baru. Tidak ada `UPDATE`, backfill, atau konversi data lama: soal `true_false` yang sudah ada tidak diubah menjadi `true_false_single`, dan tidak ada pernyataan lama yang dihapus.
+
+Perluasan batas `max_output_tokens` research agent dari 4000 ke 12000 (Fase 6af; idempotent, backup wajib lebih dulu), dijalankan setelah `040`:
+
+```bash
+PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
+  -U bank_soal_user -d bank_soal_db \
+  -f /opt/virtual-office-bank-soal/db/migrations/041_research_agent_max_output_tokens_12000.sql
+```
+
+`041` hanya mengganti CHECK `research_query_config_max_tokens_check` menjadi rentang 300–12000. Tidak ada perubahan struktur tabel atau data. Latar belakang: model `recursive/flint-v1.0:free` memakai mandatory reasoning yang ikut dihitung ke `max_tokens`, sehingga cap 4000 bisa habis sebelum `content` JSON dihasilkan. Batas free OpenRouter berbasis jumlah request (20/menit, 50/hari untuk akun dengan pembelian kredit <10), bukan jumlah token; harga model tersebut 0 untuk prompt dan completion.
 
 Istilah **dipakai** pada daftar soal berarti `usage_count > 0`, yaitu soal muncul di minimal satu `question_sheet_questions` yang bergabung ke `question_sheets` dengan `archived = false`; lembar terarsip/dihapus tidak dihitung. `GET /api/v1/questions?usage=unused|used` menerapkan definisi itu di query list **dan** count, sehingga total pagination konsisten. `GET /api/v1/question-sheets?name=...` memakai `ILIKE` untuk nama dan dapat digabung dengan filter `jenjang`/`mapel` pada list dan count; keduanya tidak mengubah skema.
 

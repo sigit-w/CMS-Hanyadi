@@ -134,7 +134,7 @@ researchQueryConfigRouter.put('/research-query-config', canManage, asyncHandler(
     Math.min(2, Math.max(1, String(queries).split('|').length))
   );
   const maxResults = normalizeInteger(body.max_results_per_query, 'max_results_per_query', 1, 10, 3);
-  const maxTokens = normalizeInteger(body.max_output_tokens, 'max_output_tokens', 300, 4000, 1200);
+  const maxTokens = normalizeInteger(body.max_output_tokens, 'max_output_tokens', 300, 12000, 1200);
   const maxRuns = normalizeInteger(body.max_runs_per_month, 'max_runs_per_month', 1, 100, 25);
   const refs = await resolveActiveRefs(body.mapel, body.jenjang);
 
