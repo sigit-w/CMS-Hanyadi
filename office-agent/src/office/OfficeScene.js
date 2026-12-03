@@ -6,22 +6,22 @@ const ROAM_SPOTS = [
   { x: 0, z: -6.5 },
   { x: 0, z: 6.4 },
   { x: -4.8, z: -6.5 },
-  { x: 4.8, z: -6.5 },
   { x: -4.8, z: 6.4 },
-  { x: 4.8, z: 6.4 },
+  { x: -4.8, z: -2.4 },
+  { x: -4.8, z: 2.4 },
   { x: 0, z: 3.65 },
-  { x: -3.25, z: -2.15 },
   { x: 3.25, z: 2.15 },
-  { x: -8.9, z: 8.2 },
+  { x: -3.25, z: -2.15 },
+  { x: -4.5, z: 8.2 },
 ];
 
 const DESK_LAYOUT = {
   pm: { x: -8.4, z: -4.7, ry: -Math.PI / 2, label: 'PM' },
   backend: { x: -8.4, z: 0, ry: -Math.PI / 2, label: 'BACKEND' },
   frontend: { x: -8.4, z: 4.7, ry: -Math.PI / 2, label: 'FRONTEND' },
-  qa: { x: 1.6, z: -4.7, ry: Math.PI / 2, label: 'QA' },
-  tryout: { x: 1.6, z: 0, ry: Math.PI / 2, label: 'TRYOUT' },
-  research: { x: 1.6, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
+  qa: { x: -3.4, z: -4.7, ry: Math.PI / 2, label: 'QA' },
+  tryout: { x: -3.4, z: 0, ry: Math.PI / 2, label: 'TRYOUT' },
+  research: { x: -3.4, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
 };
 
 const STATUS_COLORS = {
@@ -495,7 +495,7 @@ export class OfficeScene {
     // 3 ruang: kiri 2/3; kanan atas + kanan bawah masing-masing 1/6 total (1/3)
     const roomPartition = standard(0xe2d5bf, { roughness: 0.86 });
     const partitionHeight = 2.35;
-    const doorWidth = 1.05;
+    const doorWidth = 2.1;
     const smallRoomDoorZ = 4.5;
     // vertical partition dibuat bersegmen: pintu kanan atas dan kanan bawah menghadap ruangan utama (kiri)
     [
@@ -522,6 +522,7 @@ export class OfficeScene {
       const entity = this.createDeskStation(agent);
       this.entities.set(id, entity);
     });
+    this.buildSmallRooms();
 
     const plantPositions = [
       [-10.8, -7.7],
@@ -889,6 +890,32 @@ export class OfficeScene {
       phase: index * 1.7,
       baseY: 0,
     };
+  }
+
+  buildSmallRooms() {
+    // ruang kecil pertama (kanan atas): sofa + meja + TV
+    const lounge = new THREE.Group(); lounge.position.set(8, 0, -4.6); this.scene.add(lounge);
+    const sofaMaterial = standard(0x8c6f5a, { roughness: 0.82 });
+    const sofa = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.34, 0.78), sofaMaterial)); sofa.position.set(0, 0.31, -0.48); lounge.add(sofa);
+    const sofaBack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 0.16), sofaMaterial)); sofaBack.position.set(0, 0.68, -0.82); lounge.add(sofaBack);
+    [-1, 1].forEach((side) => { const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.82), sofaMaterial)); arm.position.set(side * 1.115, 0.45, -0.48); lounge.add(arm); });
+    [-0.5, 0.5].forEach((x) => { const cushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.56), standard(0xcbb596, { roughness: 0.9 }))); cushion.position.set(x, 0.54, -0.42); lounge.add(cushion); });
+    // sofa ditaruh di dekat dinding belakang; meja santai sedikit di depan
+    lounge.position.z = -6.6;
+    const smallTable = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.09, 32), standard(0x8b6f47, { roughness: 0.62 }))); smallTable.position.set(0, 0.45, 1.65); lounge.add(smallTable);
+    const smallTableBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.38, 12), standard(0x8b6f47, { roughness: 0.62 }))); smallTableBase.position.set(0, 0.19, 1.65); lounge.add(smallTableBase);
+    const tvFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, 1.9), standard(0x1f2937, { roughness: 0.35, metalness: 0.2 }))); tvFrame.position.set(3.76, 1.45, 1.65); lounge.add(tvFrame);
+    const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.9), new THREE.MeshBasicMaterial({ map: makeScreenTexture('#0f766e'), toneMapped: false })); tvScreen.position.set(3.70, 1.45, 1.65); tvScreen.rotation.y = -Math.PI / 2; lounge.add(tvScreen);
+
+    // ruang kecil kedua (kanan bawah): kulkas + meja bartender besar + mesin pembuat kopi
+    const pantry = new THREE.Group(); pantry.position.set(8, 0, 4.5); this.scene.add(pantry);
+    const fridge = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.72, 0.62), standard(0xe8edf0, { roughness: 0.45, metalness: 0.08 }))); fridge.position.set(-2.5, 0.86, -3.4); pantry.add(fridge);
+    const fridgeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.72, 0.52), standard(0xd5dde2, { roughness: 0.4 })); fridgeDoor.position.set(-2.12, 1.14, -3.4); pantry.add(fridgeDoor);
+    const cabinetMaterial = standard(0xd9c7a7, { roughness: 0.78 });
+    const barTable = addShadow(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 1.1), cabinetMaterial)); barTable.position.set(0, 0.35, 0.25); pantry.add(barTable);
+    const barTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(4.45, 0.09, 1.35), standard(0xefe4d1, { roughness: 0.72 }))); barTop.position.set(0, 0.74, 0.25); pantry.add(barTop);
+    const machine = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.48), standard(0x374151, { roughness: 0.42, metalness: 0.2 }))); machine.position.set(2.0, 0.29, -2.1); pantry.add(machine);
+    const machinePanel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.02), standard(0x0f766e, { emissive: 0x0f766e, emissiveIntensity: 0.45 })); machinePanel.position.set(2.0, 0.43, -1.85); pantry.add(machinePanel);
   }
 
   createPlant(x, z, scale = 1, parent = null) {
