@@ -1,6 +1,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+const UP = new THREE.Vector3(0, 1, 0);
+const ROAM_SPOTS = [
+  { x: 0, z: -6.5 },
+  { x: 0, z: 6.4 },
+  { x: -4.8, z: -6.5 },
+  { x: 4.8, z: -6.5 },
+  { x: -4.8, z: 6.4 },
+  { x: 4.8, z: 6.4 },
+  { x: 0, z: 3.65 },
+  { x: -3.25, z: -2.15 },
+  { x: 3.25, z: 2.15 },
+  { x: -8.9, z: 8.2 },
+];
+
 const DESK_LAYOUT = {
   pm: { x: -7.2, z: -4.7, ry: -Math.PI / 2, label: 'PM' },
   backend: { x: -7.2, z: 0, ry: -Math.PI / 2, label: 'BACKEND' },
@@ -622,6 +636,24 @@ export class OfficeScene {
     group.add(deskLabel);
 
     const avatar = this.createAvatar(agent, group);
+    const homePosition = new THREE.Vector3(0, 0, 0.98)
+      .applyAxisAngle(UP, agent.ry)
+      .add(new THREE.Vector3(agent.x, 0, agent.z));
+    avatar.root.removeFromParent();
+    this.scene.add(avatar.root);
+    avatar.root.position.copy(homePosition);
+    avatar.root.rotation.set(0, agent.ry, 0);
+    avatar.homePosition = homePosition;
+    avatar.homeRotation = agent.ry;
+    avatar.roam = {
+      mode: 'seated',
+      timer: 2.5 + Math.random() * 4,
+      count: 0,
+      from: homePosition.clone(),
+      to: homePosition.clone(),
+      progress: 0,
+      duration: 1,
+    };
 
     return {
       ...avatar,
@@ -1191,6 +1223,77 @@ export class OfficeScene {
     this.renderer.setSize(width, height, false);
   }
 
+  updateIdleRoam(entity, delta, time, status) {
+    const home = entity.homePosition;
+    const roam = entity.roam;
+    if (!home || !roam) return;
+
+    if (status !== 'idle') {
+      roam.mode = 'seated';
+      roam.timer = 3 + Math.random() * 3;
+      entity.root.position.x = home.x;
+      entity.root.position.z = home.z;
+      entity.root.rotation.y = entity.homeRotation || 0;
+      return;
+    }
+
+    const moveToward = (from, to, progress) => {
+      const eased = progress * progress * (3 - 2 * progress);
+      entity.root.position.lerpVectors(from, to, eased);
+      const dx = to.x - from.x;
+      const dz = to.z - from.z;
+      if (Math.abs(dx) + Math.abs(dz) > 0.0001) {
+        entity.root.rotation.y = Math.atan2(dx, dz);
+      }
+    };
+
+    if (roam.mode === 'walking-out' || roam.mode === 'walking-back') {
+      roam.progress = Math.min(1, roam.progress + delta / Math.max(0.1, roam.duration));
+      moveToward(roam.from, roam.to, roam.progress);
+      if (roam.progress >= 1) {
+        if (roam.mode === 'walking-out') {
+          roam.mode = 'visiting';
+          roam.timer = 2.2 + Math.random() * 2.8;
+        } else {
+          roam.mode = 'seated';
+          roam.timer = 4 + Math.random() * 6;
+          entity.root.position.x = home.x;
+          entity.root.position.z = home.z;
+          entity.root.rotation.y = entity.homeRotation || 0;
+        }
+      }
+      return;
+    }
+
+    roam.timer -= delta;
+
+    if (roam.mode === 'visiting') {
+      entity.root.rotation.y += Math.sin(time * 0.9 + entity.phase) * 0.0015;
+      if (roam.timer <= 0) {
+        roam.mode = 'walking-back';
+        roam.from = entity.root.position.clone();
+        roam.to = home.clone();
+        roam.progress = 0;
+        roam.duration = Math.max(1.2, roam.from.distanceTo(home) / 0.75);
+      }
+      return;
+    }
+
+    // seated
+    entity.root.position.x = home.x;
+    entity.root.position.z = home.z;
+    entity.root.rotation.y = entity.homeRotation || 0;
+    if (roam.timer <= 0) {
+      const spot = ROAM_SPOTS[(roam.count + Math.floor(entity.phase)) % ROAM_SPOTS.length];
+      roam.count += 1;
+      roam.mode = 'walking-out';
+      roam.from = entity.root.position.clone();
+      roam.to = new THREE.Vector3(spot.x, home.y, spot.z);
+      roam.progress = 0;
+      roam.duration = Math.max(1.4, roam.from.distanceTo(roam.to) / 0.78);
+    }
+  }
+
   animate() {
     if (this.disposed) return;
     this.animationFrame = requestAnimationFrame(() => this.animate());
@@ -1202,24 +1305,35 @@ export class OfficeScene {
       const status = entity.status || 'idle';
       const phase = entity.phase;
 
+      const walking =
+        status === 'idle' &&
+        entity.roam &&
+        (entity.roam.mode === 'walking-out' || entity.roam.mode === 'walking-back');
+      const visiting = status === 'idle' && entity.roam?.mode === 'visiting';
+
+      this.updateIdleRoam(entity, delta, time, status);
+
       const bob = status === 'working' ? Math.sin(time * 3.2 + phase) * 0.02 : Math.sin(time * 1.6 + phase) * 0.012;
-      entity.root.position.y = bob;
+      const step = walking ? Math.abs(Math.sin(time * 8.5 + phase)) * 0.028 : 0;
+      entity.root.position.y = bob + step;
       entity.head.rotation.y = Math.sin(time * 0.8 + phase) * 0.18;
       entity.head.rotation.x = Math.sin(time * 0.55 + phase) * 0.06;
+      entity.body.rotation.z = walking ? Math.sin(time * 8.5 + phase) * 0.025 : 0;
+      entity.body.rotation.y = visiting ? Math.sin(time * 1.1 + phase) * 0.035 : 0;
 
       const typing = status === 'working' ? 1.0 : status === 'review' ? 0.35 : 0;
       const swing = status === 'working' ? Math.sin(time * 9 + phase) * 0.28 : 0;
-      entity.armL.rotation.x += (typing + swing - entity.armL.rotation.x) * Math.min(1, delta * 8);
-      entity.armR.rotation.x += (typing - swing - entity.armR.rotation.x) * Math.min(1, delta * 8);
-      entity.armL.rotation.z = 0.08 + (status === 'idle' ? Math.sin(time * 1.2 + phase) * 0.03 : 0);
-      entity.armR.rotation.z = -0.08 - (status === 'idle' ? Math.sin(time * 1.2 + phase) * 0.03 : 0);
+      const walkSwing = walking ? Math.sin(time * 8.5 + phase) * 0.32 : 0;
+      entity.armL.rotation.x += (typing + swing + walkSwing - entity.armL.rotation.x) * Math.min(1, delta * 8);
+      entity.armR.rotation.x += (typing - swing - walkSwing - entity.armR.rotation.x) * Math.min(1, delta * 8);
+      entity.armL.rotation.z = 0.08 + (status === 'idle' && !walking ? Math.sin(time * 1.2 + phase) * 0.03 : 0);
+      entity.armR.rotation.z = -0.08 - (status === 'idle' && !walking ? Math.sin(time * 1.2 + phase) * 0.03 : 0);
 
       if (status === 'blocked') {
-        entity.root.position.x = Math.sin(time * 16 + phase) * 0.025;
+        const homeX = entity.homePosition?.x || 0;
+        entity.root.position.x = homeX + Math.sin(time * 16 + phase) * 0.025;
         entity.armL.rotation.z = 0.45;
         entity.armR.rotation.z = -0.45;
-      } else {
-        entity.root.position.x += (0 - entity.root.position.x) * Math.min(1, delta * 6);
       }
 
       const pulse = 1 + Math.sin(time * 3.4 + phase) * 0.07;
