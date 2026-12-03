@@ -16,12 +16,12 @@ const ROAM_SPOTS = [
 ];
 
 const DESK_LAYOUT = {
-  pm: { x: -7.8, z: -4.7, ry: 0, label: 'PM' },
-  backend: { x: -4.65, z: -4.7, ry: 0, label: 'BACKEND' },
-  frontend: { x: -1.55, z: -4.7, ry: 0, label: 'FRONTEND' },
-  qa: { x: 1.55, z: -4.7, ry: 0, label: 'QA' },
-  tryout: { x: 4.65, z: -4.7, ry: 0, label: 'TRYOUT' },
-  research: { x: 7.8, z: -4.7, ry: 0, label: 'RESEARCH' },
+  pm: { x: -7.2, z: -4.7, ry: -Math.PI / 2, label: 'PM' },
+  backend: { x: -7.2, z: 0, ry: -Math.PI / 2, label: 'BACKEND' },
+  frontend: { x: -7.2, z: 4.7, ry: -Math.PI / 2, label: 'FRONTEND' },
+  qa: { x: 7.2, z: -4.7, ry: Math.PI / 2, label: 'QA' },
+  tryout: { x: 7.2, z: 0, ry: Math.PI / 2, label: 'TRYOUT' },
+  research: { x: 7.2, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
 };
 
 const STATUS_COLORS = {
