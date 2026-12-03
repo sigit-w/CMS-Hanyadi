@@ -233,9 +233,11 @@ test('P5-14 halaman/menu CMS tetap terpisah', () => {
 
   const comboboxSource = readFileSync('/opt/virtual-office-bank-soal/frontend-agent/src/components/ui/combobox.jsx', 'utf8');
   assert.ok(comboboxSource.includes('setOpen(false)'), 'Combobox harus menutup opsi setelah dipilih');
-  assert.ok(comboboxSource.includes('onClick={() => setOpen(true)}'), 'Combobox harus bisa dibuka ulang setelah dipilih');
+  assert.ok(comboboxSource.includes('onClick={(event) => {'), 'Combobox harus punya handler klik untuk membuka ulang');
+  assert.ok(comboboxSource.includes('setOpen(true)'), 'Combobox harus bisa dibuka ulang setelah dipilih');
   assert.ok(comboboxSource.includes('activeQuery'), 'Combobox harus menampilkan semua opsi saat dibuka ulang');
-  assert.ok(comboboxSource.includes('onChange(event.target.value)'), 'Combobox harus meneruskan teks yang diketik');
+  assert.ok(comboboxSource.includes('const next = event.target.value'), 'Combobox harus membaca teks yang diketik');
+  assert.ok(comboboxSource.includes('onChange?.(next)'), 'Combobox harus meneruskan teks yang diketik');
 });
 
 test('P5-13 soal baru langsung tampil tanpa pengaktifan readiness', async () => {

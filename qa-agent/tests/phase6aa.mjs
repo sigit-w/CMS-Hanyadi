@@ -137,7 +137,7 @@ test('Q6AA-05 alur Buat Tryout memakai jenjang dan slug otomatis', () => {
   const order = [
     'Nama Tryout',
     '<Label>Jenjang</Label>',
-    'Slug Grup Tryout (otomatis, bukan URL peserta)',
+    'URL Pendaftaran (otomatis)',
     'Tanggal &amp; Jam Mulai'
   ].map((marker) => {
     const position = form.indexOf(marker);
@@ -146,9 +146,8 @@ test('Q6AA-05 alur Buat Tryout memakai jenjang dan slug otomatis', () => {
   });
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   hasAll(form, [
-    'readOnly value={slugPreview(form.name)}',
-    'Slug dibuat otomatis setelah nama diisi',
-    'Slug dihasilkan backend saat tryout disimpan dan tidak dikirim manual.'
+    'readOnly value={slugPreview(form.name) ?',
+    'URL final dibuat setelah tryout disimpan.'
   ], 'form tryout');
   hasAll(source, ['jenjang: form.jenjang'], 'payload createTryout');
   assert.ok(!source.includes('slug: form.slug'), 'Slug tryout masih dikirim manual');
@@ -157,7 +156,7 @@ test('Q6AA-05 alur Buat Tryout memakai jenjang dan slug otomatis', () => {
   hasAll(routes, [
     'const jenjangCode = requireJenjangCode(body.jenjang ?? body.jenjang_kode);',
     'generateTryoutSlug(name, eventId)',
-    'INSERT INTO tryout_events (name, slug, jenjang_id, starts_at, ends_at)',
+    'INSERT INTO tryout_events (name, slug, jenjang_id, starts_at, ends_at, fee_amount)',
     'j.kode AS jenjang_kode, j.nama AS jenjang_nama',
     'bukan jenjang terpilih'
   ], 'endpoint tryout');
@@ -168,10 +167,10 @@ test('Q6AA-06 daftar tryout menampilkan Jenjang dan tanpa Atur CBT', () => {
   const source = read('frontend-agent/src/pages/TryoutManagement.jsx');
   const list = source.slice(source.indexOf('Daftar Tryout'));
   assert.deepEqual(headerTexts(list), [
-    'Nama', 'URL Peserta per Sesi', 'Mulai', 'Selesai', 'Mapel', 'Jenjang', 'Peserta', 'Mode', 'Status', 'Aksi'
+    'Nama', 'URL Pendaftaran', 'Biaya', 'Jadwal', 'Peserta', 'Status', 'Aksi'
   ]);
   assert.ok(list.includes('{jenjangLabel(tryout)}'), 'Baris daftar tryout tidak menampilkan jenjang');
-  assert.ok(list.includes('aria-label="Salin semua URL sesi"'), 'Tombol salin URL sesi tidak ditemukan');
+  assert.ok(list.includes('aria-label="Salin URL pendaftaran"'), 'Tombol salin URL pendaftaran tidak ditemukan');
   assert.ok(!source.includes('Atur CBT'), 'Tombol Atur CBT masih ada di manajemen tryout');
   hasAll(source, [
     'aria-label="Filter jenjang tryout"',

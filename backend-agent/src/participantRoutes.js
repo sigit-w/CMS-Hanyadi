@@ -4,7 +4,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import { authorize } from './authMiddleware.js';
 import { parseId } from './validate.js';
 import { hashPassword } from './auth.js';
-import { generateParticipantUsername, waDigits } from './identity.js';
+import { defaultParticipantPassword, generateParticipantUsername, waDigits } from './identity.js';
 
 export const participantRouter = Router();
 
@@ -152,21 +152,6 @@ function credentialFromWa(value, field = 'wa_orang_tua') {
   } catch {
     throw new ApiError('VALIDATION_ERROR', `${field} harus berupa 8 sampai 15 digit angka`);
   }
-}
-
-function defaultParticipantPassword(nama, wa) {
-  let digits = null;
-  try {
-    digits = credentialFromWa(wa);
-  } catch {
-    digits = null;
-  }
-  if (digits) return digits;
-  const firstName = nama.trim().split(/\s+/)[0] || '';
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear() % 100).padStart(2, '0');
-  return `${firstName}@${mm}${yy}`;
 }
 
 function requireKelas(value) {

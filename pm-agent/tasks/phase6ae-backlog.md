@@ -40,7 +40,7 @@
 | BE-50 | Backend | P0 | PM-35 | Migrasi `039`; endpoint publik info/daftar/status + upload bukti; `fee_amount` di create/patch; endpoint admin list/konfirmasi; OpenAPI |
 | FE-47 | Frontend | P0 | BE-50 | Field biaya create/ubah; kolom + salin URL pendaftaran; status bayar + bukti + konfirmasi + salin kredensial di Kelola Peserta |
 | TRY-25 | Tryout | P0 | BE-50 | Halaman `/daftar/{slug}`, form Umum/Didik, upload bukti, status + cek status, tampil kredensial setelah confirmed |
-| QA-47 | QA | P0 | BE-50, FE-47, TRY-25 | Skenario `Q6AE-01…Q6AE-08`, regresi penuh, cleanup fixture |
+| QA-47 | QA | P0 | BE-50, FE-47, TRY-25 | Skenario `Q6AE-01…Q6AE-10` 10/10; regresi penuh 241/257 dengan 16 deviasi lama dan 0 P0/P1 baru; cleanup fixture — done 2026-12-03 |
 | DOC-18 | Dokumentasi | P1 | BE-50, FE-47 | OpenAPI, README backend/DB, laporan sistem, status board |
 | REL-37 | Release | P0 | QA-47, DOC-18 | Backup pra-`039`, migrasi, build CMS, restart API, smoke, gate |
 

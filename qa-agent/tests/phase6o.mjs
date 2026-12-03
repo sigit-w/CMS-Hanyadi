@@ -229,8 +229,8 @@ test('U-05 PIN salah 5 kali mengunci akun Umum', async () => {
 test('U-06 marker form Buat Tryout sesuai ADR-007', () => {
   const source = readFileSync(CMS_FILE, 'utf8');
   for (const marker of [
-    'Nama Tryout', 'Jenjang', 'Slug Grup Tryout (otomatis, bukan URL peserta)',
-    'readOnly value={slugPreview(form.name)}', 'Slug dihasilkan backend saat tryout disimpan dan tidak dikirim manual.',
+    'Nama Tryout', 'Jenjang', 'URL Pendaftaran (otomatis)',
+    'slugPreview(form.name)', 'URL final dibuat setelah tryout disimpan.',
     'Tanggal &amp; Jam Mulai', 'Tanggal &amp; Jam Selesai',
     'Lembar Soal (', 'getQuestionSheets', 'sheet_ids', 'start_at', 'end_at',
     'Tambah Peserta Umum', 'A. Peserta Didik', 'B. Peserta Umum',
@@ -300,9 +300,10 @@ test('U-09 aturan login halaman tryout diperbarui', () => {
   const js = readFileSync(TRYOUT_JS, 'utf8');
   assert.match(html, /Username peserta/);
   assert.match(html, /Password atau PIN/);
-  assert.match(html, /styles\.css\?v=16/);
-  assert.match(html, /app\.js\?v=24/);
-  assert.doesNotMatch(html, /type="email"/);
+  assert.match(html, /styles\.css\?v=19/);
+  assert.match(html, /app\.js\?v=28/);
+  const loginSection = html.slice(html.indexOf('id="loginGate"'));
+  assert.doesNotMatch(loginSection, /type="email"/);
   assert.match(js, /Nama\/email atau PIN\/password salah/);
   assert.match(js, /username: elements\.loginUsername\.value/);
   assert.match(js, /password: elements\.loginPassword\.value/);

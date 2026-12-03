@@ -562,8 +562,8 @@ test('Q6AC-09 tryout memakai modal konfirmasi, cabang true_false_single, dan ver
   assert.match(js, /input\.type = isMultipleAnswer \? 'checkbox' : 'radio'/);
   assert.match(js, /input\.name = 'answer'/);
   assert.match(js, /detail\.question_type === 'true_false' && statements\.length/);
-  assert.match(html, /styles\.css\?v=16/);
-  assert.match(html, /app\.js\?v=24/);
+  assert.match(html, /styles\.css\?v=19/);
+  assert.match(html, /app\.js\?v=28/);
 });
 
 test('Q6AC-10 workflow n8n tetap source n8n, prompt enam tipe, tanpa secret literal', () => {

@@ -32,6 +32,21 @@ export function generateParticipantUsername(kodeJenjang, wa, value = new Date())
   return `${code}${middle}${suffix}`;
 }
 
+export function defaultParticipantPassword(nama, wa) {
+  let digits = null;
+  try {
+    digits = waDigits(wa);
+  } catch {
+    digits = null;
+  }
+  if (digits) return digits;
+  const firstName = String(nama ?? '').trim().split(/\s+/)[0] || '';
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear() % 100).padStart(2, '0');
+  return `${firstName}@${mm}${yy}`;
+}
+
 export function formatJakartaDateTime(value) {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);

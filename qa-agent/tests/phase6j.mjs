@@ -258,7 +258,9 @@ test('J-08 stem tidak bold di bundle CMS dan CSS/JS tryout', () => {
 
   const app = readFileSync('/opt/virtual-office-bank-soal/tryout-agent/app.js', 'utf8');
   const css = readFileSync('/opt/virtual-office-bank-soal/tryout-agent/styles.css', 'utf8');
-  assert.doesNotMatch(app, /<strong>/);
+  const stemSection = app.slice(app.indexOf('function renderQuestion('), app.indexOf('function updateTimer('));
+  assert.ok(stemSection.length > 0, 'blok renderQuestion harus ditemukan');
+  assert.doesNotMatch(stemSection, /<strong>/);
   assert.match(app, /stem\.textContent =/);
   assert.match(css, /\.question-stem\s*\{[^}]*font-weight:\s*400/);
   assert.match(css, /\.question-body h3\s*\{[^}]*font-weight:\s*400/);

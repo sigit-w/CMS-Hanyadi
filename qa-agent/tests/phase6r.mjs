@@ -106,14 +106,14 @@ test('PS-01 Peserta Umum dari form tryout tersimpan di prospektus dan tetap logi
 
   const prospektusList = await api('/api/v1/prospektus');
   assert.equal(prospektusList.status, 200, JSON.stringify(prospektusList.body));
-  const prospekRow = prospektusList.body.data.prospektus.find((item) => item.id === umumId);
+  const prospekRow = prospektusList.body.data.prospektus.find((item) => Number(item.id) === Number(umumId));
   assert.ok(prospekRow, 'Peserta Umum harus ada di daftar prospektus');
   assert.ok(prospekRow.username, 'username harus tampil di daftar prospektus');
   assert.equal(prospekRow.pin_plain, umumPin);
 
   const tryoutList = await api(`/api/v1/tryouts/${tryoutEventId}/participants`);
   assert.equal(tryoutList.status, 200, JSON.stringify(tryoutList.body));
-  const tryoutRow = tryoutList.body.data.participants.find((item) => item.id === umumId);
+  const tryoutRow = tryoutList.body.data.participants.find((item) => Number(item.id) === Number(umumId));
   assert.ok(tryoutRow, 'Peserta Umum harus ada di daftar peserta tryout');
   assert.ok(tryoutRow.username, 'username harus tampil di daftar peserta tryout');
   assert.equal(tryoutRow.pin_plain, umumPin);

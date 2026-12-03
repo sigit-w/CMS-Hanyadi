@@ -204,7 +204,7 @@ test('Q6W-01 marker frontend dan generator username sesuai ADR-019', () => {
   const tryoutPage = readFileSync(new URL('../../frontend-agent/src/pages/TryoutManagement.jsx', import.meta.url), 'utf8');
   const programPage = readFileSync(new URL('../../frontend-agent/src/pages/ProgramBelajarManagement.jsx', import.meta.url), 'utf8');
 
-  assert.match(app, /Kelola Mapel & Jenjang/);
+  assert.match(app, /Pengaturan Umum/);
   assert.doesNotMatch(app, /Kelola Mapel &amp; Jenjang/);
   assert.match(mapelPage, /Jenjang Pendidikan/);
   assert.match(mapelPage, /createJenjang/);
@@ -222,7 +222,7 @@ test('Q6W-01 marker frontend dan generator username sesuai ADR-019', () => {
     [questionPage, 'jenjang: form.jenjang'],
     [sheetPage, 'id="sheet-jenjang"'],
     [sheetPage, 'LS-MTKA-SD-1126'],
-    [tryoutPage, 'Slug Grup Tryout (otomatis, bukan URL peserta)'],
+    [tryoutPage, 'URL Pendaftaran (otomatis)'],
     [tryoutPage, 'jenjang: form.jenjang'],
     [programPage, 'id="program-jenjang"'],
     [programPage, 'Pilih jenjang terlebih dahulu']

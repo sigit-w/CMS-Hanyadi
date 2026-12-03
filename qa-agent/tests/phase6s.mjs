@@ -243,7 +243,7 @@ test('QS-05 presentation-service memakai tryout binding, bukan sesi aktif global
 test('QS-06 marker UI Fase 6s tersedia di source dan bundle produksi', () => {
   const tryoutPage = readFileSync(TRYOUT_PAGE, 'utf8');
   for (const marker of [
-    'TRYOUT_BASE_URL', 'tryoutUrl(', 'URL Peserta per Sesi', 'Salin', 'getSiswa',
+    'TRYOUT_BASE_URL', 'tryoutUrl(', 'URL Pendaftaran', 'Salin', 'getSiswa',
     'A. Peserta Didik', 'Kelola Peserta', 'Peserta Umum'
   ]) {
     assert.ok(tryoutPage.includes(marker), `Marker ${marker} tidak ditemukan di TryoutManagement`);
@@ -261,14 +261,14 @@ test('QS-06 marker UI Fase 6s tersedia di source dan bundle produksi', () => {
   assert.ok(prospektusPage.includes('Daftarkan sebagai Siswa'));
 
   const agentJs = readFileSync(TRYOUT_AGENT, 'utf8');
-  for (const marker of ['TRYOUT_SLUG', 'tryout_slug', 'resolveTryoutSlug', 'Tautan tryout tidak valid']) {
+  for (const marker of ['TRYOUT_SLUG', 'tryout_slug', 'resolveRoute', 'Tautan tryout tidak valid']) {
     assert.ok(agentJs.includes(marker), `Marker ${marker} tidak ditemukan di tryout-agent/app.js`);
   }
   assert.match(readFileSync(TRYOUT_HTML, 'utf8'), /app\.js\?v=\d+/);
 
   const assets = readdirSync(DIST).filter((file) => file.endsWith('.js'));
   const bundle = readFileSync(`${DIST}/${assets[0]}`, 'utf8');
-  for (const marker of ['https://tryout.hanyadi.web.id', 'URL Peserta per Sesi', 'Salin']) {
+  for (const marker of ['https://tryout.hanyadi.web.id', 'URL Pendaftaran', 'Salin']) {
     assert.ok(bundle.includes(marker), `Marker bundle ${marker} tidak ditemukan`);
   }
 });

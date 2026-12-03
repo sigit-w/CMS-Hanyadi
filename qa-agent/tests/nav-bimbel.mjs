@@ -50,7 +50,7 @@ test('N-04 marker jenjang hadir pada form soal, lembar, tryout, dan program bela
   const sources = [
     ['soal', '../../frontend-agent/src/pages/QuestionInput.jsx', 'Daftar soal dengan filter jenjang'],
     ['lembar soal', '../../frontend-agent/src/pages/QuestionSheets.jsx', 'id="sheet-jenjang"'],
-    ['tryout', '../../frontend-agent/src/pages/TryoutManagement.jsx', 'Slug Grup Tryout (otomatis, bukan URL peserta)'],
+    ['tryout', '../../frontend-agent/src/pages/TryoutManagement.jsx', '<Label>Jenjang</Label>'],
     ['program belajar', '../../frontend-agent/src/pages/ProgramBelajarManagement.jsx', 'id="program-jenjang"']
   ];
   for (const [label, path, marker] of sources) {

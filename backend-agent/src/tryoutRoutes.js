@@ -4,7 +4,7 @@ import { query, withTransaction } from './db.js';
 import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { hashPassword } from './auth.js';
-import { generateParticipantUsername } from './identity.js';
+import { defaultParticipantPassword, generateParticipantUsername } from './identity.js';
 import { parseId, requireJenjangCode, requireMapelCode, requireMapelCodes } from './validate.js';
 import { authorize } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
@@ -592,7 +592,8 @@ tryoutRouter.get('/tryouts/:id/participants', adminOnly, asyncHandler(async (req
             (SELECT count(*)::int FROM tryout_submissions ts
              WHERE ts.participant_id = p.id AND ts.session_id = ANY($1::bigint[])) AS submission_count,
             r.id AS registration_id, r.payment_status, r.fee_amount,
-            r.payment_proof_url, r.payment_proof_filename, r.submitted_at, r.confirmed_at, r.rejected_at
+            r.payment_proof_url, r.payment_proof_filename, r.submitted_at, r.confirmed_at, r.rejected_at,
+            COALESCE(r.confirmed_at, p.created_at) AS sort_at
      FROM tryout_participants p
      LEFT JOIN tryout_session_participants sp
        ON sp.participant_id = p.id AND sp.session_id = ANY($1::bigint[])
@@ -603,7 +604,7 @@ tryoutRouter.get('/tryouts/:id/participants', adminOnly, asyncHandler(async (req
      ) r ON true
      WHERE sp.participant_id IS NOT NULL
         OR (r.id IS NOT NULL AND r.payment_status = 'confirmed')
-     ORDER BY COALESCE(r.confirmed_at, p.created_at) DESC, p.id DESC`,
+     ORDER BY sort_at DESC, p.id DESC`,
     [sessionIds, eventId]
   );
   const participants = rows.map((row) => ({
@@ -673,7 +674,18 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnl
     if (!participantId) {
       const waDigitsValue = String(reg.wa_orang_tua ?? '').replace(/\D/g, '');
       const username = await uniqueUsername(run, generateParticipantUsername(reg.jenjang_kode, waDigitsValue));
-      const table = reg.jenis === 'siswa' ? 'siswa' : 'prospektus';
+      let passwordHash = reg.password_hash;
+      let passwordPlain = reg.password_plain;
+      if (reg.jenis === 'siswa' && (!passwordHash || !passwordPlain)) {
+        passwordPlain = defaultParticipantPassword(reg.nama, waDigitsValue);
+        passwordHash = await hashPassword(passwordPlain);
+        await client.query(
+          `UPDATE tryout_registrations
+           SET password_hash = $2, password_plain = $3
+           WHERE id = $1`,
+          [reg.id, passwordHash, passwordPlain]
+        );
+      }
       const insert = reg.jenis === 'siswa'
         ? await client.query(
             `INSERT INTO siswa
@@ -682,7 +694,7 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnl
                 username, sumber_pendaftaran, tryout_registration_id)
              VALUES ($1,'siswa',$2,$3,$4,NULL,NULL,true,$5,$6,NULL,$7,$8,$9,'mandiri',$10)
              RETURNING id, username, password_plain, pin_plain`,
-            [reg.nama, reg.email, reg.password_hash, reg.password_plain, reg.kelas, reg.sekolah,
+            [reg.nama, reg.email, passwordHash, passwordPlain, reg.kelas, reg.sekolah,
              reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
           )
         : await client.query(

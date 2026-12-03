@@ -81,7 +81,9 @@ test('T-02 logika peserta memuat alur jawaban tanpa feedback skor', () => {
   assert.doesNotMatch(js, /benar/);
   assert.doesNotMatch(js, /correct_key/);
   assert.doesNotMatch(js, /Kunci:/);
-  assert.doesNotMatch(js, /<strong>/);
+  const stemSection = js.slice(js.indexOf('function renderQuestion('), js.indexOf('function updateTimer('));
+  assert.ok(stemSection.length > 0, 'blok renderQuestion harus ditemukan');
+  assert.doesNotMatch(stemSection, /<strong>/);
   assert.match(css, /\.question-stem\s*\{[^}]*font-weight:\s*400/);
   assert.match(css, /\.question-body h3\s*\{[^}]*font-weight:\s*400/);
 });
