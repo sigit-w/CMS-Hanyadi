@@ -16,12 +16,12 @@ const ROAM_SPOTS = [
 ];
 
 const DESK_LAYOUT = {
-  pm: { x: -7.2, z: -4.7, ry: -Math.PI / 2, label: 'PM' },
-  backend: { x: -7.2, z: 0, ry: -Math.PI / 2, label: 'BACKEND' },
-  frontend: { x: -7.2, z: 4.7, ry: -Math.PI / 2, label: 'FRONTEND' },
-  qa: { x: 7.2, z: -4.7, ry: Math.PI / 2, label: 'QA' },
-  tryout: { x: 7.2, z: 0, ry: Math.PI / 2, label: 'TRYOUT' },
-  research: { x: 7.2, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
+  pm: { x: -7.8, z: -4.7, ry: 0, label: 'PM' },
+  backend: { x: -4.65, z: -4.7, ry: 0, label: 'BACKEND' },
+  frontend: { x: -1.55, z: -4.7, ry: 0, label: 'FRONTEND' },
+  qa: { x: 1.55, z: -4.7, ry: 0, label: 'QA' },
+  tryout: { x: 4.65, z: -4.7, ry: 0, label: 'TRYOUT' },
+  research: { x: 7.8, z: -4.7, ry: 0, label: 'RESEARCH' },
 };
 
 const STATUS_COLORS = {
@@ -386,7 +386,6 @@ export class OfficeScene {
 
     this.buildLights();
     this.buildOffice();
-    this.buildMeetingArea();
     this.buildServerRack();
     this.buildPantry();
     this.buildBreakRoom();
@@ -1047,16 +1046,11 @@ export class OfficeScene {
   }
 
   buildPantry() {
-    const group = new THREE.Group(); group.position.set(9.2, 0, -3.4); this.scene.add(group);
+    const group = new THREE.Group(); group.position.set(9.2, 0, -7.6); this.scene.add(group);
     const halfW = 1.85; const halfD = 1.55; const wallHeight = 2.25; const wallThickness = 0.11;
     const wallMaterial = standard(0xf3ead9, { roughness: 0.9 }); const cabinetMaterial = standard(0xd9c7a7, { roughness: 0.78 });
     const roomFloor = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 - 0.14, halfD * 2 - 0.14), new THREE.MeshStandardMaterial({ color: 0xf0e6d4, roughness: 0.95 })); roomFloor.rotation.x = -Math.PI / 2; roomFloor.position.y = 0.008; roomFloor.receiveShadow = true; group.add(roomFloor);
     const doorWidth = 0.95; const segment = (halfW * 2 - doorWidth) / 2;
-    const backA = addShadow(new THREE.Mesh(new THREE.BoxGeometry(segment, wallHeight, wallThickness), wallMaterial)); backA.position.set(-(doorWidth / 2 + segment / 2), wallHeight / 2, -halfD); group.add(backA);
-    const backB = addShadow(new THREE.Mesh(new THREE.BoxGeometry(segment, wallHeight, wallThickness), wallMaterial)); backB.position.set(doorWidth / 2 + segment / 2, wallHeight / 2, -halfD); group.add(backB);
-    const left = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial)); left.position.set(-halfW, wallHeight / 2, 0); group.add(left);
-    const right = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial)); right.position.set(halfW, wallHeight / 2, 0); group.add(right);
-    const front = addShadow(new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, wallHeight, wallThickness), wallMaterial)); front.position.set(0, wallHeight / 2, halfD); group.add(front);
     const sign = makeTextSprite('RUANG PANTRY', { fontSize: 28, width: 360, height: 80, scale: [1.65, 0.37], color: '#0f766e', border: 'rgba(13,148,136,.3)', background: 'rgba(255,253,248,.88)' }); sign.position.set(0, wallHeight + 0.22, -halfD + 0.02); group.add(sign);
     // kulkas
     const fridge = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.72, 0.62), standard(0xe8edf0, { roughness: 0.45, metalness: 0.08 }))); fridge.position.set(-1.05, 0.86, -1.05); group.add(fridge);
@@ -1078,7 +1072,7 @@ export class OfficeScene {
 
   buildBreakRoom() {
     const group = new THREE.Group();
-    group.position.set(5.8, 0, -6.8);
+    group.position.set(5.8, 0, 7.0);
     this.scene.add(group);
 
     const halfW = 4.4;
@@ -1097,25 +1091,21 @@ export class OfficeScene {
     roomFloor.position.y = 0.008;
     roomFloor.receiveShadow = true;
     group.add(roomFloor);
+    const partitionMaterial = standard(0xd9c7a7, { roughness: 0.82 });
+    const partitionHeight = 0.55;
+    const partition = (w, d, x, z) => {
+      const piece = addShadow(new THREE.Mesh(new THREE.BoxGeometry(w, partitionHeight, d), partitionMaterial));
+      piece.position.set(x, partitionHeight / 2, z);
+      group.add(piece);
+    };
+    partition(halfW * 2, 0.07, 0, -halfD);
+    partition(halfW * 2, 0.07, 0, halfD);
+    partition(0.07, halfD * 2, -halfW, 0);
+    partition(0.07, halfD * 2, halfW, 0);
 
     // pintu masuk di dinding belakang, menghadap ruangan utama (+z)
     const doorWidth = 1.05;
     const backSegment = (halfW * 2 - doorWidth) / 2;
-    const backLeft = addShadow(new THREE.Mesh(new THREE.BoxGeometry(backSegment, wallHeight, wallThickness), wallMaterial));
-    backLeft.position.set(-(doorWidth / 2 + backSegment / 2), wallHeight / 2, -halfD);
-    group.add(backLeft);
-    const backRight = addShadow(new THREE.Mesh(new THREE.BoxGeometry(backSegment, wallHeight, wallThickness), wallMaterial));
-    backRight.position.set(doorWidth / 2 + backSegment / 2, wallHeight / 2, -halfD);
-    group.add(backRight);
-    const leftWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial));
-    leftWall.position.set(-halfW, wallHeight / 2, 0);
-    group.add(leftWall);
-    const rightWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial));
-    rightWall.position.set(halfW, wallHeight / 2, 0);
-    group.add(rightWall);
-    const frontWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, wallHeight, wallThickness), wallMaterial));
-    frontWall.position.set(0, wallHeight / 2, halfD);
-    group.add(frontWall);
     const threshold = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, 0.025, 0.22), trim);
     threshold.position.set(0, 0.014, -halfD + 0.08);
     group.add(threshold);
