@@ -1057,17 +1057,17 @@ export class OfficeScene {
     const fridgeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.72, 0.52), standard(0xd5dde2, { roughness: 0.4 })); fridgeDoor.position.set(-0.68, 1.14, -1.05); group.add(fridgeDoor);
     const handle = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.32, 0.045), standard(0x6b7280, { metalness: 0.3 }))); handle.position.set(-0.65, 1.22, -0.78); group.add(handle);
     // dispenser air
-    const dispenser = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.4), standard(0xdbe4e9, { roughness: 0.45 }))); dispenser.position.set(-0.75, 0.475, -1.08); group.add(dispenser);
-    const bottle = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 20), new THREE.MeshPhysicalMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.55, roughness: 0.15 }))); bottle.position.set(-0.75, 1.22, -1.08); group.add(bottle);
-    const tap = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.12), standard(0x0f766e, { roughness: 0.4 }))); tap.position.set(-0.75, 0.65, -0.86); group.add(tap);
+    const dispenser = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.4), standard(0xdbe4e9, { roughness: 0.45 }))); dispenser.position.set(-1.15, 0.475, halfD - 0.5); group.add(dispenser);
+    const bottle = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 20), new THREE.MeshPhysicalMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.55, roughness: 0.15 }))); bottle.position.set(-1.15, 1.22, halfD - 0.5); group.add(bottle);
+    const tap = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.12), standard(0x0f766e, { roughness: 0.4 }))); tap.position.set(-1.15, 0.65, halfD - 0.28); group.add(tap);
     // coffee machine
     const machine = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.48), standard(0x374151, { roughness: 0.42, metalness: 0.2 }))); machine.position.set(0.72, 0.29, -1.08); group.add(machine);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.02), standard(0x0f766e, { emissive: 0x0f766e, emissiveIntensity: 0.45 })); panel.position.set(0.72, 0.43, -0.83); group.add(panel);
     const spout = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), standard(0x111827))); spout.position.set(0.72, 0.18, -0.78); group.add(spout);
     // meja bartender
-    const table = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.7, 0.72), cabinetMaterial)); table.position.set(0, 0.35, 0.48); group.add(table);
-    const top = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 0.88), standard(0xefe4d1, { roughness: 0.72 }))); top.position.set(0, 0.74, 0.48); group.add(top);
-    const sink = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.34), standard(0x9aa8b2, { metalness: 0.35, roughness: 0.4 })); sink.position.set(0.3, 0.79, 0.48); group.add(sink);
+    const table = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.7, 0.72), cabinetMaterial)); table.position.set(0.55, 0.35, halfD - 0.55); group.add(table);
+    const top = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 0.88), standard(0xefe4d1, { roughness: 0.72 }))); top.position.set(0.55, 0.74, halfD - 0.55); group.add(top);
+    const sink = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.34), standard(0x9aa8b2, { metalness: 0.35, roughness: 0.4 })); sink.position.set(0.85, 0.79, halfD - 0.55); group.add(sink);
   }
 
   buildBreakRoom() {
@@ -1161,10 +1161,10 @@ export class OfficeScene {
     // meja taman kecil di depan sofa
     const tableMaterial = standard(0x8b6f47, { metalness: 0.1, roughness: 0.62 });
     const tableBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.38, 12), tableMaterial));
-    tableBase.position.set(0, 0.19, 0.82);
+    tableBase.position.set(0, 0.19, halfD - 0.68);
     group.add(tableBase);
     const tableTop = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.09, 32), tableMaterial));
-    tableTop.position.set(0, 0.45, 0.82);
+    tableTop.position.set(0, 0.45, halfD - 0.68);
     group.add(tableTop);
 
     this.createPlant(-1.55, 1.1, 0.55, group);
