@@ -389,6 +389,7 @@ export class OfficeScene {
     this.buildMeetingArea();
     this.buildServerRack();
     this.buildCoffeeCorner();
+    this.buildBreakRoom();
     this.buildAtmosphere();
     this.bindEvents();
     this.resize();
@@ -504,7 +505,6 @@ export class OfficeScene {
       [-10.8, -7.7],
       [-10.8, 7.7],
       [10.8, -7.7],
-      [10.8, 7.7],
       [-3.9, -8.1],
       [3.9, -8.1],
     ];
@@ -1086,6 +1086,114 @@ export class OfficeScene {
     });
     sign.position.set(0, 2.1, 0.2);
     group.add(sign);
+  }
+
+  buildBreakRoom() {
+    const group = new THREE.Group();
+    group.position.set(9.3, 0, 7.55);
+    this.scene.add(group);
+
+    const halfW = 2.0;
+    const halfD = 1.7;
+    const wallHeight = 2.35;
+    const wallThickness = 0.12;
+    const wallMaterial = standard(0xf3ead9, { roughness: 0.9 });
+    const trim = standard(0xc9b79d, { roughness: 0.8 });
+
+    // lantai terpisah + sedikit batas agar terlihat sebagai ruang tersendiri
+    const roomFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(halfW * 2 - 0.16, halfD * 2 - 0.16),
+      new THREE.MeshStandardMaterial({ color: 0xeadfc9, roughness: 0.95 }),
+    );
+    roomFloor.rotation.x = -Math.PI / 2;
+    roomFloor.position.y = 0.008;
+    roomFloor.receiveShadow = true;
+    group.add(roomFloor);
+
+    const backWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, wallHeight, wallThickness), wallMaterial));
+    backWall.position.set(0, wallHeight / 2, -halfD);
+    group.add(backWall);
+    const leftWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial));
+    leftWall.position.set(-halfW, wallHeight / 2, 0);
+    group.add(leftWall);
+    const rightWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial));
+    rightWall.position.set(halfW, wallHeight / 2, 0);
+    group.add(rightWall);
+
+    // dinding depan dua bagian, tengah terbuka sebagai pintu
+    const doorWidth = 1.05;
+    const frontSegment = (halfW * 2 - doorWidth) / 2;
+    [-1, 1].forEach((side) => {
+      const wall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(frontSegment, wallHeight, wallThickness), wallMaterial));
+      wall.position.set(side * (doorWidth / 2 + frontSegment / 2), wallHeight / 2, halfD);
+      group.add(wall);
+    });
+    const threshold = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, 0.025, 0.22), trim);
+    threshold.position.set(0, 0.014, halfD - 0.08);
+    group.add(threshold);
+
+    const sign = makeTextSprite('RUANG SANTAI', {
+      fontSize: 28,
+      width: 420,
+      height: 84,
+      scale: [1.85, 0.37],
+      color: '#0f766e',
+      border: 'rgba(13,148,136,.3)',
+      background: 'rgba(255,253,248,.88)',
+    });
+    sign.position.set(0, wallHeight + 0.25, -halfD + 0.02);
+    group.add(sign);
+
+    // TV dinding di dalam ruang santai
+    const tvFrame = addShadow(new THREE.Mesh(
+      new THREE.BoxGeometry(1.55, 0.92, 0.1),
+      standard(0x1f2937, { roughness: 0.35, metalness: 0.2 }),
+    ));
+    tvFrame.position.set(0, 1.45, -halfD + 0.04);
+    group.add(tvFrame);
+    const tvScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.38, 0.76),
+      new THREE.MeshBasicMaterial({
+        map: makeScreenTexture('#0f766e'),
+        toneMapped: false,
+      }),
+    );
+    tvScreen.position.set(0, 1.45, -halfD + 0.095);
+    group.add(tvScreen);
+
+    // sofa
+    const sofaMaterial = standard(0x8c6f5a, { roughness: 0.82 });
+    const cushionMaterial = standard(0xcbb596, { roughness: 0.9 });
+    const sofaBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.34, 0.78), sofaMaterial));
+    sofaBase.position.set(0, 0.31, -0.48);
+    group.add(sofaBase);
+    const sofaBack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 0.16), sofaMaterial));
+    sofaBack.position.set(0, 0.68, -0.82);
+    group.add(sofaBack);
+    [-1, 1].forEach((side) => {
+      const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.82), sofaMaterial));
+      arm.position.set(side * 1.02, 0.45, -0.48);
+      group.add(arm);
+    });
+    [-0.5, 0.5].forEach((x) => {
+      const cushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.56), cushionMaterial));
+      cushion.position.set(x, 0.54, -0.42);
+      group.add(cushion);
+      const backCushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.38, 0.12), cushionMaterial));
+      backCushion.position.set(x, 0.77, -0.7);
+      group.add(backCushion);
+    });
+
+    // meja taman kecil di depan sofa
+    const tableMaterial = standard(0x8b6f47, { metalness: 0.1, roughness: 0.62 });
+    const tableBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.38, 12), tableMaterial));
+    tableBase.position.set(0, 0.19, 0.58);
+    group.add(tableBase);
+    const tableTop = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.09, 32), tableMaterial));
+    tableTop.position.set(0, 0.45, 0.58);
+    group.add(tableTop);
+
+    this.createPlant(-1.55, 1.1, 0.55, group);
   }
 
   buildAtmosphere() {
