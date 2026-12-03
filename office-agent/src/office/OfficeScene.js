@@ -388,7 +388,7 @@ export class OfficeScene {
     this.buildOffice();
     this.buildMeetingArea();
     this.buildServerRack();
-    this.buildCoffeeCorner();
+    this.buildPantry();
     this.buildBreakRoom();
     this.buildAtmosphere();
     this.bindEvents();
@@ -503,7 +503,6 @@ export class OfficeScene {
 
     const plantPositions = [
       [-10.8, -7.7],
-      [-10.8, 7.7],
       [10.8, -7.7],
       [-3.9, -8.1],
       [3.9, -8.1],
@@ -1088,13 +1087,42 @@ export class OfficeScene {
     group.add(sign);
   }
 
+  buildPantry() {
+    const group = new THREE.Group(); group.position.set(-9.2, 0, 7.5); this.scene.add(group);
+    const halfW = 1.85; const halfD = 1.55; const wallHeight = 2.25; const wallThickness = 0.11;
+    const wallMaterial = standard(0xf3ead9, { roughness: 0.9 }); const cabinetMaterial = standard(0xd9c7a7, { roughness: 0.78 });
+    const roomFloor = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 - 0.14, halfD * 2 - 0.14), new THREE.MeshStandardMaterial({ color: 0xf0e6d4, roughness: 0.95 })); roomFloor.rotation.x = -Math.PI / 2; roomFloor.position.y = 0.008; roomFloor.receiveShadow = true; group.add(roomFloor);
+    const back = addShadow(new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, wallHeight, wallThickness), wallMaterial)); back.position.set(0, wallHeight / 2, -halfD); group.add(back);
+    const left = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial)); left.position.set(-halfW, wallHeight / 2, 0); group.add(left);
+    const right = addShadow(new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, halfD * 2), wallMaterial)); right.position.set(halfW, wallHeight / 2, 0); group.add(right);
+    const doorWidth = 0.95; const segment = (halfW * 2 - doorWidth) / 2;
+    [-1, 1].forEach((side) => { const wall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(segment, wallHeight, wallThickness), wallMaterial)); wall.position.set(side * (doorWidth / 2 + segment / 2), wallHeight / 2, halfD); group.add(wall); });
+    const sign = makeTextSprite('RUANG PANTRY', { fontSize: 28, width: 360, height: 80, scale: [1.65, 0.37], color: '#0f766e', border: 'rgba(13,148,136,.3)', background: 'rgba(255,253,248,.88)' }); sign.position.set(0, wallHeight + 0.22, -halfD + 0.02); group.add(sign);
+    // kulkas
+    const fridge = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.72, 0.62), standard(0xe8edf0, { roughness: 0.45, metalness: 0.08 }))); fridge.position.set(-1.05, 0.86, -1.05); group.add(fridge);
+    const fridgeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.72, 0.52), standard(0xd5dde2, { roughness: 0.4 })); fridgeDoor.position.set(-0.68, 1.14, -1.05); group.add(fridgeDoor);
+    const handle = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.32, 0.045), standard(0x6b7280, { metalness: 0.3 }))); handle.position.set(-0.65, 1.22, -0.78); group.add(handle);
+    // dispenser air
+    const dispenser = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.4), standard(0xdbe4e9, { roughness: 0.45 }))); dispenser.position.set(-0.25, 0.475, -1.08); group.add(dispenser);
+    const bottle = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 20), new THREE.MeshPhysicalMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.55, roughness: 0.15 }))); bottle.position.set(-0.25, 1.22, -1.08); group.add(bottle);
+    const tap = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.12), standard(0x0f766e, { roughness: 0.4 }))); tap.position.set(-0.25, 0.65, -0.86); group.add(tap);
+    // coffee machine
+    const machine = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.48), standard(0x374151, { roughness: 0.42, metalness: 0.2 }))); machine.position.set(0.72, 0.29, -1.08); group.add(machine);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.02), standard(0x0f766e, { emissive: 0x0f766e, emissiveIntensity: 0.45 })); panel.position.set(0.72, 0.43, -0.83); group.add(panel);
+    const spout = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), standard(0x111827))); spout.position.set(0.72, 0.18, -0.78); group.add(spout);
+    // meja bartender
+    const table = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.7, 0.72), cabinetMaterial)); table.position.set(0, 0.35, 0.48); group.add(table);
+    const top = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 0.88), standard(0xefe4d1, { roughness: 0.72 }))); top.position.set(0, 0.74, 0.48); group.add(top);
+    const sink = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.34), standard(0x9aa8b2, { metalness: 0.35, roughness: 0.4 })); sink.position.set(0.3, 0.79, 0.48); group.add(sink);
+  }
+
   buildBreakRoom() {
     const group = new THREE.Group();
-    group.position.set(9.3, 0, 7.55);
+    group.position.set(0, 0, 7.35);
     this.scene.add(group);
 
-    const halfW = 2.0;
-    const halfD = 1.7;
+    const halfW = 4.4;
+    const halfD = 1.8;
     const wallHeight = 2.35;
     const wallThickness = 0.12;
     const wallMaterial = standard(0xf3ead9, { roughness: 0.9 });
@@ -1132,11 +1160,11 @@ export class OfficeScene {
     threshold.position.set(0, 0.014, halfD - 0.08);
     group.add(threshold);
 
-    const sign = makeTextSprite('RUANG SANTAI', {
+    const sign = makeTextSprite('RUANG SANTAI · KAPASITAS 10', {
       fontSize: 28,
       width: 420,
       height: 84,
-      scale: [1.85, 0.37],
+      scale: [3.1, 0.37],
       color: '#0f766e',
       border: 'rgba(13,148,136,.3)',
       background: 'rgba(255,253,248,.88)',
@@ -1161,36 +1189,31 @@ export class OfficeScene {
     tvScreen.position.set(0, 1.45, -halfD + 0.095);
     group.add(tvScreen);
 
-    // sofa
+    // sofa: total kapasitas 10 orang
     const sofaMaterial = standard(0x8c6f5a, { roughness: 0.82 });
     const cushionMaterial = standard(0xcbb596, { roughness: 0.9 });
-    const sofaBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.34, 0.78), sofaMaterial));
-    sofaBase.position.set(0, 0.31, -0.48);
-    group.add(sofaBase);
-    const sofaBack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 0.16), sofaMaterial));
-    sofaBack.position.set(0, 0.68, -0.82);
-    group.add(sofaBack);
-    [-1, 1].forEach((side) => {
-      const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.82), sofaMaterial));
-      arm.position.set(side * 1.02, 0.45, -0.48);
-      group.add(arm);
-    });
-    [-0.5, 0.5].forEach((x) => {
-      const cushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.56), cushionMaterial));
-      cushion.position.set(x, 0.54, -0.42);
-      group.add(cushion);
-      const backCushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.38, 0.12), cushionMaterial));
-      backCushion.position.set(x, 0.77, -0.7);
-      group.add(backCushion);
-    });
+    const makeSofa = (x, z, rotY = 0, seats = 2) => {
+      const sofa = new THREE.Group(); sofa.position.set(x, 0, z); sofa.rotation.y = rotY; group.add(sofa);
+      const width = seats === 3 ? 2.55 : 2.05;
+      const base = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width, 0.34, 0.78), sofaMaterial)); base.position.set(0, 0.31, -0.48); sofa.add(base);
+      const back = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width, 0.62, 0.16), sofaMaterial)); back.position.set(0, 0.68, -0.82); sofa.add(back);
+      [-1, 1].forEach((side) => { const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.82), sofaMaterial)); arm.position.set(side * (width / 2 + 0.09), 0.45, -0.48); sofa.add(arm); });
+      const cushionWidth = (width - 0.16) / seats;
+      for (let i = 0; i < seats; i += 1) {
+        const x = -width / 2 + 0.08 + cushionWidth * (i + 0.5);
+        const cushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(cushionWidth - 0.05, 0.14, 0.56), cushionMaterial)); cushion.position.set(x, 0.54, -0.42); sofa.add(cushion);
+        const backCushion = addShadow(new THREE.Mesh(new THREE.BoxGeometry(cushionWidth - 0.08, 0.38, 0.12), cushionMaterial)); backCushion.position.set(x, 0.77, -0.7); sofa.add(backCushion);
+      }
+    };
+    makeSofa(-2.15, 0.45, 0, 3); makeSofa(2.15, 0.45, 0, 3); makeSofa(-2.85, -1.0, Math.PI / 2, 2); makeSofa(2.85, -1.0, -Math.PI / 2, 2);
 
     // meja taman kecil di depan sofa
     const tableMaterial = standard(0x8b6f47, { metalness: 0.1, roughness: 0.62 });
     const tableBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.38, 12), tableMaterial));
-    tableBase.position.set(0, 0.19, 0.58);
+    tableBase.position.set(0, 0.19, 0.82);
     group.add(tableBase);
     const tableTop = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.09, 32), tableMaterial));
-    tableTop.position.set(0, 0.45, 0.58);
+    tableTop.position.set(0, 0.45, 0.82);
     group.add(tableTop);
 
     this.createPlant(-1.55, 1.1, 0.55, group);
