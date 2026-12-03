@@ -24,6 +24,20 @@ const DESK_LAYOUT = {
   research: { x: -3.4, z: 4.7, ry: Math.PI / 2, label: 'RESEARCH' },
 };
 
+const AGENT_RADIUS = 0.46;
+
+function isBlockedByAgentTable(x, z) {
+  return Object.values(DESK_LAYOUT).some((desk) => {
+    const dx = x - desk.x;
+    const dz = z - desk.z;
+    const cos = Math.cos(desk.ry);
+    const sin = Math.sin(desk.ry);
+    const localX = cos * dx + sin * dz;
+    const localZ = -sin * dx + cos * dz;
+    return Math.abs(localX) < 1.7 + AGENT_RADIUS && Math.abs(localZ) < 0.825 + AGENT_RADIUS;
+  });
+}
+
 const STATUS_COLORS = {
   working: 0x38bdf8,
   review: 0xfbbf24,
@@ -1371,7 +1385,18 @@ export class OfficeScene {
 
     const moveToward = (from, to, progress) => {
       const eased = progress * progress * (3 - 2 * progress);
-      entity.root.position.lerpVectors(from, to, eased);
+      const desired = new THREE.Vector3().lerpVectors(from, to, eased);
+      const current = entity.root.position;
+      // slide around agent desks; never apply a position inside a table obstacle
+      const candidates = [
+        { x: desired.x, z: desired.z },
+        { x: desired.x, z: current.z },
+        { x: current.x, z: desired.z },
+        { x: current.x, z: current.z },
+      ];
+      const safe = candidates.find((candidate) => !isBlockedByAgentTable(candidate.x, candidate.z)) || { x: current.x, z: current.z };
+      entity.root.position.x = safe.x;
+      entity.root.position.z = safe.z;
       const dx = to.x - from.x;
       const dz = to.z - from.z;
       if (Math.abs(dx) + Math.abs(dz) > 0.0001) {
