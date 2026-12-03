@@ -495,9 +495,24 @@ export class OfficeScene {
     // 3 ruang: kiri 2/3; kanan atas + kanan bawah masing-masing 1/6 total (1/3)
     const roomPartition = standard(0xe2d5bf, { roughness: 0.86 });
     const partitionHeight = 2.35;
-    const vertical = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, partitionHeight, 18), roomPartition));
-    vertical.position.set(4, partitionHeight / 2, 0);
-    this.scene.add(vertical);
+    const doorWidth = 1.05;
+    const smallRoomDoorZ = 4.5;
+    // vertical partition dibuat bersegmen: pintu kanan atas dan kanan bawah menghadap ruangan utama (kiri)
+    [
+      [-9, -smallRoomDoorZ - doorWidth / 2],
+      [-smallRoomDoorZ + doorWidth / 2, 0],
+      [0, smallRoomDoorZ - doorWidth / 2],
+      [smallRoomDoorZ + doorWidth / 2, 9],
+    ].forEach(([z0, z1]) => {
+      const segment = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, partitionHeight, z1 - z0), roomPartition));
+      segment.position.set(4, partitionHeight / 2, (z0 + z1) / 2);
+      this.scene.add(segment);
+    });
+    [-smallRoomDoorZ, smallRoomDoorZ].forEach((z) => {
+      const threshold = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, doorWidth), roomPartition);
+      threshold.position.set(4, 0.014, z);
+      this.scene.add(threshold);
+    });
     const horizontal = addShadow(new THREE.Mesh(new THREE.BoxGeometry(8, partitionHeight, 0.12), roomPartition));
     horizontal.position.set(8, partitionHeight / 2, 0);
     this.scene.add(horizontal);
