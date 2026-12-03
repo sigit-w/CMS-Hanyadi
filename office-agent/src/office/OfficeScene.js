@@ -387,8 +387,6 @@ export class OfficeScene {
     this.buildLights();
     this.buildOffice();
     this.buildServerRack();
-    this.buildPantry();
-    this.buildBreakRoom();
     this.buildAtmosphere();
     this.bindEvents();
     this.resize();
