@@ -104,34 +104,52 @@ function makeCityTexture(seed = 0) {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   const sky = ctx.createLinearGradient(0, 0, 0, 256);
-  sky.addColorStop(0, '#071a33');
-  sky.addColorStop(0.55, '#0a2a4a');
-  sky.addColorStop(1, '#030b16');
+  sky.addColorStop(0, '#cfe7ff');
+  sky.addColorStop(0.55, '#e9f4ff');
+  sky.addColorStop(1, '#fbfdff');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 512, 256);
 
-  for (let i = 0; i < 90; i += 1) {
-    const x = (i * 73 + seed * 31) % 512;
-    const y = (i * 41 + seed * 17) % 120;
-    ctx.fillStyle = `rgba(148,197,255,${0.08 + ((i * 7) % 20) / 100})`;
-    ctx.fillRect(x, y, 2, 2);
+  const sun = ctx.createRadialGradient(424, 46, 4, 424, 46, 90);
+  sun.addColorStop(0, 'rgba(255,236,178,0.85)');
+  sun.addColorStop(1, 'rgba(255,236,178,0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(320, 0, 200, 150);
+
+  for (let i = 0; i < 5; i += 1) {
+    const x = ((i * 137 + seed * 53) % 512) - 40;
+    const y = 26 + ((i * 31 + seed * 11) % 46);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 34 + (i % 3) * 10, 10 + (i % 2) * 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + 22, y + 6, 22, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  ctx.fillStyle = '#06101d';
+  const palette = ['#b7cde4', '#c4d7e9', '#a9c2dc', '#cbdcec'];
   for (let i = 0; i < 26; i += 1) {
     const width = 18 + ((i * 13 + seed * 7) % 34);
     const height = 42 + ((i * 29 + seed * 11) % 120);
     const x = i * 22 - 10;
+    ctx.fillStyle = palette[i % palette.length];
     ctx.fillRect(x, 256 - height, width, height);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(x, 256 - height, width, 3);
     for (let row = 0; row < Math.floor(height / 16); row += 1) {
       for (let col = 0; col < Math.floor(width / 12); col += 1) {
         if ((row * 7 + col * 3 + i + seed) % 5 === 0) continue;
-        ctx.fillStyle = (row + col + i) % 4 === 0 ? 'rgba(251,191,36,0.55)' : 'rgba(125,211,252,0.42)';
+        ctx.fillStyle =
+          (row + col + i) % 4 === 0 ? 'rgba(255,255,255,0.55)' : 'rgba(86,124,164,0.34)';
         ctx.fillRect(x + 5 + col * 12, 256 - height + 8 + row * 16, 4, 5);
       }
     }
-    ctx.fillStyle = '#06101d';
+    ctx.fillStyle = palette[i % palette.length];
   }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(0, 214, 512, 42);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -143,31 +161,31 @@ function makeWhiteboardTexture() {
   canvas.width = 640;
   canvas.height = 360;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#0c2238';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 640, 360);
-  ctx.strokeStyle = 'rgba(56,189,248,0.35)';
+  ctx.strokeStyle = 'rgba(2,132,199,0.28)';
   ctx.lineWidth = 4;
   ctx.strokeRect(10, 10, 620, 340);
 
-  ctx.fillStyle = '#7dd3fc';
+  ctx.fillStyle = '#0284c7';
   ctx.font = 'bold 34px Segoe UI, sans-serif';
   ctx.fillText('SPRINT 6AE', 38, 72);
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#059669';
   ctx.font = 'bold 26px Segoe UI, sans-serif';
   ctx.fillText('REL-37  •  GO', 38, 116);
 
   ctx.font = '20px Segoe UI, sans-serif';
   const lines = [
-    ['01', 'Pendaftaran mandiri tryout', '#38bdf8'],
-    ['02', 'Pengaturan umum + rekening', '#a78bfa'],
-    ['03', 'QA 10/10  •  regresi 241/257', '#34d399'],
-    ['04', 'Gate rilis  •  rollback REL-36', '#fbbf24'],
+    ['01', 'Pendaftaran mandiri tryout', '#0284c7'],
+    ['02', 'Pengaturan umum + rekening', '#7c3aed'],
+    ['03', 'QA 10/10  •  regresi 241/257', '#059669'],
+    ['04', 'Gate rilis  •  rollback REL-36', '#b45309'],
   ];
   lines.forEach(([number, text, color], index) => {
     const y = 172 + index * 44;
     ctx.fillStyle = color;
     ctx.fillRect(38, y - 18, 4, 26);
-    ctx.fillStyle = 'rgba(226,240,255,0.85)';
+    ctx.fillStyle = 'rgba(28,53,80,0.9)';
     ctx.fillText(`${number}  ${text}`, 56, y);
   });
 
@@ -182,16 +200,16 @@ function makeLogoTexture() {
   canvas.height = 160;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 1024, 160);
-  ctx.fillStyle = '#e2f0ff';
+  ctx.fillStyle = '#12263f';
   ctx.font = 'bold 54px Segoe UI, sans-serif';
   ctx.fillText('HANYADI', 36, 88);
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = '#0284c7';
   ctx.font = 'bold 30px Segoe UI, sans-serif';
   ctx.fillText('//', 296, 86);
-  ctx.fillStyle = 'rgba(148,197,255,0.72)';
+  ctx.fillStyle = 'rgba(90,113,140,0.85)';
   ctx.font = '28px Segoe UI, sans-serif';
   ctx.fillText('VIRTUAL OFFICE', 352, 84);
-  ctx.fillStyle = 'rgba(56,189,248,0.55)';
+  ctx.fillStyle = 'rgba(2,132,199,0.45)';
   ctx.fillRect(36, 108, 330, 3);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -211,16 +229,16 @@ function drawLabel(canvas, agent) {
   ctx.save();
 
   roundedRect(ctx, 8, 8, 496, 144, 26);
-  ctx.fillStyle = 'rgba(7,19,34,0.88)';
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
   ctx.fill();
-  ctx.strokeStyle = `${agent.accent}88`;
+  ctx.strokeStyle = `${agent.accent}99`;
   ctx.lineWidth = 3;
   ctx.stroke();
 
   ctx.fillStyle = agent.accent;
   roundedRect(ctx, 30, 36, 76, 76, 22);
   ctx.fill();
-  ctx.fillStyle = '#04121f';
+  ctx.fillStyle = '#082f49';
   ctx.font = 'bold 42px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -228,26 +246,26 @@ function drawLabel(canvas, agent) {
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#f1f7ff';
+  ctx.fillStyle = '#12263f';
   ctx.font = 'bold 38px Segoe UI, sans-serif';
   ctx.fillText(agent.name, 128, 68);
-  ctx.fillStyle = 'rgba(176,199,224,0.85)';
+  ctx.fillStyle = 'rgba(90,113,140,0.95)';
   ctx.font = '23px Segoe UI, sans-serif';
   ctx.fillText(agent.role, 128, 102);
 
   const statusColor =
     agent.status === 'blocked'
-      ? '#fb7185'
+      ? '#e11d48'
       : agent.status === 'review'
-        ? '#fbbf24'
+        ? '#b45309'
         : agent.status === 'idle'
-          ? '#94a3b8'
-          : '#38bdf8';
+          ? '#64748b'
+          : '#0284c7';
   ctx.fillStyle = statusColor;
   ctx.beginPath();
   ctx.arc(128, 126, 6, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(176,199,224,0.85)';
+  ctx.fillStyle = 'rgba(90,113,140,0.95)';
   ctx.font = '19px Segoe UI, sans-serif';
   ctx.fillText(agent.statusLabel || 'Siaga', 142, 132);
 
@@ -257,9 +275,9 @@ function drawLabel(canvas, agent) {
 
 function makeTextSprite(text, options = {}) {
   const {
-    color = '#e2f0ff',
-    background = 'rgba(7,19,34,0.72)',
-    border = 'rgba(56,189,248,0.35)',
+    color = '#12263f',
+    background = 'rgba(255,255,255,0.8)',
+    border = 'rgba(2,132,199,0.3)',
     fontSize = 38,
     width = 512,
     height = 120,
@@ -314,7 +332,7 @@ export class OfficeScene {
     this.targetGoal = null;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0x07111f, 34, 62);
+    this.scene.fog = new THREE.Fog(0xf1e6d2, 34, 64);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -364,10 +382,10 @@ export class OfficeScene {
   }
 
   buildLights() {
-    this.scene.add(new THREE.HemisphereLight(0x9ddcff, 0x08111f, 1.1));
-    this.scene.add(new THREE.AmbientLight(0x8fb4d8, 0.35));
+    this.scene.add(new THREE.HemisphereLight(0xfff3df, 0xb9a88f, 1.15));
+    this.scene.add(new THREE.AmbientLight(0xfff2df, 0.48));
 
-    const key = new THREE.DirectionalLight(0xc7e9ff, 2.3);
+    const key = new THREE.DirectionalLight(0xfff4df, 2.05);
     key.position.set(11, 22, 9);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -380,27 +398,27 @@ export class OfficeScene {
     key.shadow.bias = -0.0005;
     this.scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0x8b5cf6, 0.55);
+    const fill = new THREE.DirectionalLight(0xffd9a8, 0.45);
     fill.position.set(-12, 12, -10);
     this.scene.add(fill);
 
-    const centerGlow = new THREE.PointLight(0x38bdf8, 22, 18, 2);
+    const centerGlow = new THREE.PointLight(0xffe2b5, 10, 18, 2);
     centerGlow.position.set(0, 3.4, 0);
     this.scene.add(centerGlow);
   }
 
   buildOffice() {
-    const floor = addShadow(new THREE.Mesh(new THREE.BoxGeometry(24, 0.32, 18), standard(0x0b1728, { roughness: 0.94 })));
+    const floor = addShadow(new THREE.Mesh(new THREE.BoxGeometry(24, 0.32, 18), standard(0xd8c8ad, { roughness: 0.94 })));
     floor.position.y = -0.16;
     this.scene.add(floor);
 
-    const grid = new THREE.GridHelper(24, 24, 0x1e4b73, 0x12263f);
+    const grid = new THREE.GridHelper(24, 24, 0xa98e68, 0xc7b392);
     grid.position.y = 0.004;
     grid.material.transparent = true;
     grid.material.opacity = 0.55;
     this.scene.add(grid);
 
-    const wallMaterial = standard(0x0c1a2c, { roughness: 0.9 });
+    const wallMaterial = standard(0xf3ead9, { roughness: 0.9 });
     const backWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(24, 5.4, 0.34), wallMaterial));
     backWall.position.set(0, 2.7, -9);
     this.scene.add(backWall);
@@ -409,8 +427,8 @@ export class OfficeScene {
     leftWall.position.set(-12, 2.7, 0);
     this.scene.add(leftWall);
 
-    const trimMaterial = standard(0x38bdf8, {
-      emissive: 0x38bdf8,
+    const trimMaterial = standard(0x0f766e, {
+      emissive: 0x0f766e,
       emissiveIntensity: 1.1,
       roughness: 0.4,
     });
@@ -422,7 +440,7 @@ export class OfficeScene {
     this.scene.add(leftTrim);
 
     const cityTexture = makeCityTexture(3);
-    const windowFrameMaterial = standard(0x071523, { roughness: 0.4, metalness: 0.25 });
+    const windowFrameMaterial = standard(0xd9c7a7, { roughness: 0.4, metalness: 0.18 });
     [-5.8, 0, 5.8].forEach((x, index) => {
       const frame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(4.9, 2.7, 0.12), windowFrameMaterial));
       frame.position.set(x, 3.05, -8.79);
@@ -451,7 +469,7 @@ export class OfficeScene {
     logo.position.set(0.4, 5.95, -8.78);
     this.scene.add(logo);
 
-    const boardFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.1, 4.5), standard(0x0a1a2b)));
+    const boardFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.1, 4.5), standard(0x8b6f47)));
     boardFrame.position.set(-11.78, 2.45, 2.4);
     this.scene.add(boardFrame);
     const board = new THREE.Mesh(
@@ -501,11 +519,11 @@ export class OfficeScene {
     floorPad.position.y = 0.012;
     group.add(floorPad);
 
-    const deskTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.65), standard(0x182b43, { metalness: 0.22, roughness: 0.55 })));
+    const deskTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.65), standard(0xe8d8bd, { metalness: 0.08, roughness: 0.62 })));
     deskTop.position.set(0, 1.02, 0);
     group.add(deskTop);
 
-    const legMaterial = standard(0x0a1625, { metalness: 0.4, roughness: 0.5 });
+    const legMaterial = standard(0x8b6f47, { metalness: 0.15, roughness: 0.55 });
     [-1.45, 1.45].forEach((x) => {
       [-0.62, 0.62].forEach((z) => {
         const leg = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.98, 0.08), legMaterial));
@@ -514,7 +532,7 @@ export class OfficeScene {
       });
     });
 
-    const modesty = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.48, 0.08), standard(0x0e1c2e));
+    const modesty = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.48, 0.08), standard(0xd4c2a4));
     modesty.position.set(0, 0.7, 0.68);
     group.add(modesty);
 
@@ -525,7 +543,7 @@ export class OfficeScene {
     monitorNeck.position.set(0, 1.36, -0.24);
     group.add(monitorNeck);
 
-    const monitorFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.98, 0.08), standard(0x050e18, { roughness: 0.35, metalness: 0.3 })));
+    const monitorFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.98, 0.08), standard(0x1f2937, { roughness: 0.35, metalness: 0.2 })));
     monitorFrame.position.set(0, 1.92, -0.25);
     group.add(monitorFrame);
 
@@ -542,11 +560,11 @@ export class OfficeScene {
     screen.position.set(0, 1.92, -0.2);
     group.add(screen);
 
-    const keyboard = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.035, 0.34), standard(0x0b1828)));
+    const keyboard = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.035, 0.34), standard(0x2b2b33)));
     keyboard.position.set(0, 1.11, 0.32);
     group.add(keyboard);
 
-    const mouse = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), standard(0x0b1828)));
+    const mouse = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), standard(0x2b2b33)));
     mouse.scale.set(1, 0.5, 1.5);
     mouse.position.set(0.78, 1.1, 0.34);
     group.add(mouse);
@@ -564,7 +582,7 @@ export class OfficeScene {
     paper.position.set(-1.16, 1.1, 0.3);
     group.add(paper);
 
-    const chairMaterial = standard(0x101d2e, { metalness: 0.2 });
+    const chairMaterial = standard(0x3f3a36, { metalness: 0.12, roughness: 0.75 });
     const seat = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.72), chairMaterial));
     seat.position.set(0, 0.62, 1.12);
     group.add(seat);
@@ -583,11 +601,11 @@ export class OfficeScene {
     lampArm.rotation.z = 0.5;
     lampArm.position.set(-1.28, 1.6, -0.36);
     group.add(lampArm);
-    const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.2, 12, 1, true), standard(0x1f334d));
+    const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.2, 12, 1, true), standard(0xe8d8bd));
     lampShade.rotation.z = 0.5;
     lampShade.position.set(-1.14, 1.92, -0.36);
     group.add(lampShade);
-    const lampLight = new THREE.PointLight(0x7dd3fc, 3.5, 3.4, 2);
+    const lampLight = new THREE.PointLight(0xffe2b5, 2.2, 3.4, 2);
     lampLight.position.set(-1.05, 1.76, -0.36);
     group.add(lampLight);
 
@@ -631,7 +649,7 @@ export class OfficeScene {
     root.add(body);
 
     const shirtMaterial = standard(agent.accent, { roughness: 0.65 });
-    const pantsMaterial = standard(0x1a2638, { roughness: 0.85 });
+    const pantsMaterial = standard(0x3f4a56, { roughness: 0.85 });
     const skinMaterial = standard(skin, { roughness: 0.7 });
     const hairMaterial = standard(hairColor, { roughness: 0.9 });
 
@@ -661,7 +679,7 @@ export class OfficeScene {
     hair.rotation.x = -0.12;
     body.add(hair);
 
-    const eyeMaterial = standard(0x0b1220, { roughness: 0.4 });
+    const eyeMaterial = standard(0x1f2937, { roughness: 0.4 });
     [-0.09, 0.09].forEach((x) => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMaterial);
       eye.position.set(x, 1.73, -0.245);
@@ -673,7 +691,7 @@ export class OfficeScene {
 
     if (agent.id === 'frontend' || agent.id === 'research') {
       const glassesMaterial = new THREE.MeshStandardMaterial({
-        color: 0x0b1220,
+        color: 0x1f2937,
         roughness: 0.2,
         metalness: 0.5,
       });
@@ -688,11 +706,11 @@ export class OfficeScene {
     }
 
     if (agent.id === 'qa' || agent.id === 'research') {
-      const headsetBand = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.018, 6, 18, Math.PI), standard(0x0b1220));
+      const headsetBand = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.018, 6, 18, Math.PI), standard(0x1f2937));
       headsetBand.position.set(0, 1.76, 0);
       headsetBand.rotation.z = Math.PI;
       body.add(headsetBand);
-      const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), standard(0x0b1220));
+      const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), standard(0x1f2937));
       mic.rotation.z = Math.PI / 2.4;
       mic.position.set(-0.2, 1.62, -0.18);
       body.add(mic);
@@ -720,7 +738,7 @@ export class OfficeScene {
       const leg = addShadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.4, 4, 8), pantsMaterial));
       leg.position.set(x, 0.45, 0);
       body.add(leg);
-      const shoe = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.34), standard(0x060d16)));
+      const shoe = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.34), standard(0x2a241e)));
       shoe.position.set(x, 0.11, -0.07);
       body.add(shoe);
     });
@@ -1006,7 +1024,7 @@ export class OfficeScene {
     const machine = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.76, 0.48), standard(0x0a1522, { metalness: 0.4 })));
     machine.position.set(-0.55, 1.5, 0);
     group.add(machine);
-    const machinePanel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.02), standard(0x38bdf8, { emissive: 0x38bdf8, emissiveIntensity: 0.8 }));
+    const machinePanel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.02), standard(0x38bdf8, { emissive: 0x0f766e, emissiveIntensity: 0.8 }));
     machinePanel.position.set(-0.55, 1.68, 0.255);
     group.add(machinePanel);
 

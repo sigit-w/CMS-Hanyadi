@@ -4,10 +4,10 @@ import OfficeCanvas from './components/OfficeCanvas.jsx';
 const STATUS_ORDER = ['working', 'review', 'blocked', 'idle'];
 
 const statusColor = {
-  working: '#38bdf8',
-  review: '#fbbf24',
-  blocked: '#fb7185',
-  idle: '#94a3b8',
+  working: '#0d9488',
+  review: '#b45309',
+  blocked: '#be123c',
+  idle: '#85796a',
 };
 
 function formatNumber(value) {
