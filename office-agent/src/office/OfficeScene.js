@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const ROOM_X = 3;
+const ROOM_Z = 0;
+const DOOR_WIDTH = 2.1;
+const TOP_DOOR_Z = -4.5;
+const BOTTOM_DOOR_Z = 4.5;
 const ROAM_SPOTS = [
   { x: 0, z: -6.5 },
   { x: 0, z: 6.4 },
@@ -10,9 +15,20 @@ const ROAM_SPOTS = [
   { x: -4.8, z: -2.4 },
   { x: -4.8, z: 2.4 },
   { x: 0, z: 3.65 },
-  { x: 3.25, z: 2.15 },
+  { x: 2.5, z: 2.15 },
   { x: -3.25, z: -2.15 },
   { x: -4.5, z: 8.2 },
+  // ruang kecil kanan atas
+  { x: 5.8, z: -1.5 },
+  { x: 8.8, z: -3.1 },
+  { x: 10.8, z: -1.5 },
+  { x: 8, z: -8.3 },
+  // ruang kecil kanan bawah
+  { x: 5.8, z: 1.4 },
+  { x: 8, z: 2.6 },
+  { x: 8, z: 6.8 },
+  { x: 10.8, z: 1.4 },
+  { x: 10.8, z: 6.8 },
 ];
 
 const DESK_LAYOUT = {
@@ -36,6 +52,43 @@ function isBlockedByAgentTable(x, z) {
     const localZ = -sin * dx + cos * dz;
     return Math.abs(localX) < 1.7 + AGENT_RADIUS && Math.abs(localZ) < 0.825 + AGENT_RADIUS;
   });
+}
+
+function isBlockedByWalls(x, z) {
+  const r = AGENT_RADIUS;
+  if (x < -12 + r + 0.04 || x > 12 - r - 0.04 || z < -9 + r + 0.04 || z > 9 - r - 0.04) return true;
+  if (Math.abs(x - ROOM_X) < r) {
+    const topDoor = Math.abs(z - TOP_DOOR_Z) < DOOR_WIDTH / 2 - r;
+    const bottomDoor = Math.abs(z - BOTTOM_DOOR_Z) < DOOR_WIDTH / 2 - r;
+    return !(topDoor || bottomDoor);
+  }
+  if (x > ROOM_X + r && x < 12 - r && Math.abs(z - ROOM_Z) < r) return true;
+  return false;
+}
+
+function roomAt(point) {
+  if (point.x < ROOM_X - AGENT_RADIUS) return 'main';
+  return point.z < ROOM_Z ? 'top' : 'bottom';
+}
+
+function routeWithDoors(from, to) {
+  const route = [];
+  const a = roomAt(from);
+  const b = roomAt(to);
+  if (a !== b) {
+    if (a !== 'main') {
+      const z = a === 'top' ? TOP_DOOR_Z : BOTTOM_DOOR_Z;
+      route.push({ x: ROOM_X + 0.55, z }, { x: ROOM_X - 0.55, z });
+    }
+    if (a === 'main' || a !== b) {
+      if (b !== 'main') {
+        const z = b === 'top' ? TOP_DOOR_Z : BOTTOM_DOOR_Z;
+        route.push({ x: ROOM_X - 0.55, z }, { x: ROOM_X + 0.55, z });
+      }
+    }
+  }
+  route.push({ x: to.x, z: to.z });
+  return route;
 }
 
 const STATUS_COLORS = {
@@ -509,26 +562,25 @@ export class OfficeScene {
     // 3 ruang: kiri 2/3; kanan atas + kanan bawah masing-masing 1/6 total (1/3)
     const roomPartition = standard(0xe2d5bf, { roughness: 0.86 });
     const partitionHeight = 2.35;
-    const doorWidth = 2.1;
-    const smallRoomDoorZ = 4.5;
+    const doorWidth = DOOR_WIDTH;
     // vertical partition dibuat bersegmen: pintu kanan atas dan kanan bawah menghadap ruangan utama (kiri)
     [
-      [-9, -smallRoomDoorZ - doorWidth / 2],
-      [-smallRoomDoorZ + doorWidth / 2, 0],
-      [0, smallRoomDoorZ - doorWidth / 2],
-      [smallRoomDoorZ + doorWidth / 2, 9],
+      [-9, TOP_DOOR_Z - doorWidth / 2],
+      [TOP_DOOR_Z + doorWidth / 2, 0],
+      [0, BOTTOM_DOOR_Z - doorWidth / 2],
+      [BOTTOM_DOOR_Z + doorWidth / 2, 9],
     ].forEach(([z0, z1]) => {
       const segment = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, partitionHeight, z1 - z0), roomPartition));
-      segment.position.set(4, partitionHeight / 2, (z0 + z1) / 2);
+      segment.position.set(ROOM_X, partitionHeight / 2, (z0 + z1) / 2);
       this.scene.add(segment);
     });
-    [-smallRoomDoorZ, smallRoomDoorZ].forEach((z) => {
+    [TOP_DOOR_Z, BOTTOM_DOOR_Z].forEach((z) => {
       const threshold = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, doorWidth), roomPartition);
-      threshold.position.set(4, 0.014, z);
+      threshold.position.set(ROOM_X, 0.014, z);
       this.scene.add(threshold);
     });
-    const horizontal = addShadow(new THREE.Mesh(new THREE.BoxGeometry(8, partitionHeight, 0.12), roomPartition));
-    horizontal.position.set(8, partitionHeight / 2, 0);
+    const horizontal = addShadow(new THREE.Mesh(new THREE.BoxGeometry(12 - ROOM_X, partitionHeight, 0.12), roomPartition));
+    horizontal.position.set((ROOM_X + 12) / 2, partitionHeight / 2, ROOM_Z);
     this.scene.add(horizontal);
 
     Object.entries(DESK_LAYOUT).forEach(([id, layout]) => {
@@ -1394,7 +1446,7 @@ export class OfficeScene {
         { x: current.x, z: desired.z },
         { x: current.x, z: current.z },
       ];
-      const safe = candidates.find((candidate) => !isBlockedByAgentTable(candidate.x, candidate.z)) || { x: current.x, z: current.z };
+      const safe = candidates.find((candidate) => !isBlockedByAgentTable(candidate.x, candidate.z) && !isBlockedByWalls(candidate.x, candidate.z)) || { x: current.x, z: current.z };
       entity.root.position.x = safe.x;
       entity.root.position.z = safe.z;
       const dx = to.x - from.x;
@@ -1408,7 +1460,13 @@ export class OfficeScene {
       roam.progress = Math.min(1, roam.progress + delta / Math.max(0.1, roam.duration));
       moveToward(roam.from, roam.to, roam.progress);
       if (roam.progress >= 1) {
-        if (roam.mode === 'walking-out') {
+        if ((roam.routeIndex || 0) < (roam.route?.length || 1) - 1) {
+          roam.routeIndex = (roam.routeIndex || 0) + 1;
+          roam.from = roam.to.clone();
+          roam.to = roam.route[roam.routeIndex].clone();
+          roam.progress = 0;
+          roam.duration = Math.max(0.35, roam.from.distanceTo(roam.to) / 1.15);
+        } else if (roam.mode === 'walking-out') {
           roam.mode = 'visiting';
           roam.timer = 2.2 + Math.random() * 2.8;
         } else {
@@ -1429,9 +1487,12 @@ export class OfficeScene {
       if (roam.timer <= 0) {
         roam.mode = 'walking-back';
         roam.from = entity.root.position.clone();
-        roam.to = home.clone();
+        roam.route = routeWithDoors(roam.from, home.clone())
+          .map((point) => new THREE.Vector3(point.x, home.y, point.z));
+        roam.routeIndex = 0;
+        roam.to = roam.route[0].clone();
         roam.progress = 0;
-        roam.duration = Math.max(1.2, roam.from.distanceTo(home) / 0.75);
+        roam.duration = Math.max(1.2, roam.from.distanceTo(roam.to) / 0.75);
       }
       return;
     }
@@ -1445,7 +1506,10 @@ export class OfficeScene {
       roam.count += 1;
       roam.mode = 'walking-out';
       roam.from = entity.root.position.clone();
-      roam.to = new THREE.Vector3(spot.x, home.y, spot.z);
+      roam.route = routeWithDoors(roam.from, new THREE.Vector3(spot.x, home.y, spot.z))
+        .map((point) => new THREE.Vector3(point.x, home.y, point.z));
+      roam.routeIndex = 0;
+      roam.to = roam.route[0].clone();
       roam.progress = 0;
       roam.duration = Math.max(1.4, roam.from.distanceTo(roam.to) / 0.78);
     }
