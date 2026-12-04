@@ -61,9 +61,11 @@ async function createRole(code, name, permissions) {
 before(async () => {
   await adminHeaders();
   viewerRoleId = await createRole(viewerRoleCode, 'QA Viewer', [
+    'bimbel_billing.manage', 'bimbel_payout.manage', 'bimbel_room.manage', 'bimbel_schedule.manage', 'bimbel_tutor.manage',
     'cms.access', 'questions.read', 'presentation.read', 'tryout.access'
   ]);
   editorRoleId = await createRole(editorRoleCode, 'QA Editor', [
+    'bimbel_billing.manage', 'bimbel_payout.manage', 'bimbel_room.manage', 'bimbel_schedule.manage', 'bimbel_tutor.manage',
     'cms.access', 'questions.read', 'questions.write', 'questions.create',
     'questions.update', 'questions.delete', 'question_sheets.create',
     'question_sheets.read', 'question_sheets.update', 'question_sheets.delete',
@@ -72,6 +74,7 @@ before(async () => {
     'presentation.read'
   ]);
   validatorRoleId = await createRole(validatorRoleCode, 'QA Validator', [
+    'bimbel_billing.manage', 'bimbel_payout.manage', 'bimbel_room.manage', 'bimbel_schedule.manage', 'bimbel_tutor.manage',
     'cms.access', 'questions.read', 'questions.review', 'readiness.write',
     'tryout.access', 'presentation.read'
   ]);
@@ -242,6 +245,7 @@ test('A-12 daftar permission hanya untuk admin', async () => {
   const admin = await call('/api/v1/permissions', { headers: await adminHeaders() });
   assert.equal(admin.status, 200);
   assert.deepEqual(admin.body.data.permissions.map((item) => item.code).sort(), [
+    'bimbel_billing.manage', 'bimbel_payout.manage', 'bimbel_room.manage', 'bimbel_schedule.manage', 'bimbel_tutor.manage',
     'cms.access',
     'mapels.create', 'mapels.delete', 'mapels.manage', 'mapels.read', 'mapels.update',
     'participants.create', 'participants.delete', 'participants.read', 'participants.update',

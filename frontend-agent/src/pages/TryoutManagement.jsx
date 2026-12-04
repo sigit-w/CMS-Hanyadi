@@ -998,6 +998,16 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
                     <TableCell>
                       <div className="font-medium">#{tryout.id} {tryout.name}</div>
                       <div className="text-xs text-muted-foreground">{jenjangLabel(tryout)} · {tryoutMapelText(tryout)}</div>
+                      <div className="mt-1 space-y-0.5" data-qa="Q6Y-05" data-testid="peserta-per-sesi">
+                        <div className="text-xs font-medium">URL Peserta per Sesi</div>
+                        {tryoutSessionUrls(tryout).length > 0 ? (
+                          tryoutSessionUrls(tryout).map((url) => (
+                            <div key={url} className="font-mono text-xs break-all text-muted-foreground">{url}</div>
+                          ))
+                        ) : (
+                          <div className="text-xs text-muted-foreground">—</div>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-start gap-2">
@@ -1026,6 +1036,11 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" size="sm"
+                          onClick={() => handleCopySessionUrls(tryout)}
+                          aria-label={`Salin URL peserta per sesi ${tryout.name}`}>
+                          Salin URL Peserta
+                        </Button>
                         <Button type="button" variant="outline" size="sm" onClick={() => openEditTryout(tryout)}>
                           Ubah
                         </Button>

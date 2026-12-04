@@ -74,6 +74,27 @@ export function parseId(value, field = 'id') {
   return id;
 }
 
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+// Format YYYY-MM-DD + validasi tanggal kalender nyata memakai komponen UTC.
+// Contoh ditolak: 2026-02-30, 2026-13-01, 2026-04-31, 2025-02-29.
+export function requireCalendarDate(value, field = 'tanggal') {
+  if (typeof value !== 'string' || !CALENDAR_DATE_PATTERN.test(value.trim())) {
+    throw new ApiError('VALIDATION_ERROR', `${field} harus berformat YYYY-MM-DD`);
+  }
+  const text = value.trim();
+  const [year, month, day] = text.split('-').map(Number);
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, month - 1, day);
+  if (date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day) {
+    throw new ApiError('VALIDATION_ERROR', `${field} bukan tanggal kalender yang valid`);
+  }
+  return text;
+}
+
 function hasContent(value) {
   if (Array.isArray(value)) return value.length > 0;
   return value !== undefined && value !== null && value !== '';

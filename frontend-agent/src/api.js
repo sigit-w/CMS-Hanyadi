@@ -289,3 +289,71 @@ export async function importFile(file, type) {
   }
   return body.data;
 }
+
+// ---------------- Bimbel (BE-51 / migration 042) ----------------
+export const getBimbelTutors = () => request('/bimbel/tutors');
+export const createBimbelTutor = (payload) =>
+  request('/bimbel/tutors', { method: 'POST', body: JSON.stringify(payload) });
+export const updateBimbelTutor = (id, payload) =>
+  request(`/bimbel/tutors/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const deleteBimbelTutor = (id) => request(`/bimbel/tutors/${id}`, { method: 'DELETE' });
+export const getBimbelRooms = () => request('/bimbel/rooms');
+export const createBimbelRoom = (payload) =>
+  request('/bimbel/rooms', { method: 'POST', body: JSON.stringify(payload) });
+export const updateBimbelRoom = (id, payload) =>
+  request(`/bimbel/rooms/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const deleteBimbelRoom = (id) => request(`/bimbel/rooms/${id}`, { method: 'DELETE' });
+export const getBimbelEnrollments = (params) => request(withQuery('/bimbel/enrollments', params ?? {}));
+export const createBimbelEnrollment = (payload) =>
+  request('/bimbel/enrollments', { method: 'POST', body: JSON.stringify(payload) });
+export const updateBimbelEnrollment = (id, payload) =>
+  request(`/bimbel/enrollments/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const getBimbelSessions = (params) => request(withQuery('/bimbel/sessions', params ?? {}));
+export const getBimbelSession = (id) => request(`/bimbel/sessions/${id}`);
+export const createBimbelSession = (payload) =>
+  request('/bimbel/sessions', { method: 'POST', body: JSON.stringify(payload) });
+export const updateBimbelSession = (id, payload) =>
+  request(`/bimbel/sessions/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const deleteBimbelSession = (id) => request(`/bimbel/sessions/${id}`, { method: 'DELETE' });
+export const setBimbelSessionStatus = (id, status) =>
+  request(`/bimbel/sessions/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+export const getBimbelAttendance = (id) => request(`/bimbel/sessions/${id}/attendance`);
+export const setBimbelAttendance = (id, payload) =>
+  request(`/bimbel/sessions/${id}/attendance`, { method: 'PATCH', body: JSON.stringify(payload) });
+export const generateBimbelBilling = (payload) =>
+  request('/bimbel/billing/generate', { method: 'POST', body: JSON.stringify(payload) });
+export const generateBimbelUpfront = (enrollmentId, payload = {}) =>
+  request(`/bimbel/enrollments/${enrollmentId}/upfront`, { method: 'POST', body: JSON.stringify(payload) });
+export const getBimbelInvoices = (params) => request(withQuery('/bimbel/invoices', params ?? {}));
+export const getBimbelInvoice = (id) => request(`/bimbel/invoices/${id}`);
+export const payBimbelInvoice = (id, payload) =>
+  request(`/bimbel/invoices/${id}/payments`, { method: 'POST', body: JSON.stringify(payload) });
+export const getBimbelInvoicePayments = (id) => request(`/bimbel/invoices/${id}/payments`);
+export const generateBimbelPayouts = (payload) =>
+  request('/bimbel/payouts/generate', { method: 'POST', body: JSON.stringify(payload) });
+export const getBimbelPayouts = (params) => request(withQuery('/bimbel/payouts', params ?? {}));
+export const getBimbelPayout = (id) => request(`/bimbel/payouts/${id}`);
+export const getBimbelPayoutReconciliation = (id) => request(`/bimbel/payouts/${id}/reconciliation`);
+export const setBimbelPayoutStatus = (id, status) =>
+  request(`/bimbel/payouts/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+export const payBimbelPayout = (id, payload) =>
+  request(`/bimbel/payouts/${id}/pay`, { method: 'POST', body: JSON.stringify(payload) });
+export const getBimbelPayoutPayments = (id) => request(`/bimbel/payouts/${id}/payments`);
+export const getBimbelReportStudentBilling = () => request('/bimbel/reports/student-billing');
+export const getBimbelReportStudentPayments = () => request('/bimbel/reports/student-payments');
+export const getBimbelReportTutorPayouts = () => request('/bimbel/reports/tutor-payouts');
+export const getProgramMapels = (id) => request(`/program-belajar/${id}/mapels`);
+export const setProgramMapels = (id, mapelIds) =>
+  request(`/program-belajar/${id}/mapels`, { method: 'PUT', body: JSON.stringify({ mapel_ids: mapelIds }) });
+
+// ---------------- Branding ----------------
+export const getBranding = (scope) => request(`/settings/branding/${scope}`);
+export const updateBranding = (scope, payload) =>
+  request(`/settings/branding/${scope}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const uploadBrandingLogo = (scope, file) => {
+  const form = new FormData();
+  form.append('logo', file);
+  return request(`/settings/branding/${scope}/logo`, { method: 'POST', body: form });
+};
+export const getPublicBranding = (scope) => rawRequest(`/public/branding/${scope}`);
+export const getPublicBrandingCms = () => rawRequest('/public/branding/cms');

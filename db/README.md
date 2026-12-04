@@ -4,7 +4,7 @@
 
 Skema ditujukan untuk database `bank_soal_db` dengan user `bank_soal_user` pada PostgreSQL 16 lokal.
 
-Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `041` (termasuk Fase 6ae dan perbaikan research agent 2026-12-02). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
+Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `043` (termasuk Fase 6ae, Bimbel Fase 6af, dan perbaikan research agent 2026-12-02). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
 
 Inisialisasi baseline arsip Fase 3 (opsional, bukan langkah untuk mendapatkan skema aktif):
 
@@ -327,6 +327,44 @@ PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
 ```
 
 `041` hanya mengganti CHECK `research_query_config_max_tokens_check` menjadi rentang 300–12000. Tidak ada perubahan struktur tabel atau data. Latar belakang: model `recursive/flint-v1.0:free` memakai mandatory reasoning yang ikut dihitung ke `max_tokens`, sehingga cap 4000 bisa habis sebelum `content` JSON dihasilkan. Batas free OpenRouter berbasis jumlah request (20/menit, 50/hari untuk akun dengan pembelian kredit <10), bukan jumlah token; harga model tersebut 0 untuk prompt dan completion.
+
+Bimbel Fase 6af — tutor, ruang, program multi-mapel, enrollment, sesi, kehadiran, tagihan paket/cicilan, payout pengajar, dan branding app_settings (migrasi `042`; idempotent, **backup wajib lebih dulu**):
+
+```bash
+PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
+  -U bank_soal_user -d bank_soal_db \
+  -1 -f /opt/virtual-office-bank-soal/db/migrations/042_bimbel_be51.sql
+```
+
+`042` memakai `siswa`, `program_belajar`, `program_belajar_schedules`, dan `app_settings` yang sudah ada; tidak membuat master siswa/program baru. Tabel baru: `tutors`, `rooms`, `program_belajar_mapel`, `bimbel_enrollments`, `bimbel_sessions`, `bimbel_session_students`, `bimbel_attendance`, `bimbel_invoices`, `bimbel_payments`, `tutor_payouts`, dan `tutor_payout_payments`. Permission eksplisit `bimbel_tutor.manage`, `bimbel_room.manage`, `bimbel_schedule.manage`, `bimbel_billing.manage`, `bimbel_payout.manage` hanya diberikan ke role `admin`. Key branding `branding_cms` dan `branding_tryout` dibuat dengan `ON CONFLICT DO NOTHING`.
+
+Ruang pada template jadwal recurring (migrasi `043`; idempotent, dijalankan setelah `042`, **backup wajib lebih dulu**):
+
+```bash
+PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
+  -U bank_soal_user -d bank_soal_db \
+  -1 -f /opt/virtual-office-bank-soal/db/migrations/043_bimbel_room_schedule.sql
+```
+
+`043` menambah kolom opsional `program_belajar_schedules.room_id` dengan FK `ON DELETE SET NULL` ke `rooms`. Bila template punya `room_id`, sesi yang memakai `schedule_id` wajib memakai ruang, hari, dan jam template. Jadwal recurring tanpa `room_id` tetap kompatibel.
+
+Backup sebelum apply/up (disarankan juga sebelum down) dan rollback resmi:
+
+```bash
+# Backup custom-format (lihat juga scripts/backup-db.sh)
+pg_dump -h 127.0.0.1 -U bank_soal_user -d bank_soal_db -Fc \
+  -f /tmp/opencode/bank_soal_db-pre-bimbel-$(date +%Y%m%d-%H%M%S).dump
+
+# Down resmi, urutan wajib: 043 lalu 042 (destruktif untuk data bimbel)
+PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
+  -U bank_soal_user -d bank_soal_db \
+  -1 -f /opt/virtual-office-bank-soal/db/migrations/down/043_bimbel_room_schedule_down.sql
+PGPASSWORD='<password>' psql -h 127.0.0.1 -p 5432 \
+  -U bank_soal_user -d bank_soal_db \
+  -1 -f /opt/virtual-office-bank-soal/db/migrations/down/042_bimbel_be51_down.sql
+```
+
+Kedua down bersifat idempotent (`IF EXISTS`). `042` down menghapus tabel bimbel, permission bimbel, row branding yang dibuat migrasi, dan kolom billing pada `program_belajar`. Karena itu backup pra-down wajib; restore dump bila rollback perlu mempertahankan data bimbel.
 
 Istilah **dipakai** pada daftar soal berarti `usage_count > 0`, yaitu soal muncul di minimal satu `question_sheet_questions` yang bergabung ke `question_sheets` dengan `archived = false`; lembar terarsip/dihapus tidak dihitung. `GET /api/v1/questions?usage=unused|used` menerapkan definisi itu di query list **dan** count, sehingga total pagination konsisten. `GET /api/v1/question-sheets?name=...` memakai `ILIKE` untuk nama dan dapat digabung dengan filter `jenjang`/`mapel` pada list dan count; keduanya tidak mengubah skema.
 

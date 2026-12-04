@@ -227,12 +227,10 @@ export function buildTryoutReportWorkbook({ titleName, jenjangTitle, reportDateV
 
   const notes = [
     'KETERANGAN :',
-    '1. Nilai di atas adalah nilai MURNI HASIL TRYOUT',
-    '2. B = Jumlah benar, S = jumlah salah',
-    '3. Nilai diurutkan berdasar :',
+    '1. Nilai di atas adalah nilai MURNI HASIL TRYOUT | 2. B = Jumlah benar, S = jumlah salah | 3. Nilai diurutkan berdasar :',
     '- Jumlah nilai',
-    ...groups.map((group) => `- Nilai ${group.name}`),
-    '- Waktu'
+    '- Waktu',
+    ...groups.map((group) => `- Nilai ${group.name}`)
   ];
   const notesStart = 8 + participants.length + 1;
   notes.forEach((text, index) => {

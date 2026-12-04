@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   createJenjang, createMapel, deleteJenjang, deleteMapel,
   getBankAccountSetting, getJenjangs, getMapels,
-  updateBankAccountSetting, updateJenjang, updateMapel
+  updateBankAccountSetting, updateJenjang, updateMapel,
+  getBranding, updateBranding, uploadBrandingLogo
 } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -408,6 +409,269 @@ export default function MapelManagement() {
         </CardContent>
       </Card>
       {confirmDialog}
+      <BrandingSection />
     </div>
+  );
+}
+
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const LOGO_MAX_BYTES = 2 * 1024 * 1024; // maksimum 2 MB
+const LOGO_DIMENSION = 300;
+const DEFAULT_LOGO_FALLBACK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><rect width="300" height="300" rx="48" fill="#4f46e5"/><text x="150" y="185" font-family="sans-serif" font-size="120" font-weight="700" fill="#fff" text-anchor="middle">BS</text></svg>');
+
+function BrandingScope({ scope, title }) {
+  const [name, setName] = useState('');
+  const [logoUrl, setLogoUrl] = useState(null);
+  const [logoSize, setLogoSize] = useState(null);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [removePending, setRemovePending] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const objectUrlRef = useRef(null);
+  const selectionRef = useRef(0);
+  const mountedRef = useRef(true);
+  const [confirm, confirmDialog] = useConfirm();
+
+  function revokePreviewUrl() {
+    if (!objectUrlRef.current) return;
+    URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+  }
+
+  function resetPendingLogo() {
+    selectionRef.current += 1;
+    revokePreviewUrl();
+    setPreviewUrl(null);
+    setPendingFile(null);
+  }
+
+  function applyBranding(b) {
+    setName(b.name ?? '');
+    setLogoUrl(b.logo_url ?? null);
+    setLogoSize(b.logo_width || b.logo_height ? `${b.logo_width ?? '?'}x${b.logo_height ?? '?'}` : null);
+  }
+
+  async function syncFromServer() {
+    const d = await getBranding(scope);
+    applyBranding(d.branding ?? {});
+  }
+
+  // Bebaskan object URL milik preview lokal saat komponen diganti/unmount.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      selectionRef.current += 1;
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => { setLogoFailed(false); }, [logoUrl, previewUrl, removePending]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    resetPendingLogo();
+    setRemovePending(false);
+    getBranding(scope)
+      .then((d) => { if (active) applyBranding(d.branding ?? {}); })
+      .catch((e) => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [scope]);
+
+  async function save() {
+    const trimmedName = name.trim();
+    if (!trimmedName) { setError('Nama wajib diisi'); return; }
+    setSaving(true); setError(''); setMessage('');
+    let logoUploaded = false;
+    try {
+      // Upload logo pending lebih dulu. Bila gagal, nama tidak boleh tersimpan.
+      if (pendingFile) {
+        try {
+          await uploadBrandingLogo(scope, pendingFile);
+          logoUploaded = true;
+        } catch (e) {
+          setError(`Upload logo gagal: ${e.message}. Nama belum disimpan; preview logo tetap tersedia, silakan coba lagi.`);
+          return;
+        }
+      }
+      const payload = { name: trimmedName };
+      if (removePending) payload.logo_url = null;
+      const updated = await updateBranding(scope, payload);
+      if (updated?.branding) applyBranding(updated.branding);
+      resetPendingLogo();
+      setRemovePending(false);
+      try {
+        await syncFromServer();
+        setMessage('Tersimpan');
+      } catch (e) {
+        setMessage('Tersimpan');
+        setError(`Tersimpan, tetapi gagal memuat ulang dari server: ${e.message}`);
+      }
+    } catch (e) {
+      if (logoUploaded) {
+        resetPendingLogo();
+        try { await syncFromServer(); } catch { /* biarkan pesan error utama tampil */ }
+      }
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onFile(file) {
+    if (!file) return;
+    const selection = ++selectionRef.current;
+    setError(''); setMessage('');
+    const mime = String(file.type || '').toLowerCase();
+    if (mime === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
+      setError('Logo tidak boleh SVG. Gunakan PNG, JPG, atau WebP.');
+      return;
+    }
+    if (!LOGO_TYPES.includes(mime)) {
+      setError('Logo harus PNG, JPG, atau WebP (tanpa SVG).');
+      return;
+    }
+    if (file.size === 0) {
+      setError('File logo kosong atau tidak dapat dibaca.');
+      return;
+    }
+    if (file.size > LOGO_MAX_BYTES) {
+      setError(`Ukuran logo maksimum ${LOGO_MAX_BYTES / (1024 * 1024)} MB (terbaca ${(file.size / (1024 * 1024)).toFixed(2)} MB).`);
+      return;
+    }
+
+    // Hanya baca dimensi & buat preview lokal; tidak ada upload/tulis sebelum Simpan.
+    const url = URL.createObjectURL(file);
+    const dims = await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    // File sudah diganti/unmount saat pembacaan berlangsung: jangan simpan URL.
+    if (!mountedRef.current || selection !== selectionRef.current) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    if (!dims) {
+      URL.revokeObjectURL(url);
+      setError('File gambar tidak dapat dibaca (korup atau bukan gambar valid).');
+      return;
+    }
+    if (dims.width !== LOGO_DIMENSION || dims.height !== LOGO_DIMENSION) {
+      URL.revokeObjectURL(url);
+      setError(`Logo harus tepat ${LOGO_DIMENSION}x${LOGO_DIMENSION} px (terbaca ${dims.width}x${dims.height}).`);
+      return;
+    }
+
+    revokePreviewUrl();
+    objectUrlRef.current = url;
+    setPreviewUrl(url);
+    setPendingFile(file);
+    setRemovePending(false);
+    setLogoSize(`${dims.width}x${dims.height}`);
+  }
+
+  async function handleRemoveLogo() {
+    if (!pendingFile && !logoUrl) return;
+    const approved = await confirm({
+      title: `Hapus logo ${title}`,
+      description: 'Logo akan dikembalikan ke fallback default. Perubahan logo disimpan saat Anda menekan Simpan.',
+      confirmLabel: 'Hapus logo',
+      destructive: true
+    });
+    if (!approved) return;
+    setError(''); setMessage('');
+    resetPendingLogo();
+    if (logoUrl) {
+      setRemovePending(true);
+      setLogoSize(null);
+      setMessage('Logo akan dihapus dari server setelah klik Simpan.');
+    } else {
+      setMessage('Pilihan logo dibatalkan. Belum ada perubahan tersimpan.');
+    }
+  }
+
+  const preview = logoFailed
+    ? DEFAULT_LOGO_FALLBACK
+    : (previewUrl || (!removePending ? logoUrl : null) || DEFAULT_LOGO_FALLBACK);
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 pt-6">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <div className="flex items-start gap-4">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+            <img src={preview} alt={`${title} logo`} className="h-full w-full object-contain"
+              onError={() => setLogoFailed(true)} />
+          </div>
+          <div className="flex-1 space-y-2">
+            <Label htmlFor={`branding-${scope}-name`}>Nama</Label>
+            <Input id={`branding-${scope}-name`} value={name} maxLength={128} disabled={loading || saving}
+              onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor={`branding-${scope}-logo`}>Logo (PNG/JPG/WebP, 300x300 px)</Label>
+            <Input id={`branding-${scope}-logo`} type="file" accept="image/png,image/jpeg,image/webp" disabled={loading || saving}
+              onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; onFile(file); }} />
+            <p className="text-xs text-muted-foreground">
+              Preview di atas; fallback default bila logo kosong atau gagal dimuat.{logoSize ? ` (${logoSize})` : ''}
+            </p>
+            {pendingFile && (
+              <p className="text-xs text-amber-700">
+                Preview lokal: {pendingFile.name} — belum diupload. Klik Simpan untuk menyimpan.
+              </p>
+            )}
+            {removePending && (
+              <p className="text-xs text-amber-700">Logo akan dihapus dan kembali ke fallback setelah klik Simpan.</p>
+            )}
+            {!logoUrl && !pendingFile && !removePending && (
+              <p className="text-xs text-muted-foreground">Belum ada logo custom — memakai fallback.</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline"
+                disabled={saving || loading || removePending || (!logoUrl && !pendingFile)}
+                onClick={handleRemoveLogo}>Hapus logo</Button>
+              {removePending && (
+                <Button type="button" size="sm" variant="ghost" disabled={saving}
+                  onClick={() => { setRemovePending(false); setMessage(''); }}>Batalkan hapus</Button>
+              )}
+            </div>
+          </div>
+        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <div className="flex items-center gap-3">
+          <Button size="sm" disabled={saving || loading || !name.trim()} onClick={save}>
+            {saving ? 'Menyimpan…' : 'Simpan'}
+          </Button>
+          {message && <p className="text-sm text-emerald-700">{message}</p>}
+        </div>
+        {confirmDialog}
+      </CardContent>
+    </Card>
+  );
+}
+
+function BrandingSection() {
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Branding</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-xs text-muted-foreground">
+          Satu section Branding. CMS: nama + logo (sidebar/login/title/CMS). Tryout: nama + logo terpisah. Rekening tidak terpengaruh.
+          Permission: hanya admin (backend adminOnly). Kontrak publik: GET /api/v1/public/branding/cms.
+        </p>
+        <BrandingScope scope="cms" title="CMS" />
+        <BrandingScope scope="tryout" title="Tryout" />
+      </CardContent>
+    </Card>
   );
 }

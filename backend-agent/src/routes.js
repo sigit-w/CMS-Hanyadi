@@ -28,7 +28,8 @@ import { questionSheetRouter, attachQuestionSheets } from './questionSheetRoutes
 import { researchSubmissionRouter } from './researchSubmissionRoutes.js';
 import { researchQueryConfigRouter } from './researchQueryConfigRoutes.js';
 import { programBelajarRouter } from './programBelajarRoutes.js';
-import { settingsRouter } from './settingsRoutes.js';
+import { settingsRouter, publicBrandingRouter } from './settingsRoutes.js';
+import { bimbelRouter } from './bimbelRoutes.js';
 
 export const router = Router();
 
@@ -44,6 +45,7 @@ router.use('/uploads', express.static(config.uploadDir, {
   index: false,
   maxAge: '1d'
 }));
+router.use(publicBrandingRouter);
 router.use(authenticate);
 router.use(roleRouter);
 router.use(mapelRouter);
@@ -52,6 +54,7 @@ router.use(questionSheetRouter);
 router.use(researchSubmissionRouter);
 router.use(researchQueryConfigRouter);
 router.use(programBelajarRouter);
+router.use(bimbelRouter);
 router.use(participantRouter);
 router.use(tryoutReportRouter);
 router.use(tryoutRouter);

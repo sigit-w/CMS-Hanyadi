@@ -17,12 +17,19 @@ import TryoutManagement from './pages/TryoutManagement.jsx';
 import TryoutParticipantsPage from './pages/TryoutParticipantsPage.jsx';
 import ProspektusManagement from './pages/ProspektusManagement.jsx';
 import PesertaManagement from './pages/PesertaManagement.jsx';
+import BimbelTutorManagement from './pages/BimbelTutorManagement.jsx';
+import BimbelRoomManagement from './pages/BimbelRoomManagement.jsx';
+import BimbelBillingManagement from './pages/BimbelBillingManagement.jsx';
+import BimbelEnrollmentManagement from './pages/BimbelEnrollmentManagement.jsx';
+import BimbelSessionManagement from './pages/BimbelSessionManagement.jsx';
+import BimbelPayoutManagement from './pages/BimbelPayoutManagement.jsx';
 import { getMe, logout } from './api.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { useBrandingCms } from './hooks/useBranding.js';
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/';
@@ -59,7 +66,13 @@ const NAV_GROUPS = [
     label: 'Manajemen Bimbel',
     items: [
       { path: '/bimbel/siswa', hash: '#/bimbel/siswa', label: 'Kelola Siswa', permission: 'tryouts.manage', icon: Users },
-      { path: '/bimbel/program-belajar', hash: '#/bimbel/program-belajar', label: 'Kelola Program Belajar', permission: 'program_belajar.manage', icon: GraduationCap }
+      { path: '/bimbel/program-belajar', hash: '#/bimbel/program-belajar', label: 'Kelola Program Belajar', permission: 'program_belajar.manage', icon: GraduationCap },
+      { path: '/bimbel/tutor', hash: '#/bimbel/tutor', label: 'Tutor / Pengajar', permission: 'bimbel_tutor.manage', icon: GraduationCap },
+      { path: '/bimbel/ruang-kelas', hash: '#/bimbel/ruang-kelas', label: 'Ruang Kelas', permission: 'bimbel_room.manage', icon: GraduationCap },
+      { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Tagihan Paket', permission: 'bimbel_billing.manage', icon: GraduationCap },
+      { path: '/bimbel/enrolment', hash: '#/bimbel/enrolment', label: 'Enrolment', permission: 'bimbel_schedule.manage', icon: GraduationCap },
+      { path: '/bimbel/sesi-dan-jadwal', hash: '#/bimbel/sesi-dan-jadwal', label: 'Sesi & Jadwal', permission: 'bimbel_schedule.manage', icon: GraduationCap },
+      { path: '/bimbel/fee-payout-pengajar', hash: '#/bimbel/fee-payout-pengajar', label: 'Fee & Payout Pengajar', permission: 'bimbel_payout.manage', icon: GraduationCap }
     ]
   },
   {
@@ -86,7 +99,9 @@ const ROUTE_ALIASES = {
   '/tryouts/new': '/tryouts',
   '/tryouts/peserta': '/bimbel/siswa',
   '/tryouts/prospektus': '/tryouts/peserta-umum',
-  '/program-belajar': '/bimbel/program-belajar'
+  '/program-belajar': '/bimbel/program-belajar',
+  '/bimbel/operasional': '/bimbel/tutor',
+  '/bimbel/tutor/new': '/bimbel/tutor'
 };
 const HASH_REDIRECT_ALIASES = { '/tryouts/prospektus': '/tryouts/peserta-umum' };
 
@@ -108,6 +123,8 @@ function NavLink({ item, active, onNavigate }) {
 }
 
 export default function App() {
+  const branding = useBrandingCms();
+  const [brandLogoFailed, setBrandLogoFailed] = useState(false);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -126,6 +143,8 @@ export default function App() {
   }, []);
 
   useEffect(() => { setMobileOpen(false); }, [route]);
+
+  useEffect(() => { setBrandLogoFailed(false); }, [branding.logo_url]);
 
   useEffect(() => {
     const redirect = HASH_REDIRECT_ALIASES[route];
@@ -150,6 +169,7 @@ export default function App() {
   if (!session) {
     return (
       <LoginView
+        branding={branding}
         onLogin={() => getMe()
           .then((data) => setSession(data))
           .catch(() => setSession(null))}
@@ -207,6 +227,18 @@ export default function App() {
     page = <MapelManagement />;
   } else if (activePath === '/bimbel/program-belajar') {
     page = <ProgramBelajarManagement />;
+  } else if (activePath === '/bimbel/tutor') {
+    page = <BimbelTutorManagement tab={route === '/bimbel/tutor/new' ? 'create' : 'list'} onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/bimbel/tutor/new' : '#/bimbel/tutor'; }} />;
+  } else if (activePath === '/bimbel/ruang-kelas') {
+    page = <BimbelRoomManagement />;
+  } else if (activePath === '/bimbel/tagihan-paket') {
+    page = <BimbelBillingManagement />;
+  } else if (activePath === '/bimbel/enrolment') {
+    page = <BimbelEnrollmentManagement />;
+  } else if (activePath === '/bimbel/sesi-dan-jadwal') {
+    page = <BimbelSessionManagement />;
+  } else if (activePath === '/bimbel/fee-payout-pengajar') {
+    page = <BimbelPayoutManagement />;
   } else if (activePath === '/research-query-config') {
     page = <ResearchQueryConfig />;
   } else if (activePath === '/roles') {
@@ -225,9 +257,13 @@ export default function App() {
     <div className="flex h-full flex-col">
       <div className="px-6 py-5">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-bold">BS</div>
+          <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-primary text-primary-foreground text-sm font-bold">
+            {branding.logo_url && !brandLogoFailed
+              ? <img src={branding.logo_url} alt="" className="h-full w-full object-contain"
+                  onError={() => setBrandLogoFailed(true)} />
+              : branding.name.slice(0, 2).toUpperCase()}</div>
           <div>
-            <div className="text-sm font-semibold leading-none">Bank Soal</div>
+            <div className="text-sm font-semibold leading-none">{branding.name}</div>
             <div className="text-xs text-muted-foreground">CMS Admin</div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { login } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -6,11 +6,16 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useToastedState } from '@/components/ui/toast';
 
-export default function LoginView({ onLogin }) {
+export default function LoginView({ onLogin, branding }) {
+  const name = branding?.name || 'Bank Soal';
+  const logoUrl = branding?.logo_url || null;
+  const [logoFailed, setLogoFailed] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useToastedState('error');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => { setLogoFailed(false); }, [logoUrl]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -30,8 +35,12 @@ export default function LoginView({ onLogin }) {
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground text-lg font-bold">BS</div>
-          <h1 className="text-2xl font-semibold tracking-tight">CMS Bank Soal</h1>
+          <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground text-lg font-bold">
+            {logoUrl && !logoFailed
+              ? <img src={logoUrl} alt="" className="h-full w-full object-contain"
+                  onError={() => setLogoFailed(true)} />
+              : name.slice(0, 2).toUpperCase()}</div>
+          <h1 className="text-2xl font-semibold tracking-tight">CMS {name}</h1>
           <p className="text-sm text-muted-foreground">Masuk untuk mengelola soal, tryout, dan pengguna.</p>
         </div>
         <Card>

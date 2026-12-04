@@ -86,9 +86,6 @@ export function requireTryoutSession(permission = 'presentation.read') {
         if (!event || (claimedEventId !== null && Number(event.event_id) !== claimedEventId)) {
           return unauthorized(res);
         }
-        if (!event.ends_at || Date.now() > Date.parse(event.ends_at)) {
-          return gone(res);
-        }
         tryoutEventId = Number(event.event_id);
       }
       req.auth = {

@@ -635,3 +635,21 @@ Akar masalah: model `recursive/flint-v1.0:free` memakai mandatory reasoning. Tok
 Perbaikan: migrasi `041` mengganti CHECK `research_query_config_max_tokens_check` menjadi 300–12000; config aktif diset 12000; backend, UI, dan workflow memakai batas 12000; workflow menambahkan `reasoning: {exclude:true}`, error eksplisit bila content kosong, trigger manual, dan timeout LLM 900000 ms; unit n8n memakai `N8N_RUNNERS_TASK_TIMEOUT=900`. Backup DB: `/tmp/opencode/bank_soal_db-pre041-20261202-140043.dump`; backup workflow/env: `/tmp/opencode/n8n-fix-backup/`.
 
 Verifikasi: run manual 2026-12-02 14:07–14:10 WIB sukses dalam 148 detik; 2 draft baru `#56/#57` berstatus `need_review`, ledger Desember menjadi runs 4/searches 1/questions 2. Perubahan belum di-commit saat catatan ini ditulis.
+
+## Fase 6af — Bimbel Billing/Payroll + Branding Settings — 2026-12-04
+
+Pemilik meminta dua scope: (1) **Major** fitur bimbingan belajar di CMS dengan pengajar, siswa, paket/program sesuai jenjang, jadwal, ruang kelas sesuai jadwal, tagihan bulanan siswa, dan fee/gaji pengajar; (2) **Minor** satu section Pengaturan Umum untuk admin upload logo + isi nama CMS dan logo + isi nama halaman Tryout. Flow, kondisi existing, AC, pertanyaan terbuka, dan breakdown ada di `pm-agent/tasks/phase6af-backlog.md`.
+
+Kondisi existing dicatat: **Kelola Siswa** `#/bimbel/siswa` + tabel `siswa`/`prospektus` sudah ada; **Kelola Program Belajar** `#/bimbel/program-belajar` + tabel `program_belajar` + recurring `program_belajar_schedules` + `jenjang_id` + `biaya` sudah ada; siswa sudah punya `program_belajar_id`. Yang belum ada: tutor/pengajar, ruang kelas, sesi tanggal, enrollment per paket, kehadiran, tagihan bulanan, payout/fee pengajar, Branding. Pengaturan Umum `#/mapels` + `app_settings` + rekening sudah ada. Agen: `backend-agent`, `frontend-agent`, `tryout-agent`, `qa-agent`. Implementasi **tidak dimulai**; tunggu keputusan PM pertanyaan terbuka sebelum BE/FE final.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-36 | PM | P1 | done | - | Kondisi CMS existing dicatat; flow + breakdown; handoff diterbitkan |
+| BE-51 | Backend | P0 | done | PM-36 | Migration `042`, API Bimbel, konflik+kapasitas, kehadiran, billing/cicilan, payroll, Branding, RBAC, OpenAPI; tests 250 pass/16 pre-existing fail; no commit; `handoff-BE51.md` |
+| FE-48 | Frontend | P0 | done + remediation done | BE-51 done | Bimbel split 6 pages; branding preview-before-save, 2MB, corrupt/no-SVG, 300x300, fallback/reset; CMS runtime metadata; Q6Y marker; 6 separate Bimbel routes; build PASS; no QA-GO; no commit; `handoff-FE48.md` |
+| TRY-26 | Tryout | P1 | done + remediation done | BE-51 done | `applyBranding()` all routes + safe raster-only logo + fallback; Q6Y markers/session isolation tryout-side; package build/check PASS; no SVG; no innerHTML; no QA-GO; no commit; `handoff-TRY26.md` |
+| QA-48 | QA | P0 | **GO** | BE-51, FE-48, TRY-26 done | QA-48 final verification `ses_dbf6b197dffeT27OcSu0G9i558`; full backend 272/272; phase6af 15/15; Q6Y 5/5; builds PASS; migration 042+043 reversible + data preservation; OpenAPI/RBAC PASS; matrix/cleanup PASS; `qa-agent/reports/phase6af-release-gate.md`; no production deploy |
+
+Handoff diterbitkan ke Backend, Frontend, Tryout, QA. Tidak ada perubahan kode produksi di task PM ini.
+
+Keputusan PM 2026-12-04 dicatat di `phase6af-backlog.md`: `billing_mode=monthly|upfront`; monthly `monthly_amount`+`monthly_due_day`+`billing_start_date`; upfront total `program_belajar.biaya` full/cicilan di awal; tenor konfigurabel; pecah rata + pembulatan tenor terakhir; **tanpa denda; tanpa pro-rata**; fee pengajar `flat_monthly|per_session` default `flat_monthly`, payout bulanan + rekonsiliasi sesi terlaksana; satu siswa biasanya 1 paket aktif + exception multi-paket admin override; satu paket multi-mapel; cek kapasitas ruang; satu pengajar per sesi; RBAC `bimbel_tutor.manage`,`bimbel_room.manage`,`bimbel_schedule.manage`,`bimbel_billing.manage`,`bimbel_payout.manage`; branding PNG/JPG/WebP max server 300x300; CMS name title/login/sidebar/metadata.

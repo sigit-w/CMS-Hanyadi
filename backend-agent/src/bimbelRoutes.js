@@ -1,0 +1,937 @@
+import { Router } from 'express';
+import { query, withTransaction } from './db.js';
+import { ApiError, asyncHandler } from './errors.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
+import { parseId, requireCalendarDate } from './validate.js';
+
+export const bimbelRouter = Router();
+
+const nowMeta = () => ({ ts: new Date().toISOString() });
+const manageTutor = authorize('bimbel_tutor.manage');
+const manageRoom = authorize('bimbel_room.manage');
+const manageSchedule = authorize('bimbel_schedule.manage');
+const manageBilling = authorize('bimbel_billing.manage');
+const managePayout = authorize('bimbel_payout.manage');
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const SESSION_STATUSES = ['scheduled', 'completed', 'cancelled', 'rescheduled', 'no_show'];
+const NOT_COUNTED = ['cancelled', 'rescheduled'];
+const FEE_MODES = ['flat_monthly', 'per_session'];
+const BILLING_MODES = ['monthly', 'upfront'];
+const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function money(value, field = 'nominal') {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 999999999999.99) {
+    throw new ApiError('VALIDATION_ERROR', `${field} harus angka nonnegative`);
+  }
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+function requireText(value, field, max = 128) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ApiError('VALIDATION_ERROR', `${field} wajib diisi`);
+  }
+  return value.trim().slice(0, max);
+}
+
+function optionalText(value, max = 255) {
+  if (value === undefined || value === null || value === '') return null;
+  return String(value).trim().slice(0, max);
+}
+
+function requireDate(value, field) {
+  return requireCalendarDate(value, field);
+}
+
+function requireDateTime(value, field) {
+  if (value === undefined || value === null || value === '') return new Date();
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new ApiError('VALIDATION_ERROR', `${field} harus tanggal/waktu yang valid`);
+  }
+  return date;
+}
+
+function weekdayName(dateText) {
+  const [year, month, day] = dateText.split('-').map(Number);
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, month - 1, day);
+  return DAY_NAMES[date.getUTCDay()];
+}
+
+function cents(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100);
+}
+
+function requireTime(value, field) {
+  if (typeof value !== 'string' || !TIME_PATTERN.test(value.trim())) {
+    throw new ApiError('VALIDATION_ERROR', `${field} harus berformat HH:MM (24 jam)`);
+  }
+  return value.trim();
+}
+
+function requirePositiveInt(value, field, min = 1, max = 100000) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new ApiError('VALIDATION_ERROR', `${field} harus angka bulat ${min}-${max}`);
+  }
+  return n;
+}
+
+function bool(value, def = false) {
+  if (value === undefined || value === null) return def;
+  return value === true || value === 'true' || value === 1;
+}
+
+function periodMonth(year, month) {
+  const y = Number(year);
+  const m = Number(month);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12 || y < 2000 || y > 2100) {
+    throw new ApiError('VALIDATION_ERROR', 'year/month tidak valid');
+  }
+  return `${y}-${String(m).padStart(2, '0')}-01`;
+}
+
+// ---------------- Tutor ----------------
+bimbelRouter.get('/bimbel/tutors', manageTutor, asyncHandler(async (req, res) => {
+  const { rows } = await query('SELECT * FROM tutors ORDER BY id DESC');
+  res.json({ ok: true, data: { tutors: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res) => {
+  const { rows } = await query('SELECT * FROM tutors WHERE id = $1', [parseId(req.params.id)]);
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
+  res.json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
+}));
+
+function tutorPayload(body) {
+  const feeMode = body.fee_mode ?? 'flat_monthly';
+  if (!FEE_MODES.includes(feeMode)) throw new ApiError('VALIDATION_ERROR', 'fee_mode harus flat_monthly|per_session');
+  return {
+    name: requireText(body.name, 'nama tutor'),
+    email: optionalText(body.email, 255),
+    phone: optionalText(body.phone, 32),
+    notes: optionalText(body.notes, 1000),
+    is_active: bool(body.is_active, true),
+    fee_mode: feeMode,
+    fee_amount: money(body.fee_amount ?? 0, 'fee_amount'),
+    per_session_rate: money(body.per_session_rate ?? 0, 'per_session_rate')
+  };
+}
+
+bimbelRouter.post('/bimbel/tutors', manageTutor, asyncHandler(async (req, res) => {
+  const p = tutorPayload(req.body ?? {});
+  const { rows } = await query(
+    `INSERT INTO tutors (name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+    [p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate]
+  );
+  res.status(201).json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
+}));
+
+bimbelRouter.put('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const p = tutorPayload(req.body ?? {});
+  const { rows } = await query(
+    `UPDATE tutors SET name=$2, email=$3, phone=$4, notes=$5, is_active=$6, fee_mode=$7, fee_amount=$8, per_session_rate=$9
+     WHERE id=$1 RETURNING *`,
+    [id, p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate]
+  );
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
+  res.json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
+}));
+
+bimbelRouter.delete('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const active = await query('SELECT 1 FROM bimbel_sessions WHERE tutor_id=$1 LIMIT 1', [id]);
+  if (active.rows[0]) throw new ApiError('CONFLICT', 'Tutor masih punya sesi; nonaktifkan saja', 409);
+  const { rowCount } = await query('DELETE FROM tutors WHERE id=$1', [id]);
+  if (!rowCount) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
+  res.json({ ok: true, data: { deleted: true }, meta: nowMeta() });
+}));
+
+// ---------------- Rooms ----------------
+bimbelRouter.get('/bimbel/rooms', manageRoom, asyncHandler(async (req, res) => {
+  const { rows } = await query('SELECT * FROM rooms ORDER BY id DESC');
+  res.json({ ok: true, data: { rooms: rows }, meta: nowMeta() });
+}));
+
+// Ketersediaan ruang: sesi yang sudah memakai ruang pada rentang tanggal + kapasitas.
+bimbelRouter.get('/bimbel/rooms/:id/availability', authorizeAny('bimbel_room.manage', 'bimbel_schedule.manage'), asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const room = (await query('SELECT id, name, capacity, is_active FROM rooms WHERE id=$1', [id])).rows[0];
+  if (!room) throw new ApiError('NOT_FOUND', 'Ruang tidak ditemukan', 404);
+
+  const from = req.query.from
+    ? requireDate(String(req.query.from), 'from')
+    : new Date().toISOString().slice(0, 10);
+  let to;
+  if (req.query.to) {
+    to = requireDate(String(req.query.to), 'to');
+  } else {
+    const date = new Date(0);
+    date.setUTCHours(0, 0, 0, 0);
+    const [year, month, day] = from.split('-').map(Number);
+    date.setUTCFullYear(year, month - 1, day + 30);
+    to = date.toISOString().slice(0, 10);
+  }
+  if (to < from) throw new ApiError('VALIDATION_ERROR', 'to harus sama atau setelah from');
+
+  const { rows } = await query(
+    `SELECT s.id, s.program_id, s.tutor_id, s.session_date::text AS session_date,
+            to_char(s.start_time, 'HH24:MI') AS start_time,
+            to_char(s.end_time, 'HH24:MI') AS end_time, s.status,
+            (SELECT count(*)::int FROM bimbel_session_students ss WHERE ss.session_id=s.id) AS student_count
+     FROM bimbel_sessions s
+     WHERE s.room_id=$1 AND s.session_date BETWEEN $2::date AND $3::date
+       AND s.status <> ALL($4::text[])
+     ORDER BY s.session_date, s.start_time, s.id`,
+    [id, from, to, NOT_COUNTED]
+  );
+  const bookedStudents = rows.reduce((sum, session) => sum + Number(session.student_count), 0);
+  res.json({
+    ok: true,
+    data: {
+      room,
+      capacity: room.capacity,
+      from,
+      to,
+      sessions: rows,
+      booked_sessions: rows.length,
+      booked_students: bookedStudents,
+      available: room.is_active !== false
+    },
+    meta: nowMeta()
+  });
+}));
+
+bimbelRouter.post('/bimbel/rooms', manageRoom, asyncHandler(async (req, res) => {
+  const name = requireText(req.body?.name, 'nama ruang');
+  const capacity = requirePositiveInt(req.body?.capacity ?? 1, 'kapasitas', 1, 100000);
+  const { rows } = await query(
+    `INSERT INTO rooms (name, capacity, notes, is_active) VALUES ($1,$2,$3,$4) RETURNING *`,
+    [name, capacity, optionalText(req.body?.notes, 1000), bool(req.body?.is_active, true)]
+  );
+  res.status(201).json({ ok: true, data: { room: rows[0] }, meta: nowMeta() });
+}));
+
+bimbelRouter.put('/bimbel/rooms/:id', manageRoom, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const name = requireText(req.body?.name, 'nama ruang');
+  const capacity = requirePositiveInt(req.body?.capacity ?? 1, 'kapasitas', 1, 100000);
+  const { rows } = await query(
+    `UPDATE rooms SET name=$2, capacity=$3, notes=$4, is_active=$5 WHERE id=$1 RETURNING *`,
+    [id, name, capacity, optionalText(req.body?.notes, 1000), bool(req.body?.is_active, true)]
+  );
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Ruang tidak ditemukan', 404);
+  res.json({ ok: true, data: { room: rows[0] }, meta: nowMeta() });
+}));
+
+bimbelRouter.delete('/bimbel/rooms/:id', manageRoom, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const used = await query('SELECT 1 FROM bimbel_sessions WHERE room_id=$1 LIMIT 1', [id]);
+  if (used.rows[0]) throw new ApiError('CONFLICT', 'Ruang masih dipakai sesi; nonaktifkan saja', 409);
+  const { rowCount } = await query('DELETE FROM rooms WHERE id=$1', [id]);
+  if (!rowCount) throw new ApiError('NOT_FOUND', 'Ruang tidak ditemukan', 404);
+  res.json({ ok: true, data: { deleted: true }, meta: nowMeta() });
+}));
+
+// ---------------- Enrollment ----------------
+async function checkJenjangAndOneActive(client, siswaId, programId, adminOverride) {
+  const siswa = await client.query('SELECT id, jenjang_id FROM siswa WHERE id=$1', [siswaId]);
+  if (!siswa.rows[0]) throw new ApiError('NOT_FOUND', 'Siswa tidak ditemukan', 404);
+  const program = await client.query('SELECT id, jenjang_id FROM program_belajar WHERE id=$1', [programId]);
+  if (!program.rows[0]) throw new ApiError('NOT_FOUND', 'Program belajar tidak ditemukan', 404);
+  if (siswa.rows[0].jenjang_id && program.rows[0].jenjang_id
+      && Number(siswa.rows[0].jenjang_id) !== Number(program.rows[0].jenjang_id)) {
+    throw new ApiError('VALIDATION_ERROR', 'Paket harus sesuai jenjang siswa');
+  }
+  if (!adminOverride) {
+    const active = await client.query(
+      `SELECT 1 FROM bimbel_enrollments WHERE siswa_id=$1 AND status='active' LIMIT 1`, [siswaId]
+    );
+    if (active.rows[0]) {
+      throw new ApiError('CONFLICT', 'Siswa sudah punya 1 paket aktif; exception multi-paket hanya admin override', 409);
+    }
+  }
+}
+
+bimbelRouter.get('/bimbel/enrollments', manageSchedule, asyncHandler(async (req, res) => {
+  const params = [];
+  let where = 'WHERE 1=1';
+  if (req.query.siswa_id) { params.push(parseId(String(req.query.siswa_id))); where += ` AND e.siswa_id=$${params.length}`; }
+  if (req.query.program_id) { params.push(parseId(String(req.query.program_id))); where += ` AND e.program_id=$${params.length}`; }
+  const { rows } = await query(`SELECT e.* FROM bimbel_enrollments e ${where} ORDER BY e.id DESC`, params);
+  res.json({ ok: true, data: { enrollments: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req, res) => {
+  const siswaId = parseId(String(req.body?.siswa_id ?? ''));
+  const programId = parseId(String(req.body?.program_id ?? ''));
+  const adminOverride = bool(req.body?.admin_override);
+  if (adminOverride && !req.auth.roles.includes('admin')) {
+    throw new ApiError('FORBIDDEN', 'admin_override hanya untuk admin', 403);
+  }
+  const tutorId = req.body?.tutor_id ? parseId(String(req.body.tutor_id)) : null;
+  const enrollment = await withTransaction(async (client) => {
+    await checkJenjangAndOneActive(client, siswaId, programId, adminOverride);
+    if (tutorId) {
+      const t = await client.query('SELECT 1 FROM tutors WHERE id=$1', [tutorId]);
+      if (!t.rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
+    }
+    const { rows } = await client.query(
+      `INSERT INTO bimbel_enrollments (siswa_id, program_id, tutor_id, status, admin_override, started_at, notes)
+       VALUES ($1,$2,$3,'active',$4,$5,$6) RETURNING *`,
+      [siswaId, programId, tutorId, adminOverride,
+       req.body?.started_at ? requireDate(req.body.started_at, 'started_at') : null,
+       optionalText(req.body?.notes, 1000)]
+    );
+    return rows[0];
+  });
+  res.status(201).json({ ok: true, data: { enrollment }, meta: nowMeta() });
+}));
+
+bimbelRouter.put('/bimbel/enrollments/:id', manageSchedule, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const status = req.body?.status ?? 'active';
+  if (!['active', 'paused', 'cancelled', 'completed'].includes(status)) {
+    throw new ApiError('VALIDATION_ERROR', 'status enrollment tidak valid');
+  }
+  const { rows } = await query(
+    `UPDATE bimbel_enrollments SET
+       tutor_id = COALESCE($2, tutor_id), status=$3,
+       ended_at = CASE WHEN $3 IN ('cancelled','completed') THEN CURRENT_DATE ELSE ended_at END,
+       notes = COALESCE($4, notes)
+     WHERE id=$1 RETURNING *`,
+    [id, req.body?.tutor_id ? parseId(String(req.body.tutor_id)) : null, status, optionalText(req.body?.notes, 1000)]
+  );
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Enrollment tidak ditemukan', 404);
+  res.json({ ok: true, data: { enrollment: rows[0] }, meta: nowMeta() });
+}));
+
+// ---------------- Sessions + conflict checking ----------------
+// Template recurring (program_belajar_schedules) harus cocok dengan sesi:
+// program, hari, jam, dan ruang (bila template punya room_id).
+async function validateScheduleTemplate(client, s) {
+  if (!s.scheduleId) return null;
+  const { rows } = await client.query(
+    `SELECT id, program_id, day, to_char(start_time, 'HH24:MI') AS start_time,
+            to_char(end_time, 'HH24:MI') AS end_time, room_id
+     FROM program_belajar_schedules WHERE id=$1`,
+    [s.scheduleId]
+  );
+  const schedule = rows[0];
+  if (!schedule || Number(schedule.program_id) !== Number(s.programId)) {
+    throw new ApiError('VALIDATION_ERROR', 'schedule_id bukan jadwal recurring paket ini');
+  }
+  const day = weekdayName(s.date);
+  if (schedule.day !== day) {
+    throw new ApiError('VALIDATION_ERROR', `Tanggal sesi (${day}) tidak sesuai hari template (${schedule.day})`);
+  }
+  if (schedule.start_time !== s.startTime || schedule.end_time !== s.endTime) {
+    throw new ApiError('VALIDATION_ERROR', `Jam sesi harus sama dengan template ${schedule.start_time}-${schedule.end_time}`);
+  }
+  if (schedule.room_id !== null && schedule.room_id !== undefined
+      && Number(schedule.room_id) !== Number(s.roomId)) {
+    throw new ApiError('VALIDATION_ERROR', `Ruang sesi harus sama dengan ruang template (${schedule.room_id})`);
+  }
+  return schedule;
+}
+
+async function checkConflicts(client, s) {
+  const notCounted = NOT_COUNTED;
+  // ruang cocok: ruang harus ada & aktif
+  const room = await client.query('SELECT id, capacity, is_active FROM rooms WHERE id=$1', [s.roomId]);
+  if (!room.rows[0]) throw new ApiError('NOT_FOUND', 'Ruang tidak ditemukan', 404);
+  if (!room.rows[0].is_active) throw new ApiError('VALIDATION_ERROR', 'Ruang tidak aktif');
+  const tutor = await client.query('SELECT id, is_active FROM tutors WHERE id=$1', [s.tutorId]);
+  if (!tutor.rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
+  if (!tutor.rows[0].is_active) throw new ApiError('VALIDATION_ERROR', 'Tutor tidak aktif');
+  const program = await client.query('SELECT id FROM program_belajar WHERE id=$1', [s.programId]);
+  if (!program.rows[0]) throw new ApiError('NOT_FOUND', 'Program belajar tidak ditemukan', 404);
+  for (const siswaId of s.siswaIds) {
+    const w = await client.query('SELECT id FROM siswa WHERE id=$1', [siswaId]);
+    if (!w.rows[0]) throw new ApiError('NOT_FOUND', `Siswa ${siswaId} tidak ditemukan`, 404);
+  }
+
+  const overlap = `
+    s.session_date = $1::date
+    AND s.status <> ALL($2::text[])
+    AND s.start_time < $3::time AND s.end_time > $4::time
+    AND ($5::bigint IS NULL OR s.id <> $5)`;
+  const base = [s.date, notCounted, s.endTime, s.startTime, s.sessionId ?? null];
+
+  // konflik pengajar
+  const tutorConflict = await client.query(
+    `SELECT s.id FROM bimbel_sessions s WHERE ${overlap} AND s.tutor_id = $6 LIMIT 1`,
+    [...base, s.tutorId]
+  );
+  if (tutorConflict.rows[0]) throw new ApiError('CONFLICT', `Konflik jadwal pengajar (sesi ${tutorConflict.rows[0].id})`, 409);
+
+  // konflik ruang (tidak boleh double-booking; ruang cocok jadwal)
+  const roomConflict = await client.query(
+    `SELECT s.id FROM bimbel_sessions s WHERE ${overlap} AND s.room_id = $6 LIMIT 1`,
+    [...base, s.roomId]
+  );
+  if (roomConflict.rows[0]) throw new ApiError('CONFLICT', `Konflik ruang (sesi ${roomConflict.rows[0].id})`, 409);
+
+  // konflik siswa
+  if (s.siswaIds.length) {
+    const siswaConflict = await client.query(
+      `SELECT s.id FROM bimbel_sessions s
+       WHERE ${overlap}
+         AND EXISTS (SELECT 1 FROM bimbel_session_students ss WHERE ss.session_id = s.id AND ss.siswa_id = ANY($6::bigint[]))
+       LIMIT 1`,
+      [...base, s.siswaIds]
+    );
+    if (siswaConflict.rows[0]) throw new ApiError('CONFLICT', `Konflik jadwal siswa (sesi ${siswaConflict.rows[0].id})`, 409);
+  }
+
+  // cek kapasitas ruang (tanpa overbooking); occupancy konkuren + jumlah siswa baru <= kapasitas
+  const occ = await client.query(
+    `SELECT COALESCE(SUM(sub.cnt),0)::int AS occupied FROM (
+       SELECT s.id, (SELECT count(*)::int FROM bimbel_session_students ss WHERE ss.session_id = s.id) AS cnt
+       FROM bimbel_sessions s WHERE ${overlap} AND s.room_id = $6
+     ) sub`,
+    [...base, s.roomId]
+  );
+  const occupied = occ.rows[0].occupied;
+  const capacity = room.rows[0].capacity;
+  if (occupied + s.siswaIds.length > capacity) {
+    throw new ApiError('CONFLICT', `Kapasitas ruang ${capacity} tidak cukup (terisi ${occupied} + ${s.siswaIds.length})`, 409);
+  }
+  return capacity;
+}
+
+function sessionPayload(body) {
+  const date = requireDate(body.session_date, 'session_date');
+  const startTime = requireTime(body.start_time, 'start_time');
+  const endTime = requireTime(body.end_time, 'end_time');
+  if (endTime <= startTime) throw new ApiError('VALIDATION_ERROR', 'end_time harus setelah start_time');
+  const status = body.status ?? 'scheduled';
+  if (!SESSION_STATUSES.includes(status)) throw new ApiError('VALIDATION_ERROR', 'status sesi tidak valid');
+  let siswaIds = body.siswa_ids ?? body.siswa_id ?? [];
+  if (!Array.isArray(siswaIds)) siswaIds = [siswaIds];
+  siswaIds = [...new Set(siswaIds.map((v) => parseId(String(v))))];
+  if (siswaIds.length === 0) throw new ApiError('VALIDATION_ERROR', 'sesi wajib minimal 1 siswa');
+  return {
+    programId: parseId(String(body.program_id ?? '')),
+    tutorId: parseId(String(body.tutor_id ?? '')),
+    roomId: parseId(String(body.room_id ?? '')),
+    scheduleId: body.schedule_id ? parseId(String(body.schedule_id)) : null,
+    date, startTime, endTime, status,
+    notes: optionalText(body.notes, 1000),
+    siswaIds
+  };
+}
+
+async function loadSession(client, id) {
+  const run = client?.query ? client.query.bind(client) : query;
+  const { rows } = await run(
+    `SELECT s.*, s.session_date::text AS session_date,
+       (SELECT COALESCE(jsonb_agg(ss.siswa_id ORDER BY ss.siswa_id), '[]'::jsonb) FROM bimbel_session_students ss WHERE ss.session_id=s.id) AS siswa_ids,
+       (SELECT COALESCE(jsonb_agg(a.* ORDER BY a.id), '[]'::jsonb) FROM bimbel_attendance a WHERE a.session_id=s.id) AS attendance
+     FROM bimbel_sessions s WHERE s.id=$1`, [id]
+  );
+  return rows[0];
+}
+
+bimbelRouter.get('/bimbel/sessions', manageSchedule, asyncHandler(async (req, res) => {
+  const params = [];
+  let where = 'WHERE 1=1';
+  for (const [key, col] of [['program_id', 's.program_id'], ['tutor_id', 's.tutor_id'], ['room_id', 's.room_id']]) {
+    if (req.query[key]) { params.push(parseId(String(req.query[key]))); where += ` AND ${col}=$${params.length}`; }
+  }
+  if (req.query.from) { params.push(requireDate(String(req.query.from), 'from')); where += ` AND s.session_date >= $${params.length}`; }
+  if (req.query.to) { params.push(requireDate(String(req.query.to), 'to')); where += ` AND s.session_date <= $${params.length}`; }
+  const { rows } = await query(
+    `SELECT s.*, s.session_date::text AS session_date, (SELECT COALESCE(jsonb_agg(ss.siswa_id ORDER BY ss.siswa_id),'[]'::jsonb) FROM bimbel_session_students ss WHERE ss.session_id=s.id) AS siswa_ids
+     FROM bimbel_sessions s ${where} ORDER BY s.session_date, s.start_time, s.id`, params
+  );
+  res.json({ ok: true, data: { sessions: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req, res) => {
+  const session = await loadSession(null, parseId(req.params.id));
+  if (!session) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
+  res.json({ ok: true, data: { session }, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/sessions', manageSchedule, asyncHandler(async (req, res) => {
+  const p = sessionPayload(req.body ?? {});
+  const session = await withTransaction(async (client) => {
+    await validateScheduleTemplate(client, p);
+    await checkConflicts(client, p);
+    const { rows } = await client.query(
+      `INSERT INTO bimbel_sessions (program_id, tutor_id, room_id, schedule_id, session_date, start_time, end_time, status, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [p.programId, p.tutorId, p.roomId, p.scheduleId, p.date, p.startTime, p.endTime, p.status, p.notes]
+    );
+    const id = rows[0].id;
+    for (const siswaId of p.siswaIds) {
+      await client.query('INSERT INTO bimbel_session_students (session_id, siswa_id) VALUES ($1,$2)', [id, siswaId]);
+    }
+    return loadSession(client, id);
+  });
+  res.status(201).json({ ok: true, data: { session }, meta: nowMeta() });
+}));
+
+bimbelRouter.put('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const p = sessionPayload(req.body ?? {});
+  const session = await withTransaction(async (client) => {
+    const found = await client.query('SELECT id FROM bimbel_sessions WHERE id=$1', [id]);
+    if (!found.rows[0]) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
+    await validateScheduleTemplate(client, p);
+    // sesi cancelled/rescheduled/no_show tidak dihitung; tetap validasi konflik bila sesi aktif
+    if (!NOT_COUNTED.includes(p.status) && p.status !== 'no_show') {
+      await checkConflicts(client, { ...p, sessionId: id });
+    }
+    await client.query(
+      `UPDATE bimbel_sessions SET program_id=$2, tutor_id=$3, room_id=$4, schedule_id=$5,
+         session_date=$6, start_time=$7, end_time=$8, status=$9, notes=$10 WHERE id=$1`,
+      [id, p.programId, p.tutorId, p.roomId, p.scheduleId, p.date, p.startTime, p.endTime, p.status, p.notes]
+    );
+    await client.query('DELETE FROM bimbel_session_students WHERE session_id=$1', [id]);
+    for (const siswaId of p.siswaIds) {
+      await client.query('INSERT INTO bimbel_session_students (session_id, siswa_id) VALUES ($1,$2)', [id, siswaId]);
+    }
+    return loadSession(client, id);
+  });
+  res.json({ ok: true, data: { session }, meta: nowMeta() });
+}));
+
+bimbelRouter.patch('/bimbel/sessions/:id/status', manageSchedule, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const status = req.body?.status;
+  if (!SESSION_STATUSES.includes(status)) throw new ApiError('VALIDATION_ERROR', 'status sesi tidak valid');
+  const { rows } = await query('UPDATE bimbel_sessions SET status=$2 WHERE id=$1 RETURNING *', [id, status]);
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
+  res.json({ ok: true, data: { session: rows[0] }, meta: nowMeta() });
+}));
+
+bimbelRouter.delete('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req, res) => {
+  const { rowCount } = await query('DELETE FROM bimbel_sessions WHERE id=$1', [parseId(req.params.id)]);
+  if (!rowCount) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
+  res.json({ ok: true, data: { deleted: true }, meta: nowMeta() });
+}));
+
+// ---------------- Attendance ----------------
+bimbelRouter.patch('/bimbel/sessions/:id/attendance', manageSchedule, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const session = await query('SELECT id FROM bimbel_sessions WHERE id=$1', [id]);
+  if (!session.rows[0]) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
+  const ATT = ['present', 'absent', 'excused'];
+  await withTransaction(async (client) => {
+    if (req.body?.tutor_attendance !== undefined) {
+      const a = req.body.tutor_attendance;
+      const status = typeof a === 'string' ? a : a?.status;
+      if (!ATT.includes(status)) throw new ApiError('VALIDATION_ERROR', 'status kehadiran tutor tidak valid');
+      await client.query(
+        `INSERT INTO bimbel_attendance (session_id, kind, siswa_id, status, notes)
+         VALUES ($1,'tutor',NULL,$2,$3)
+         ON CONFLICT (session_id) WHERE kind='tutor'
+         DO UPDATE SET status=EXCLUDED.status, notes=EXCLUDED.notes, recorded_at=now()`,
+        [id, status, optionalText(typeof a === 'object' ? a?.notes : null)]
+      );
+    }
+    const list = req.body?.siswa ?? req.body?.students ?? req.body?.attendance ?? [];
+    for (const item of Array.isArray(list) ? list : []) {
+      const siswaId = parseId(String(item?.siswa_id ?? ''));
+      const status = item?.status ?? 'present';
+      if (!ATT.includes(status)) throw new ApiError('VALIDATION_ERROR', 'status kehadiran siswa tidak valid');
+      const member = await client.query('SELECT 1 FROM bimbel_session_students WHERE session_id=$1 AND siswa_id=$2', [id, siswaId]);
+      if (!member.rows[0]) throw new ApiError('VALIDATION_ERROR', `Siswa ${siswaId} bukan peserta sesi ini`);
+      await client.query(
+        `INSERT INTO bimbel_attendance (session_id, kind, siswa_id, status, notes)
+         VALUES ($1,'siswa',$2,$3,$4)
+         ON CONFLICT (session_id, siswa_id) WHERE kind='siswa'
+         DO UPDATE SET status=EXCLUDED.status, notes=EXCLUDED.notes, recorded_at=now()`,
+        [id, siswaId, status, optionalText(item?.notes)]
+      );
+    }
+  });
+  const found = await loadSession(null, id);
+  res.json({ ok: true, data: { session: found }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/sessions/:id/attendance', manageSchedule, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const { rows } = await query('SELECT * FROM bimbel_attendance WHERE session_id=$1 ORDER BY id', [id]);
+  res.json({ ok: true, data: { attendance: rows }, meta: nowMeta() });
+}));
+
+// ---------------- Billing ----------------
+function invoiceStatus(paid, amount, current) {
+  if (current === 'cancelled') return 'cancelled';
+  if (amount === 0 || paid >= amount) return 'paid';
+  if (paid > 0) return 'partial';
+  return 'unpaid';
+}
+
+async function refreshInvoiceStatus(client, invoiceId) {
+  const { rows } = await client.query(
+    `SELECT i.amount, i.status, COALESCE(SUM(p.amount),0) AS paid
+     FROM bimbel_invoices i LEFT JOIN bimbel_payments p ON p.invoice_id=i.id
+     WHERE i.id=$1 GROUP BY i.id`, [invoiceId]
+  );
+  if (!rows[0]) return;
+  const status = invoiceStatus(Number(rows[0].paid), Number(rows[0].amount), rows[0].status);
+  await client.query('UPDATE bimbel_invoices SET status=$2 WHERE id=$1', [invoiceId, status]);
+}
+
+const INVOICE_SELECT = `
+  SELECT i.*, i.due_date::text AS due_date, i.period_month::text AS period_month,
+         COALESCE(paid.total,0) AS paid_total, GREATEST(i.amount - COALESCE(paid.total,0),0) AS remaining
+  FROM bimbel_invoices i
+  LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM bimbel_payments GROUP BY invoice_id) paid ON paid.invoice_id=i.id`;
+
+// generate tagihan bulanan (idempotent; tanpa denda; tanpa pro-rata)
+bimbelRouter.post('/bimbel/billing/generate', manageBilling, asyncHandler(async (req, res) => {
+  const period = periodMonth(req.body?.year, req.body?.month);
+  const { rows } = await query(
+    `INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, amount, status)
+     SELECT e.siswa_id, e.program_id, e.id, 'monthly', $1::date,
+            ($1::date + (COALESCE(p.monthly_due_day, 1) - 1) * INTERVAL '1 day')::date,
+            COALESCE(p.monthly_amount, 0), 'unpaid'
+     FROM bimbel_enrollments e
+     JOIN program_belajar p ON p.id = e.program_id
+     WHERE e.status='active' AND p.billing_mode='monthly'
+       AND (p.billing_start_date IS NULL
+            OR p.billing_start_date <= ($1::date + INTERVAL '1 month' - INTERVAL '1 day')::date)
+       AND ($2::bigint IS NULL OR e.id=$2)
+     ON CONFLICT DO NOTHING
+     RETURNING *`,
+    [period, req.body?.enrollment_id ? parseId(String(req.body.enrollment_id)) : null]
+  );
+  const created = rows.length;
+  const list = await query(
+    `${INVOICE_SELECT} WHERE i.kind='monthly' AND i.period_month=$1 ORDER BY i.id`, [period]
+  );
+  res.json({ ok: true, data: { created, invoices: list.rows }, meta: nowMeta() });
+}));
+
+// upfront full/cicilan di awal; tenor konfigurabel; pecah rata + sisa pembulatan tenor terakhir; tanpa denda; tanpa pro-rata
+bimbelRouter.post('/bimbel/enrollments/:id/upfront', manageBilling, asyncHandler(async (req, res) => {
+  const enrollmentId = parseId(req.params.id);
+  const result = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT e.*, p.biaya, p.billing_mode, p.upfront_installments
+       FROM bimbel_enrollments e JOIN program_belajar p ON p.id=e.program_id WHERE e.id=$1`, [enrollmentId]
+    );
+    const e = rows[0];
+    if (!e) throw new ApiError('NOT_FOUND', 'Enrollment tidak ditemukan', 404);
+    const existing = await client.query(
+      `SELECT 1 FROM bimbel_invoices WHERE enrollment_id=$1 AND kind='upfront_installment' LIMIT 1`, [enrollmentId]
+    );
+    if (existing.rows[0]) {
+      const cur = await client.query(`${INVOICE_SELECT} WHERE i.enrollment_id=$1 AND i.kind='upfront_installment' ORDER BY i.installment_no`, [enrollmentId]);
+      return { created: 0, invoices: cur.rows };
+    }
+    const total = money(e.biaya, 'total');
+    const N = req.body?.installments !== undefined
+      ? requirePositiveInt(req.body.installments, 'installments', 1, 360)
+      : requirePositiveInt(e.upfront_installments ?? 1, 'upfront_installments', 1, 360);
+    const baseCents = Math.floor((total * 100) / N);
+    const lastCents = Math.round(total * 100) - baseCents * (N - 1);
+    const due = e.started_at ? new Date(e.started_at) : new Date();
+    const dueDate = due.toISOString().slice(0, 10);
+    const invoices = [];
+    for (let i = 1; i <= N; i++) {
+      const amountCents = i === N ? lastCents : baseCents;
+      const { rows: ins } = await client.query(
+        `INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, due_date, installment_no, installment_total, amount, status)
+         VALUES ($1,$2,$3,'upfront_installment',$4,$5,$6,$7,$8) RETURNING id`,
+        [e.siswa_id, e.program_id, e.id, dueDate, i, N, amountCents / 100, amountCents === 0 ? 'paid' : 'unpaid']
+      );
+      const full = await client.query(`${INVOICE_SELECT} WHERE i.id=$1`, [ins[0].id]);
+      invoices.push(full.rows[0]);
+    }
+    return { created: N, invoices };
+  });
+  res.status(201).json({ ok: true, data: result, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/invoices', manageBilling, asyncHandler(async (req, res) => {
+  const params = [];
+  let where = 'WHERE 1=1';
+  if (req.query.siswa_id) { params.push(parseId(String(req.query.siswa_id))); where += ` AND i.siswa_id=$${params.length}`; }
+  if (req.query.program_id) { params.push(parseId(String(req.query.program_id))); where += ` AND i.program_id=$${params.length}`; }
+  if (req.query.status) { params.push(String(req.query.status)); where += ` AND i.status=$${params.length}`; }
+  if (req.query.kind) { params.push(String(req.query.kind)); where += ` AND i.kind=$${params.length}`; }
+  if (req.query.period_month) { params.push(requireDate(String(req.query.period_month), 'period_month')); where += ` AND i.period_month=$${params.length}`; }
+  const { rows } = await query(`${INVOICE_SELECT} ${where} ORDER BY i.id DESC`, params);
+  res.json({ ok: true, data: { invoices: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/invoices/:id', manageBilling, asyncHandler(async (req, res) => {
+  const { rows } = await query(`${INVOICE_SELECT} WHERE i.id=$1`, [parseId(req.params.id)]);
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tagihan tidak ditemukan', 404);
+  const payments = await query('SELECT * FROM bimbel_payments WHERE invoice_id=$1 ORDER BY id', [rows[0].id]);
+  res.json({ ok: true, data: { invoice: rows[0], payments: payments.rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/invoices/:id/payments', manageBilling, asyncHandler(async (req, res) => {
+  const invoiceId = parseId(req.params.id);
+  const amount = money(req.body?.amount, 'amount');
+  if (amount <= 0) throw new ApiError('VALIDATION_ERROR', 'amount harus > 0');
+  const paidAt = requireDateTime(req.body?.paid_at, 'paid_at');
+  const invoice = await withTransaction(async (client) => {
+    // Lock baris tagihan agar dua pembayaran bersamaan tidak bisa melewati sisa saldo.
+    const found = await client.query(
+      'SELECT id, status, amount FROM bimbel_invoices WHERE id=$1 FOR UPDATE', [invoiceId]
+    );
+    const current = found.rows[0];
+    if (!current) throw new ApiError('NOT_FOUND', 'Tagihan tidak ditemukan', 404);
+    if (current.status === 'cancelled') throw new ApiError('CONFLICT', 'Tagihan dibatalkan', 409);
+
+    const totals = await client.query(
+      'SELECT COALESCE(SUM(amount),0) AS paid FROM bimbel_payments WHERE invoice_id=$1', [invoiceId]
+    );
+    const paidCents = cents(totals.rows[0].paid);
+    const invoiceCents = cents(current.amount);
+    const remainingCents = invoiceCents - paidCents;
+    if (current.status === 'paid' || remainingCents <= 0) {
+      throw new ApiError('CONFLICT', 'Tagihan sudah lunas', 422);
+    }
+    if (cents(amount) > remainingCents) {
+      const remaining = (remainingCents / 100).toFixed(2);
+      throw new ApiError('CONFLICT', `Pembayaran melebihi sisa tagihan (${remaining})`, 422);
+    }
+
+    await client.query(
+      `INSERT INTO bimbel_payments (invoice_id, amount, method, reference, paid_at)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [invoiceId, amount, optionalText(req.body?.method ?? 'cash', 32),
+       optionalText(req.body?.reference, 128), paidAt]
+    );
+    await refreshInvoiceStatus(client, invoiceId);
+    const { rows } = await client.query(`${INVOICE_SELECT} WHERE i.id=$1`, [invoiceId]);
+    return rows[0];
+  });
+  res.status(201).json({ ok: true, data: { invoice }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/invoices/:id/payments', manageBilling, asyncHandler(async (req, res) => {
+  const { rows } = await query('SELECT * FROM bimbel_payments WHERE invoice_id=$1 ORDER BY id', [parseId(req.params.id)]);
+  res.json({ ok: true, data: { payments: rows }, meta: nowMeta() });
+}));
+
+// ---------------- Payout pengajar ----------------
+async function performedSessions(run, tutorId, period) {
+  const { rows } = await run(
+    `SELECT s.* FROM bimbel_sessions s
+     WHERE s.tutor_id=$1
+       AND s.session_date >= $2::date AND s.session_date < ($2::date + INTERVAL '1 month')
+       AND s.status='completed'
+       AND NOT EXISTS (SELECT 1 FROM bimbel_attendance a WHERE a.session_id=s.id AND a.kind='tutor' AND a.status='absent')
+     ORDER BY s.session_date, s.start_time, s.id`,
+    [tutorId, period]
+  );
+  return rows;
+}
+
+bimbelRouter.post('/bimbel/payouts/generate', managePayout, asyncHandler(async (req, res) => {
+  const period = periodMonth(req.body?.year, req.body?.month);
+  const result = await withTransaction(async (client) => {
+    const tutors = await client.query('SELECT * FROM tutors WHERE is_active=true ORDER BY id');
+    const before = await client.query(
+      'SELECT tutor_id FROM tutor_payouts WHERE period_month=$1', [period]
+    );
+    const existed = new Set(before.rows.map((row) => String(row.tutor_id)));
+    for (const t of tutors.rows) {
+      const sessions = await performedSessions(client.query.bind(client), t.id, period);
+      const count = sessions.length;
+      const amount = t.fee_mode === 'per_session'
+        ? Math.round((Number(t.per_session_rate) * count + Number.EPSILON) * 100) / 100
+        : Number(t.fee_amount);
+      // Unik (tutor_id, period_month). Hanya payout pending yang boleh
+      // direkonsiliasi ulang; paid/cancelled tidak pernah dibuka kembali.
+      await client.query(
+        `INSERT INTO tutor_payouts (tutor_id, period_month, fee_mode, performed_sessions, amount, status)
+         VALUES ($1,$2,$3,$4,$5,'pending')
+         ON CONFLICT (tutor_id, period_month) DO UPDATE
+           SET performed_sessions=EXCLUDED.performed_sessions,
+               amount=EXCLUDED.amount,
+               fee_mode=EXCLUDED.fee_mode
+         WHERE tutor_payouts.status = 'pending'`,
+        [t.id, period, t.fee_mode, count, amount]
+      );
+    }
+    const all = await client.query(
+      `${PAYOUT_SELECT} WHERE po.period_month=$1 ORDER BY po.tutor_id, po.id`, [period]
+    );
+    const created = all.rows.filter((row) => !existed.has(String(row.tutor_id))).length;
+    return { created, generated: all.rows.length, payouts: all.rows };
+  });
+  res.json({ ok: true, data: result, meta: nowMeta() });
+}));
+
+const PAYOUT_SELECT = `
+  SELECT po.*, po.period_month::text AS period_month, COALESCE(pay.total,0) AS paid_total, GREATEST(po.amount - COALESCE(pay.total,0),0) AS remaining
+  FROM tutor_payouts po
+  LEFT JOIN (SELECT payout_id, SUM(amount) AS total FROM tutor_payout_payments GROUP BY payout_id) pay ON pay.payout_id=po.id`;
+
+bimbelRouter.get('/bimbel/payouts', managePayout, asyncHandler(async (req, res) => {
+  const params = [];
+  let where = 'WHERE 1=1';
+  if (req.query.tutor_id) { params.push(parseId(String(req.query.tutor_id))); where += ` AND po.tutor_id=$${params.length}`; }
+  if (req.query.status) { params.push(String(req.query.status)); where += ` AND po.status=$${params.length}`; }
+  if (req.query.period_month) { params.push(requireDate(String(req.query.period_month), 'period_month')); where += ` AND po.period_month=$${params.length}`; }
+  const { rows } = await query(`${PAYOUT_SELECT} ${where} ORDER BY po.id DESC`, params);
+  res.json({ ok: true, data: { payouts: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/payouts/:id', managePayout, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const { rows } = await query(`${PAYOUT_SELECT} WHERE po.id=$1`, [id]);
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+  const payments = await query('SELECT * FROM tutor_payout_payments WHERE payout_id=$1 ORDER BY id', [id]);
+  res.json({ ok: true, data: { payout: rows[0], payments: payments.rows }, meta: nowMeta() });
+}));
+
+// rekonsiliasi sesi terlaksana
+bimbelRouter.get('/bimbel/payouts/:id/reconciliation', managePayout, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const { rows } = await query('SELECT * FROM tutor_payouts WHERE id=$1', [id]);
+  const payout = rows[0];
+  if (!payout) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+  const sessions = await performedSessions(query, payout.tutor_id, payout.period_month);
+  const tutor = (await query('SELECT * FROM tutors WHERE id=$1', [payout.tutor_id])).rows[0];
+  const computed = payout.fee_mode === 'per_session'
+    ? Math.round((Number(tutor.per_session_rate) * sessions.length + Number.EPSILON) * 100) / 100
+    : Number(tutor.fee_amount);
+  // sesi di periode yang TIDAK dihitung (dibatalkan/reschedule/no-show)
+  const excluded = await query(
+    `SELECT s.id, s.session_date, s.status, s.start_time, s.end_time,
+       EXISTS (SELECT 1 FROM bimbel_attendance a WHERE a.session_id=s.id AND a.kind='tutor' AND a.status='absent') AS tutor_absent
+     FROM bimbel_sessions s
+     WHERE s.tutor_id=$1 AND s.session_date >= $2::date AND s.session_date < ($2::date + INTERVAL '1 month')
+       AND NOT (s.status='completed' AND NOT EXISTS (SELECT 1 FROM bimbel_attendance a WHERE a.session_id=s.id AND a.kind='tutor' AND a.status='absent'))
+     ORDER BY s.session_date, s.id`,
+    [payout.tutor_id, payout.period_month]
+  );
+  res.json({
+    ok: true,
+    data: {
+      payout,
+      performed_sessions: sessions.length,
+      performed: sessions,
+      excluded_sessions: excluded.rows,
+      computed_amount: computed,
+      stored_amount: Number(payout.amount),
+      matches: computed === Number(payout.amount) && sessions.length === payout.performed_sessions
+    },
+    meta: nowMeta()
+  });
+}));
+
+bimbelRouter.put('/bimbel/payouts/:id/status', managePayout, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const status = req.body?.status;
+  if (!['pending', 'paid', 'cancelled'].includes(status)) throw new ApiError('VALIDATION_ERROR', 'status payout tidak valid');
+  const { rows } = await query('UPDATE tutor_payouts SET status=$2 WHERE id=$1 RETURNING *', [id, status]);
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+  res.json({ ok: true, data: { payout: rows[0] }, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/payouts/:id/pay', managePayout, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const amount = money(req.body?.amount, 'amount');
+  if (amount <= 0) throw new ApiError('VALIDATION_ERROR', 'amount harus > 0');
+  const reference = optionalText(req.body?.reference, 128);
+  const paidAt = requireDateTime(req.body?.paid_at, 'paid_at');
+  const result = await withTransaction(async (client) => {
+    // Lock payout: cek status + sisa + insert berjalan atomik.
+    const found = await client.query(
+      'SELECT id, status, amount FROM tutor_payouts WHERE id=$1 FOR UPDATE', [id]
+    );
+    const current = found.rows[0];
+    if (!current) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+    if (current.status === 'cancelled') throw new ApiError('CONFLICT', 'Payout dibatalkan', 409);
+
+    // Idempotensi opsional: reference yang sama mengembalikan baris existing,
+    // bukan menambah pembayaran baru.
+    if (reference) {
+      const existing = await client.query(
+        `SELECT id, amount FROM tutor_payout_payments
+         WHERE payout_id=$1 AND reference=$2 ORDER BY id LIMIT 1`, [id, reference]
+      );
+      if (existing.rows[0]) {
+        if (cents(existing.rows[0].amount) !== cents(amount)) {
+          throw new ApiError('CONFLICT', 'Reference sudah dipakai dengan nominal berbeda', 409);
+        }
+        const { rows } = await client.query(`${PAYOUT_SELECT} WHERE po.id=$1`, [id]);
+        return { payout: rows[0], idempotent: true };
+      }
+    }
+
+    const totals = await client.query(
+      'SELECT COALESCE(SUM(amount),0) AS paid FROM tutor_payout_payments WHERE payout_id=$1', [id]
+    );
+    const paidCents = cents(totals.rows[0].paid);
+    const payoutCents = cents(current.amount);
+    const remainingCents = payoutCents - paidCents;
+    if (current.status === 'paid' || remainingCents <= 0) {
+      throw new ApiError('CONFLICT', 'Payout sudah lunas', 422);
+    }
+    if (cents(amount) > remainingCents) {
+      const remaining = (remainingCents / 100).toFixed(2);
+      throw new ApiError('CONFLICT', `Pembayaran melebihi sisa payout (${remaining})`, 422);
+    }
+
+    await client.query(
+      `INSERT INTO tutor_payout_payments (payout_id, amount, reference, paid_at) VALUES ($1,$2,$3,$4)`,
+      [id, amount, reference, paidAt]
+    );
+    const newPaidCents = paidCents + cents(amount);
+    const newStatus = newPaidCents >= payoutCents ? 'paid' : 'pending';
+    await client.query('UPDATE tutor_payouts SET status=$2 WHERE id=$1', [id, newStatus]);
+    const { rows } = await client.query(`${PAYOUT_SELECT} WHERE po.id=$1`, [id]);
+    return { payout: rows[0], idempotent: false };
+  });
+  res.status(201).json({ ok: true, data: result, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/payouts/:id/payments', managePayout, asyncHandler(async (req, res) => {
+  const { rows } = await query('SELECT * FROM tutor_payout_payments WHERE payout_id=$1 ORDER BY id', [parseId(req.params.id)]);
+  res.json({ ok: true, data: { payments: rows }, meta: nowMeta() });
+}));
+
+// ---------------- Laporan admin ----------------
+bimbelRouter.get('/bimbel/reports/student-billing', manageBilling, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT i.siswa_id, i.program_id, COUNT(*)::int AS invoice_count,
+       COALESCE(SUM(i.amount),0) AS total_billed,
+       COALESCE(SUM(paid.total),0) AS total_paid,
+       COALESCE(SUM(i.amount),0) - COALESCE(SUM(paid.total),0) AS total_remaining
+     FROM bimbel_invoices i
+     LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM bimbel_payments GROUP BY invoice_id) paid ON paid.invoice_id=i.id
+     WHERE i.status <> 'cancelled'
+     GROUP BY i.siswa_id, i.program_id ORDER BY i.siswa_id`
+  );
+  res.json({ ok: true, data: { report: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/reports/student-payments', manageBilling, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT p.*, i.siswa_id, i.program_id, i.kind, i.amount AS invoice_amount, i.installment_no
+     FROM bimbel_payments p JOIN bimbel_invoices i ON i.id=p.invoice_id ORDER BY p.id DESC`
+  );
+  res.json({ ok: true, data: { payments: rows }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/reports/tutor-payouts', managePayout, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT po.tutor_id, COALESCE(SUM(po.amount),0) AS total_amount, COALESCE(SUM(po.performed_sessions),0)::int AS total_performed_sessions,
+       COUNT(*)::int AS payout_count, COALESCE(SUM(pp.paid),0) AS total_paid
+     FROM tutor_payouts po
+     LEFT JOIN (SELECT payout_id, SUM(amount) AS paid FROM tutor_payout_payments GROUP BY payout_id) pp ON pp.payout_id=po.id
+     WHERE po.status <> 'cancelled' GROUP BY po.tutor_id ORDER BY po.tutor_id`
+  );
+  res.json({ ok: true, data: { report: rows }, meta: nowMeta() });
+}));
+
+export { BILLING_MODES, FEE_MODES };

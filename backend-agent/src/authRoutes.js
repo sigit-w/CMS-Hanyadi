@@ -181,9 +181,6 @@ async function loadTryoutForParticipant(client, rawSlug, participantId) {
     }
     throw new ApiError('UNAUTHORIZED', 'Akun tidak terdaftar pada tryout ini', 401);
   }
-  if (!tryout.ends_at || new Date(tryout.ends_at).getTime() <= Date.now()) {
-    throw new ApiError('TRYOUT_ENDED', 'Batas akhir tryout sudah terlampaui', 401);
-  }
   return {
     id: tryout.id,
     slug: tryout.event_slug,

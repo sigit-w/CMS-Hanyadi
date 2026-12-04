@@ -33,6 +33,8 @@ button,input,textarea { font: inherit; }
   border-bottom: 1px solid hsl(var(--border));
 }
 .brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark.has-logo { background: transparent; padding: 0; overflow: hidden; }
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
 .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
 .topbar h1 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
 .topbar p { margin-top: 2px; color: hsl(var(--muted-foreground)); font-size: 13px; }

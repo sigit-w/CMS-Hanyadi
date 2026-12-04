@@ -37,8 +37,7 @@ async function loadAuth(req) {
     if (!found.tryout_session_id || !found.tryout_event_id || !found.tryout_slug
       || Number(payload.tryout_session_id) !== Number(found.tryout_session_id)
       || (payload.tryout_event_id && Number(payload.tryout_event_id) !== Number(found.tryout_event_id))
-      || !slugMatches
-      || !found.tryout_ends_at || new Date(found.tryout_ends_at).getTime() <= Date.now()) return null;
+      || !slugMatches) return null;
     const membership = await query(
       `SELECT 1 FROM tryout_session_participants
        WHERE session_id = $1 AND participant_id = $2`,

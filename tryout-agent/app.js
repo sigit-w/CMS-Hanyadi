@@ -1,5 +1,8 @@
 (() => {
   const API = '/api/v1';
+  // TRY-26: branding publik + fallback default; dipanggil sekali di awal agar
+  // tetap berjalan di semua rute (termasuk tautan tryout tidak valid / pendaftaran).
+  applyBranding();
   const IMAGE_ONLY_STEM = '[Gambar soal]';
   const RESERVED_SLUGS = new Set([
     'api', 'assets', 'health', 'favicon.ico', 'robots.txt', 'login', 'admin', 'tryout', 'daftar'
@@ -1087,6 +1090,78 @@
   elements.nextSessionButton.addEventListener('click', continueNextSession);
   elements.exitSessionButton.addEventListener('click', handleLogout);
   elements.fullscreenButton.addEventListener('click', enterFullscreen);
+
+  // ---- Public branding (TRY-26): nama + logo Tryout dari backend, fallback default ----
+  const DEFAULT_TRYOUT_NAME = 'Tryout Bank Soal';
+
+  function brandingInitials(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    const letters = parts.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    return letters || 'T';
+  }
+
+  // Tanpa SVG: hanya gambar raster aman; tolak skema berbahaya & ekstensi .svg.
+  function sanitizeLogoUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const url = raw.trim();
+    if (!url) return null;
+    const lower = url.toLowerCase();
+    if (lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('file:')) return null;
+    if (lower.startsWith('data:')) {
+      return /^data:image\/(png|jpe?g|webp|gif);/i.test(url) ? url : null;
+    }
+    const path = lower.split(/[?#]/)[0];
+    if (path.endsWith('.svg') || path.endsWith('.svgz')) return null;
+    if (/^(https?:)?\/\//i.test(url) || url.startsWith('/') || !/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+    return null;
+  }
+
+  function setBrandMark(el, logoUrl, name) {
+    if (!el) return;
+    el.textContent = '';
+    el.classList.remove('has-logo');
+    if (!logoUrl) {
+      el.textContent = brandingInitials(name);
+      return;
+    }
+    const img = document.createElement('img');
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    img.decoding = 'async';
+    img.addEventListener('error', () => {
+      el.textContent = brandingInitials(name);
+      el.classList.remove('has-logo');
+    });
+    img.src = logoUrl;
+    el.classList.add('has-logo');
+    el.appendChild(img);
+  }
+
+  async function applyBranding() {
+    let branding = null;
+    try {
+      const res = await fetch(`${API}/public/branding/tryout`, { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const body = await res.json();
+        branding = (body && body.data && body.data.branding) || (body && body.branding) || null;
+      }
+    } catch (_) {
+      branding = null; // fallback default
+    }
+    const name = branding && typeof branding.name === 'string' && branding.name.trim()
+      ? branding.name.trim()
+      : DEFAULT_TRYOUT_NAME;
+    const logoUrl = sanitizeLogoUrl(
+      branding && (branding.logo_300 || branding.logo_url)
+    );
+    document.title = name;
+    const loginName = document.getElementById('loginBrandName');
+    if (loginName) loginName.textContent = name;
+    const headerName = document.getElementById('headerBrandName');
+    if (headerName) headerName.textContent = name;
+    setBrandMark(document.getElementById('loginBrandMark'), logoUrl, name);
+    setBrandMark(document.getElementById('headerBrandMark'), logoUrl, name);
+  }
 
   const refreshOnVisible = () => {
     if (state.locked || isCbt() || document.hidden || !elements.loginGate.hidden) return;
