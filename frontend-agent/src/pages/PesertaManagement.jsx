@@ -363,6 +363,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Tgl Pendaftaran</TableHead>
                   <TableHead>Nama Siswa</TableHead>
                   <TableHead>Username / Password</TableHead>
                   <TableHead>Jenjang</TableHead>
@@ -378,6 +379,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
               <TableBody>
                 {filteredParticipants.map((participant) => (
                   <TableRow key={participant.id}>
+                    <TableCell>{String(participant.created_at ?? participant.registered_at ?? '').slice(0, 10) || '-'}</TableCell>
                     <TableCell>{participant.nama}</TableCell>
                     <TableCell>
                       <CredentialCopy name={participant.nama} username={participant.username} secret={participant.password_plain || participant.pin_plain} label="Password" />
