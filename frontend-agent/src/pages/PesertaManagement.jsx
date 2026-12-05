@@ -50,6 +50,8 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [jenjangFilter, setJenjangFilter] = useState('');
+  const [nameFilter, setNameFilter] = useState('');
+  const [programFilter, setProgramFilter] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [passwordEdited, setPasswordEdited] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -62,6 +64,13 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const [saving, setSaving] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const editingParticipant = participants.find((participant) => participant.id === editingId);
+  const filteredParticipants = participants.filter((participant) => {
+    const nameMatch = (participant.nama ?? '').toLowerCase().includes(nameFilter.toLowerCase());
+    const programMatch = !programFilter
+      || String(participant.program_belajar_id ?? '') === String(programFilter)
+      || (participant.program_belajar_name ?? programName(programs, participant.program_belajar_id)).toLowerCase().includes(programName(programs, programFilter).toLowerCase());
+    return nameMatch && programMatch;
+  });
 
   async function load() {
     const [participantData, programData, jenjangData] = await Promise.all([
@@ -319,7 +328,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
         <CardHeader>
           <CardTitle>Daftar Siswa</CardTitle>
           <CardDescription>
-            {participants.length} siswa terdaftar. Gunakan Ubah untuk data atau Password untuk mereset kunci login.
+            {filteredParticipants.length} siswa terdaftar. Gunakan Ubah untuk data atau Password untuk mereset kunci login.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -332,9 +341,18 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                 <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
               ))}
             </SelectNative>
-            <Badge variant="secondary">{participants.length} data</Badge>
+            <Label htmlFor="siswa-filter-nama">Filter nama</Label>
+            <Input id="siswa-filter-nama" className="max-w-xs" placeholder="Nama siswa" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
+            <Label htmlFor="siswa-filter-program">Filter program</Label>
+            <SelectNative id="siswa-filter-program" className="max-w-xs" value={programFilter} onChange={(e) => setProgramFilter(e.target.value)}>
+              <option value="">Semua program</option>
+              {programs.map((program) => (
+                <option key={program.id} value={program.id}>{program.name}</option>
+              ))}
+            </SelectNative>
+            <Badge variant="secondary">{filteredParticipants.length} data</Badge>
           </div>
-          {participants.length === 0 ? (
+          {filteredParticipants.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada siswa.</p>
           ) : (
             <Table>
@@ -353,7 +371,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {participants.map((participant) => (
+                {filteredParticipants.map((participant) => (
                   <TableRow key={participant.id}>
                     <TableCell>{participant.nama}</TableCell>
                     <TableCell>
