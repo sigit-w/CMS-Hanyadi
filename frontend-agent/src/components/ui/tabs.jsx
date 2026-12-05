@@ -26,7 +26,7 @@ export function Tabs({ value, onValueChange, tabs, className }) {
 
   return (
     <div className={cn('space-y-4', className)}>
-      <div role="tablist" className="flex flex-wrap gap-1 rounded-lg border bg-muted/40 p-1" onKeyDown={handleKeyDown}>
+      <div role="tablist" className="flex flex-wrap gap-2 border-b" onKeyDown={handleKeyDown}>
         {tabs.map((tab, index) => (
           <button
             key={tab.value}
@@ -39,10 +39,10 @@ export function Tabs({ value, onValueChange, tabs, className }) {
             tabIndex={active?.value === tab.value ? 0 : -1}
             onClick={() => onValueChange(tab.value)}
             className={cn(
-              'rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               active?.value === tab.value
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
+                ? 'border-b-2 border-primary text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             {tab.label}
