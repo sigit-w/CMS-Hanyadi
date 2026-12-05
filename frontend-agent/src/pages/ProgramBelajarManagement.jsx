@@ -188,9 +188,9 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
           Tambah, ubah, atau hapus program belajar. Satu program dapat memiliki beberapa jadwal hari dan jam.
         </p>
       </div>
-      <div className="flex gap-2 border-b">
-        <button type="button" className={`px-4 py-2 text-sm font-medium ${tab === 'create' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('create')}>Create</button>
-        <button type="button" className={`px-4 py-2 text-sm font-medium ${tab === 'list' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('list')}>Data</button>
+      <div className="flex gap-2 border-b" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'create'} className={`px-4 py-2 text-sm font-medium ${tab === 'create' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('create')}>Create</button>
+        <button type="button" role="tab" aria-selected={tab === 'list'} className={`px-4 py-2 text-sm font-medium ${tab === 'list' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('list')}>Data</button>
       </div>
       {tab === 'create' && (
       <Card>

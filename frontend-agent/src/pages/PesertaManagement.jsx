@@ -183,9 +183,9 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
           Buat, ubah, dan nonaktifkan siswa tryout lengkap dengan jenjang, username, program belajar, kelas, sekolah, dan nomor WA orang tua. Siswa login memakai username dan password yang dibuat di sini; email lama tetap diterima.
         </p>
       </div>
-      <div className="flex gap-2 border-b">
-        <button type="button" className={`px-4 py-2 text-sm font-medium ${tab === 'create' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('create')}>Create</button>
-        <button type="button" className={`px-4 py-2 text-sm font-medium ${tab === 'list' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('list')}>Data</button>
+      <div className="flex gap-2 border-b" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'create'} className={`px-4 py-2 text-sm font-medium ${tab === 'create' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('create')}>Create</button>
+        <button type="button" role="tab" aria-selected={tab === 'list'} className={`px-4 py-2 text-sm font-medium ${tab === 'list' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('list')}>Data</button>
       </div>
       {tab === 'create' && (
       <Card>
