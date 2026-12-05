@@ -10,9 +10,10 @@ import { Field, EMPTY_PERIOD, currency, useBimbelData } from '../hooks/useBimbel
 
 export default function BimbelBillingManagement() {
   const [statusFilter, setStatusFilter] = useState('unpaid'); // default unpaid; paid juga bisa ditampilkan
-  const { invoices, enrollments, saving, error, notice, run, siswaName, programName } = useBimbelData(statusFilter);
+  const { invoices, counts, enrollments, saving, error, notice, run, siswaName, programName } = useBimbelData(statusFilter);
   const [period, setPeriod] = useState(EMPTY_PERIOD);
   const [payForms, setPayForms] = useState({});
+  const [nameFilter, setNameFilter] = useState('');
 
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold tracking-tight">Tagihan Paket</h1><p className="text-sm text-muted-foreground">Halaman tersendiri untuk tagihan monthly/upfront, cicilan di awal, pembayaran siswa. Tanpa denda; tanpa pro-rata.</p></div>
@@ -39,16 +40,18 @@ export default function BimbelBillingManagement() {
         ), 'Tagihan upfront/cicilan dibuat')}>Generate upfront</Button>
       </div>
     </CardContent></Card>
-    <Card><CardHeader><CardTitle className="text-base">Daftar Tagihan</CardTitle></CardHeader><CardContent className="space-y-4">
+    <Card><CardHeader><CardTitle className="text-base">Daftar Tagihan (Unpaid {counts.unpaid} · Paid {counts.paid})</CardTitle></CardHeader><CardContent className="space-y-4">
       <div className="flex items-center gap-2">
         <label className="text-xs text-muted-foreground">Filter status</label>
         <SelectNative className="w-40" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="unpaid">Unpaid</option>
           <option value="paid">Paid</option>
         </SelectNative>
+        <label className="text-xs text-muted-foreground">Filter nama</label>
+        <Input className="w-48" placeholder="Nama siswa" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
       </div>
       <Table><TableHeader><TableRow><TableHead>#</TableHead><TableHead>Siswa</TableHead><TableHead>Paket</TableHead><TableHead>Jenis</TableHead><TableHead>Periode/Tempo</TableHead><TableHead>Cicilan</TableHead><TableHead>Jumlah</TableHead><TableHead>Dibayar</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{invoices.map((i) => {
+        <TableBody>{invoices.filter((i) => siswaName(i.siswa_id).toLowerCase().includes(nameFilter.toLowerCase())).map((i) => {
           const key = `inv${i.id}`;
           return <TableRow key={i.id}>
             <TableCell>{i.id}</TableCell><TableCell>{siswaName(i.siswa_id)}</TableCell><TableCell>{programName(i.program_id)}</TableCell>

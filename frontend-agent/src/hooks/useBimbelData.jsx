@@ -24,6 +24,7 @@ export function useBimbelData(invoiceStatus = 'unpaid') {
   const [enrollments, setEnrollments] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [counts, setCounts] = useState({ unpaid: 0, paid: 0 });
   const [payouts, setPayouts] = useState([]);
   const [error, setError] = useToastedState('error');
   const [notice, setNotice] = useToastedState('success');
@@ -41,6 +42,7 @@ export function useBimbelData(invoiceStatus = 'unpaid') {
     setEnrollments(e.enrollments ?? []);
     setSessions(ses.sessions ?? []);
     setInvoices(inv.invoices ?? []);
+    setCounts(inv.counts ?? { unpaid: 0, paid: 0 });
     setPayouts(pay.payouts ?? []);
   }
 
@@ -59,7 +61,7 @@ export function useBimbelData(invoiceStatus = 'unpaid') {
   const programName = (id) => programs.find((x) => Number(x.id) === Number(id))?.name ?? `#${id}`;
 
   return {
-    tutors, rooms, programs, siswa, enrollments, sessions, invoices, payouts,
+    tutors, rooms, programs, siswa, enrollments, sessions, invoices, counts, payouts,
     error, notice, saving, load, run, siswaName, tutorName, roomName, programName
   };
 }

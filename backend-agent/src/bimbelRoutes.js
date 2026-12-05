@@ -699,7 +699,10 @@ bimbelRouter.get('/bimbel/invoices', manageBilling, asyncHandler(async (req, res
   if (req.query.kind) { params.push(String(req.query.kind)); where += ` AND i.kind=$${params.length}`; }
   if (req.query.period_month) { params.push(requireDate(String(req.query.period_month), 'period_month')); where += ` AND i.period_month=$${params.length}`; }
   const { rows } = await query(`${INVOICE_SELECT} ${where} ORDER BY i.id DESC`, params);
-  res.json({ ok: true, data: { invoices: rows }, meta: nowMeta() });
+  const { rows: statusRows } = await query(`SELECT status, count(*)::int AS total FROM bimbel_invoices GROUP BY status`);
+  const counts = { unpaid: 0, paid: 0 };
+  for (const r of statusRows) { if (r.status in counts) counts[r.status] = r.total; }
+  res.json({ ok: true, data: { invoices: rows, counts }, meta: nowMeta() });
 }));
 
 bimbelRouter.get('/bimbel/invoices/:id', manageBilling, asyncHandler(async (req, res) => {
