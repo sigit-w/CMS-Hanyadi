@@ -21,7 +21,7 @@ export default function SystemReport() {
             <CardDescription>Dokumen laporan-sistem tersemat.</CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="secondary">35 slide</Badge>
+            <Badge variant="secondary">38 slide</Badge>
             <a className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))} href="/laporan-sistem/index.html" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Buka di tab baru</a>
           </div>
         </CardHeader>

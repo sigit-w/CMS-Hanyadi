@@ -666,6 +666,17 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
   <p class="hint">Akhir presentasi — tekan Home untuk kembali ke awal.</p>
 </section>
 
+<section class="slide">
+  <span class="kicker">Update 2026-12-05</span>
+  <h2>Perubahan Flow Bimbel &amp; Tagihan</h2>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h4>Kelola Program Belajar &amp; Kelola Siswa</h4><p>Bentuk halaman disamakan dengan Kelola Soal: <b>Create</b> vs <b>data/list</b> dipisah <b>tab</b>. Kelola Program Belajar rute <code>/bimbel/program-belajar</code> (+ <code>/new</code>); Kelola Siswa <code>/bimbel/siswa</code> (+ <code>/new</code>).</p></div>
+    <div class="card"><h4>Enrolment dibuang</h4><p>Halaman Enrolment dihapus; fungsi pendaftaran siswa ke program ada di <b>Kelola Siswa</b>. Tutor hanya dipilih di <b>flow sesi</b>.</p></div>
+    <div class="card"><h4>Metode pembayaran + auto-billing</h4><p>Saat mendaftarkan siswa ke program, admin memilih <b>upfront / bulanan / tenor</b>; sistem auto-create billing. Tenor N = N billing (1 + N-1 bulan berikutnya), dibagi rata tanpa DP; admin bisa ubah nominal billing pertama lalu sisa dihitung ulang. Bulanan nominal <code>monthly_amount</code>; upfront/tenor <code>biaya</code>; jatuh tempo pertama <code>started_at</code>; billing dibuat H-7. <b>Rupiah, tanpa cents.</b></p></div>
+    <div class="card"><h4>Halaman Tagihan Paket</h4><p><code>/bimbel/tagihan-paket</code> menampilkan <b>paid &amp; unpaid</b>, default <b>unpaid</b>; filter <b>status</b> (server-side) + <b>nama</b> (input teks); total <b>Unpaid X · Paid Y</b>. Backend <code>GET /bimbel/invoices?status=</code> + <code>counts</code>.</p></div>
+  </div>
+</section>
+
 </main>
 
 <nav id="nav">
