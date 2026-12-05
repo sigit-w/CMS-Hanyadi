@@ -338,6 +338,8 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
         </CardHeader>
         <CardContent>
           <div className="mb-4 flex flex-wrap items-center gap-3">
+            <Label htmlFor="siswa-filter-nama">Filter nama</Label>
+            <Input id="siswa-filter-nama" className="max-w-xs" placeholder="Nama siswa" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
             <Label htmlFor="siswa-filter-jenjang">Jenjang</Label>
             <SelectNative id="siswa-filter-jenjang" className="max-w-xs" value={jenjangFilter}
               onChange={(e) => setJenjangFilter(e.target.value)}>
@@ -346,8 +348,6 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                 <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
               ))}
             </SelectNative>
-            <Label htmlFor="siswa-filter-nama">Filter nama</Label>
-            <Input id="siswa-filter-nama" className="max-w-xs" placeholder="Nama siswa" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
             <Label htmlFor="siswa-filter-program">Filter program</Label>
             <SelectNative id="siswa-filter-program" className="max-w-xs" value={programFilter} onChange={(e) => setProgramFilter(e.target.value)}>
               <option value="">Semua program</option>
