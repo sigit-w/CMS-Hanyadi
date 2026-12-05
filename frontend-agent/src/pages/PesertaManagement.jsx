@@ -41,6 +41,11 @@ function defaultParticipantPassword(wa) {
   return waDigits(wa);
 }
 
+function programsForJenjang(programs, jenjangId) {
+  if (!jenjangId) return programs;
+  return programs.filter((program) => program.jenjang_id == null || String(program.jenjang_id) === String(jenjangId));
+}
+
 function programName(programs, id) {
   return programs.find((program) => String(program.id) === String(id))?.name ?? '—';
 }
@@ -234,7 +239,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                 <SelectNative id="siswa-program" required value={form.program_belajar_id}
                   onChange={(e) => setForm({ ...form, program_belajar_id: e.target.value })}>
                   <option value="">Pilih program belajar</option>
-                  {programs.map((program) => (
+                  {programsForJenjang(programs, form.jenjang_id).map((program) => (
                     <option key={program.id} value={program.id}>
                       {program.name} — Kelas {program.kelas}
                     </option>
@@ -346,7 +351,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
             <Label htmlFor="siswa-filter-program">Filter program</Label>
             <SelectNative id="siswa-filter-program" className="max-w-xs" value={programFilter} onChange={(e) => setProgramFilter(e.target.value)}>
               <option value="">Semua program</option>
-              {programs.map((program) => (
+              {programsForJenjang(programs, jenjangFilter).map((program) => (
                 <option key={program.id} value={program.id}>{program.name}</option>
               ))}
             </SelectNative>
