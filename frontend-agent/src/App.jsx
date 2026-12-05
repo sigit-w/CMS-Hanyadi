@@ -20,7 +20,6 @@ import PesertaManagement from './pages/PesertaManagement.jsx';
 import BimbelTutorManagement from './pages/BimbelTutorManagement.jsx';
 import BimbelRoomManagement from './pages/BimbelRoomManagement.jsx';
 import BimbelBillingManagement from './pages/BimbelBillingManagement.jsx';
-import BimbelEnrollmentManagement from './pages/BimbelEnrollmentManagement.jsx';
 import BimbelSessionManagement from './pages/BimbelSessionManagement.jsx';
 import BimbelPayoutManagement from './pages/BimbelPayoutManagement.jsx';
 import { getMe, logout } from './api.js';
@@ -70,7 +69,6 @@ const NAV_GROUPS = [
       { path: '/bimbel/tutor', hash: '#/bimbel/tutor', label: 'Tutor / Pengajar', permission: 'bimbel_tutor.manage', icon: GraduationCap },
       { path: '/bimbel/ruang-kelas', hash: '#/bimbel/ruang-kelas', label: 'Ruang Kelas', permission: 'bimbel_room.manage', icon: GraduationCap },
       { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Tagihan Paket', permission: 'bimbel_billing.manage', icon: GraduationCap },
-      { path: '/bimbel/enrolment', hash: '#/bimbel/enrolment', label: 'Enrolment', permission: 'bimbel_schedule.manage', icon: GraduationCap },
       { path: '/bimbel/sesi-dan-jadwal', hash: '#/bimbel/sesi-dan-jadwal', label: 'Sesi & Jadwal', permission: 'bimbel_schedule.manage', icon: GraduationCap },
       { path: '/bimbel/fee-payout-pengajar', hash: '#/bimbel/fee-payout-pengajar', label: 'Fee & Payout Pengajar', permission: 'bimbel_payout.manage', icon: GraduationCap }
     ]
@@ -98,8 +96,10 @@ const ROUTE_ALIASES = {
   '/question-sheets/new': '/question-sheets',
   '/tryouts/new': '/tryouts',
   '/tryouts/peserta': '/bimbel/siswa',
+  '/bimbel/siswa/new': '/bimbel/siswa',
   '/tryouts/prospektus': '/tryouts/peserta-umum',
   '/program-belajar': '/bimbel/program-belajar',
+  '/bimbel/program-belajar/new': '/bimbel/program-belajar',
   '/bimbel/operasional': '/bimbel/tutor',
   '/bimbel/tutor/new': '/bimbel/tutor'
 };
@@ -222,19 +222,27 @@ export default function App() {
   } else if (activePath === '/tryouts/peserta-umum') {
     page = <ProspektusManagement />;
   } else if (activePath === '/bimbel/siswa') {
-    page = <PesertaManagement />;
+    page = (
+      <PesertaManagement
+        tab={route === '/bimbel/siswa/new' ? 'create' : 'list'}
+        onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/bimbel/siswa/new' : '#/bimbel/siswa'; }}
+      />
+    );
   } else if (activePath === '/mapels') {
     page = <MapelManagement />;
   } else if (activePath === '/bimbel/program-belajar') {
-    page = <ProgramBelajarManagement />;
+    page = (
+      <ProgramBelajarManagement
+        tab={route === '/bimbel/program-belajar/new' ? 'create' : 'list'}
+        onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/bimbel/program-belajar/new' : '#/bimbel/program-belajar'; }}
+      />
+    );
   } else if (activePath === '/bimbel/tutor') {
     page = <BimbelTutorManagement tab={route === '/bimbel/tutor/new' ? 'create' : 'list'} onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/bimbel/tutor/new' : '#/bimbel/tutor'; }} />;
   } else if (activePath === '/bimbel/ruang-kelas') {
     page = <BimbelRoomManagement />;
   } else if (activePath === '/bimbel/tagihan-paket') {
     page = <BimbelBillingManagement />;
-  } else if (activePath === '/bimbel/enrolment') {
-    page = <BimbelEnrollmentManagement />;
   } else if (activePath === '/bimbel/sesi-dan-jadwal') {
     page = <BimbelSessionManagement />;
   } else if (activePath === '/bimbel/fee-payout-pengajar') {

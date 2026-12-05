@@ -1,0 +1,2 @@
+# Handoff Frontend — Bimbel Flow
+1 Kelola Program Belajar tab Create/Data + `/bimbel/program-belajar/new`. 5 Kelola Siswa tab Create/Data + `/bimbel/siswa/new`. 4 Enrolment dibuang. 2 Tutor OK. 3 Ruang Kelas OK. 7 tutor hanya flow sesi. Backend poin 6 sudah ada; **UI Kelola Siswa belum diwiring** (pilih program→jenis pembayaran + edit nominal Rupiah). Pola tab Kelola Soal. `vite build` ✅. Cek repo + `free -m`.

@@ -77,7 +77,7 @@ function validateForm(form) {
   return '';
 }
 
-export default function ProgramBelajarManagement() {
+export default function ProgramBelajarManagement({ tab = 'create', onTabChange = () => {} }) {
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [allMapels, setAllMapels] = useState([]);
@@ -188,6 +188,11 @@ export default function ProgramBelajarManagement() {
           Tambah, ubah, atau hapus program belajar. Satu program dapat memiliki beberapa jadwal hari dan jam.
         </p>
       </div>
+      <div className="flex gap-2 border-b">
+        <button type="button" className={`px-4 py-2 text-sm font-medium ${tab === 'create' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('create')}>Create</button>
+        <button type="button" className={`px-4 py-2 text-sm font-medium ${tab === 'list' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`} onClick={() => onTabChange('list')}>Data</button>
+      </div>
+      {tab === 'create' && (
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
           <div>
@@ -321,7 +326,9 @@ export default function ProgramBelajarManagement() {
           </form>
         </CardContent>
       </Card>
+      )}
 
+      {tab === 'list' && (
       <Card>
         <CardHeader>
           <CardTitle>Daftar Program Belajar</CardTitle>
@@ -380,6 +387,7 @@ export default function ProgramBelajarManagement() {
           )}
         </CardContent>
       </Card>
+      )}
       {confirmDialog}
     </div>
   );
