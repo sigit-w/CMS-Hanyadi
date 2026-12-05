@@ -16,7 +16,7 @@ export function Field({ label, children }) {
   return <div className="space-y-1"><label className="text-xs font-medium">{label}</label>{children}</div>;
 }
 
-export function useBimbelData() {
+export function useBimbelData(invoiceStatus = 'unpaid') {
   const [tutors, setTutors] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [programs, setPrograms] = useState([]);
@@ -32,7 +32,7 @@ export function useBimbelData() {
   async function load() {
     const [t, r, p, s, e, ses, inv, pay] = await Promise.all([
       getBimbelTutors(), getBimbelRooms(), getProgramsBelajar(), getSiswa(),
-      getBimbelEnrollments(), getBimbelSessions(), getBimbelInvoices(), getBimbelPayouts()
+      getBimbelEnrollments(), getBimbelSessions(), getBimbelInvoices({ status: invoiceStatus }), getBimbelPayouts()
     ]);
     setTutors(t.tutors ?? []);
     setRooms(r.rooms ?? []);
@@ -44,7 +44,7 @@ export function useBimbelData() {
     setPayouts(pay.payouts ?? []);
   }
 
-  useEffect(() => { load().catch((e) => setError(e.message)); }, []);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [invoiceStatus]);
 
   async function run(action, message) {
     setError(''); setNotice(''); setSaving(true);
