@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   createParticipant,
+  createBimbelEnrollment,
   deleteParticipant,
   getJenjangs,
   getParticipantDetail,
@@ -21,7 +22,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import CredentialCopy from '@/components/CredentialCopy';
 
-const EMPTY_FORM = {
+const EMPTY_FORM = { payment_type: '', tenor: '', first_amount_override: '', started_at: '',
   nama: '', email: '', kelas: '', sekolah: '',
   program_belajar_id: '', jenjang_id: '', wa_orang_tua: '', password: ''
 };
@@ -104,7 +105,19 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
     event.preventDefault();
     if (!validateWa(form.wa_orang_tua)) return;
     await run(async () => {
-      await createParticipant(form);
+      const { payment_type, tenor, first_amount_override, started_at, ...participant } = form;
+      const created = await createParticipant(participant);
+      // Point 6: setelah memilih program, pilih metode pembayaran -> auto-create billing (backend /bimbel/enrollments).
+      if (payment_type && participant.program_belajar_id) {
+        await createBimbelEnrollment({
+          siswa_id: created.participant.id,
+          program_id: participant.program_belajar_id,
+          payment_type,
+          ...(payment_type === 'tenor' ? { tenor: Number(tenor) } : {}),
+          ...(first_amount_override !== '' && first_amount_override != null ? { first_amount_override: Number(first_amount_override) } : {}),
+          ...(started_at ? { started_at } : {})
+        });
+      }
       setForm(EMPTY_FORM);
       setPasswordEdited(false);
     }, `Siswa ${form.nama} berhasil ditambahkan`);
@@ -219,6 +232,42 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                   ))}
                 </SelectNative>
               </div>
+              {form.program_belajar_id ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="siswa-payment">Metode Pembayaran</Label>
+                    <SelectNative id="siswa-payment" value={form.payment_type}
+                      onChange={(e) => setForm({ ...form, payment_type: e.target.value })}>
+                      <option value="">Tanpa billing otomatis</option>
+                      <option value="upfront">Full upfront</option>
+                      <option value="bulanan">Bulanan</option>
+                      <option value="tenor">Tenor</option>
+                    </SelectNative>
+                  </div>
+                  {form.payment_type === 'tenor' ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="siswa-tenor">Jumlah Tenor (bulan)</Label>
+                      <Input id="siswa-tenor" type="number" min="1" max="360" value={form.tenor}
+                        onChange={(e) => setForm({ ...form, tenor: e.target.value.replace(/\D/g, '') })} />
+                    </div>
+                  ) : null}
+                  {form.payment_type ? (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="siswa-first-amount">Nominal Billing Pertama (Rupiah, opsional)</Label>
+                        <Input id="siswa-first-amount" type="number" min="0" step="1" value={form.first_amount_override}
+                          placeholder="Default sesuai skema"
+                          onChange={(e) => setForm({ ...form, first_amount_override: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="siswa-start">Tanggal Mulai / Jatuh Tempo</Label>
+                        <Input id="siswa-start" type="date" value={form.started_at}
+                          onChange={(e) => setForm({ ...form, started_at: e.target.value })} />
+                      </div>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
               <div className="space-y-2">
                 <Label htmlFor="siswa-wa">No. WA Orang Tua</Label>
                 <Input id="siswa-wa" required type="tel" maxLength={20} pattern={WA_PATTERN.source}
