@@ -24,9 +24,10 @@ import CredentialCopy from '@/components/CredentialCopy';
 
 const EMPTY_FORM = { payment_type: '', tenor: '', first_amount_override: '', started_at: '',
   nama: '', email: '', kelas: '', sekolah: '',
-  program_belajar_id: '', jenjang_id: '', wa_orang_tua: '', password: ''
+  program_belajar_session_id: '', jenjang_id: '', wa_orang_tua: '', password: ''
 };
 const EMPTY_PASSWORD_FORM = { password: '', confirm: '' };
+const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 });
 const WA_PATTERN = /^\+?[0-9][0-9 -]{6,18}$/;
 const EMPTY_EDIT_VALUES = {
   nama: '', email: '', kelas: '', sekolah: '', program_belajar_id: '', jenjang_id: '', wa_orang_tua: ''
@@ -44,6 +45,18 @@ function defaultParticipantPassword(wa) {
 function programsForJenjang(programs, jenjangId) {
   if (!jenjangId) return programs;
   return programs.filter((program) => program.jenjang_id == null || String(program.jenjang_id) === String(jenjangId));
+}
+
+function sessionRowsForJenjang(programs, jenjangId) {
+  return programsForJenjang(programs, jenjangId).flatMap((program) => (
+    (program.sessions ?? []).map((session) => ({ program, session }))
+  ));
+}
+
+function scheduleSummary(session) {
+  return (session.schedules ?? []).map((schedule) => (
+    `${schedule.day} ${schedule.start_time}–${schedule.end_time}`
+  )).join('; ') || '—';
 }
 
 function programName(programs, id) {
@@ -118,14 +131,15 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   async function handleCreate(event) {
     event.preventDefault();
     if (!validateWa(form.wa_orang_tua)) return;
+    if (!form.program_belajar_session_id) { setError('Pilih program belajar dan sesi'); return; }
     await run(async () => {
       const { payment_type, tenor, first_amount_override, started_at, ...participant } = form;
       const created = await createParticipant(participant);
       // Point 6: setelah memilih program, pilih metode pembayaran -> auto-create billing (backend /bimbel/enrollments).
-      if (payment_type && participant.program_belajar_id) {
+      if (payment_type && participant.program_belajar_session_id) {
         await createBimbelEnrollment({
           siswa_id: created.participant.id,
-          program_id: participant.program_belajar_id,
+          program_id: created.participant.program_belajar_id,
           payment_type,
           ...(payment_type === 'tenor' ? { tenor: Number(tenor) } : {}),
           ...(first_amount_override !== '' && first_amount_override != null ? { first_amount_override: Number(first_amount_override) } : {}),
@@ -221,7 +235,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
               <div className="space-y-2">
                 <Label htmlFor="siswa-jenjang">Jenjang</Label>
                 <SelectNative id="siswa-jenjang" required value={form.jenjang_id}
-                  onChange={(e) => setForm({ ...form, jenjang_id: e.target.value })}>
+                  onChange={(e) => setForm({ ...form, jenjang_id: e.target.value, program_belajar_session_id: '' })}>
                   <option value="">Pilih jenjang</option>
                   {jenjangs.map((jenjang) => (
                     <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
@@ -259,19 +273,50 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                   placeholder="siswa@contoh.id"
                   onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="siswa-program">Program Belajar</Label>
-                <SelectNative id="siswa-program" required value={form.program_belajar_id}
-                  onChange={(e) => setForm({ ...form, program_belajar_id: e.target.value })}>
-                  <option value="">Pilih program belajar</option>
-                  {programsForJenjang(programs, form.jenjang_id).map((program) => (
-                    <option key={program.id} value={program.id}>
-                      {program.name} — Kelas {program.kelas}
-                    </option>
-                  ))}
-                </SelectNative>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="siswa-password">Password (optional)</Label>
+                <Input id="siswa-password" type="password" minLength={6}
+                  autoComplete="new-password" value={form.password}
+                  onChange={(e) => {
+                    setPasswordEdited(true);
+                    setForm({ ...form, password: e.target.value });
+                  }} />
+                <p className="text-xs text-muted-foreground">
+                  Default: angka WA orang tua — bisa diganti.
+                </p>
               </div>
-              {form.program_belajar_id ? (
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="siswa-program">Program Belajar</Label>
+                {form.jenjang_id ? (
+                  <div id="siswa-program" className="overflow-x-auto rounded-md border">
+                    <table className="w-full text-sm">
+                      <thead><tr className="border-b text-left">
+                        <th className="p-2"><span className="sr-only">Pilih</span></th>
+                        <th className="p-2">Program Belajar</th><th className="p-2">Sesi</th>
+                        <th className="p-2">Jadwal</th><th className="p-2">Biaya</th>
+                      </tr></thead>
+                      <tbody>
+                        {sessionRowsForJenjang(programs, form.jenjang_id).map(({ program, session }) => {
+                          const checked = String(form.program_belajar_session_id) === String(session.id);
+                          return <tr key={session.id} className="border-b last:border-b-0">
+                            <td className="p-2"><input type="checkbox" aria-label={`${program.name} ${session.name}`}
+                              checked={checked} onChange={(e) => setForm({
+                                ...form, program_belajar_session_id: e.target.checked ? session.id : ''
+                              })} /></td>
+                            <td className="p-2 font-medium">{program.name}</td><td className="p-2">{session.name}</td>
+                            <td className="p-2 min-w-72">{scheduleSummary(session)}</td>
+                            <td className="p-2 whitespace-nowrap">{currency.format(Number(program.biaya ?? 0))}</td>
+                          </tr>;
+                        })}
+                      </tbody>
+                    </table>
+                    {sessionRowsForJenjang(programs, form.jenjang_id).length === 0 ? (
+                      <p className="p-3 text-sm text-muted-foreground">Belum ada program belajar untuk jenjang ini.</p>
+                    ) : null}
+                  </div>
+                ) : <p className="rounded-md border p-3 text-sm text-muted-foreground">Pilih jenjang terlebih dahulu.</p>}
+              </div>
+              {form.program_belajar_session_id ? (
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="siswa-payment">Metode Pembayaran</Label>
@@ -307,18 +352,6 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                   ) : null}
                 </>
               ) : null}
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="siswa-password">Password (optional)</Label>
-                <Input id="siswa-password" type="password" minLength={6}
-                  autoComplete="new-password" value={form.password}
-                  onChange={(e) => {
-                    setPasswordEdited(true);
-                    setForm({ ...form, password: e.target.value });
-                  }} />
-                <p className="text-xs text-muted-foreground">
-                  Default: angka WA orang tua — bisa diganti.
-                </p>
-              </div>
             </div>
             <Button type="submit" disabled={saving}>Tambah Siswa</Button>
           </form>

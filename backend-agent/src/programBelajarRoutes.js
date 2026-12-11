@@ -21,12 +21,34 @@ const PROGRAM_SELECT = `
          to_char(p.billing_start_date, 'YYYY-MM-DD') AS billing_start_date, p.upfront_installments,
          COALESCE(
            (SELECT jsonb_agg(jsonb_build_object(
+              'id', ps.id,
+              'name', ps.name,
+              'position', ps.position,
+              'schedules', COALESCE(
+                (SELECT jsonb_agg(jsonb_build_object(
+                   'id', s.id,
+                   'day', s.day,
+                   'start_time', to_char(s.start_time, 'HH24:MI'),
+                   'end_time', to_char(s.end_time, 'HH24:MI'),
+                   'position', s.position,
+                   'room_id', s.room_id
+                 ) ORDER BY s.position, s.id)
+                 FROM program_belajar_schedules s WHERE s.session_id = ps.id),
+                '[]'::jsonb
+              )
+            ) ORDER BY ps.position, ps.id)
+            FROM program_belajar_sessions ps WHERE ps.program_id = p.id),
+           '[]'::jsonb
+         ) AS sessions,
+         COALESCE(
+           (SELECT jsonb_agg(jsonb_build_object(
               'id', s.id,
               'day', s.day,
               'start_time', to_char(s.start_time, 'HH24:MI'),
               'end_time', to_char(s.end_time, 'HH24:MI'),
               'position', s.position,
-              'room_id', s.room_id
+              'room_id', s.room_id,
+              'session_id', s.session_id
             ) ORDER BY s.position, s.id)
             FROM program_belajar_schedules s WHERE s.program_id = p.id),
            '[]'::jsonb
@@ -125,6 +147,22 @@ function requireSchedules(value) {
   });
 }
 
+function requireSessions(value, legacySchedules) {
+  const rawSessions = value !== undefined
+    ? value
+    : [{ name: 'Sesi 1', schedules: legacySchedules }];
+  if (!Array.isArray(rawSessions) || rawSessions.length === 0) {
+    throw new ApiError('VALIDATION_ERROR', 'Tambahkan minimal satu sesi');
+  }
+  if (rawSessions.length > MAX_SCHEDULES) {
+    throw new ApiError('VALIDATION_ERROR', `Sesi maksimal ${MAX_SCHEDULES}`);
+  }
+  return rawSessions.map((session, index) => ({
+    name: requireText(session?.name ?? `Sesi ${index + 1}`, `nama sesi ${index + 1}`, 128),
+    schedules: requireSchedules(session?.schedules)
+  }));
+}
+
 function validatePayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new ApiError('VALIDATION_ERROR', 'Body harus berupa objek');
@@ -135,7 +173,7 @@ function validatePayload(body) {
     kelas: requireKelas(body.kelas),
     description: optionalDescription(body.description),
     biaya: requireBiaya(body.biaya ?? 0),
-    schedules: requireSchedules(body.schedules),
+    sessions: requireSessions(body.sessions, body.schedules),
     billing_mode: requireBillingMode(body.billing_mode ?? 'monthly'),
     monthly_amount: body.monthly_amount === undefined || body.monthly_amount === null || body.monthly_amount === '' ? null : requireBiaya(body.monthly_amount),
     monthly_due_day: body.monthly_due_day === undefined || body.monthly_due_day === null || body.monthly_due_day === '' ? null : requireDueDay(body.monthly_due_day),
@@ -150,7 +188,8 @@ async function loadProgram(client, id) {
   return rows[0];
 }
 
-async function replaceSchedules(client, programId, schedules) {
+async function replaceSessions(client, programId, sessions) {
+  const schedules = sessions.flatMap((session) => session.schedules);
   const roomIds = [...new Set(schedules.map((schedule) => schedule.roomId).filter((id) => id !== null))];
   if (roomIds.length) {
     const found = await client.query('SELECT id FROM rooms WHERE id = ANY($1::bigint[])', [roomIds]);
@@ -158,13 +197,22 @@ async function replaceSchedules(client, programId, schedules) {
       throw new ApiError('VALIDATION_ERROR', 'Ada ruang jadwal yang tidak ditemukan');
     }
   }
-  await client.query('DELETE FROM program_belajar_schedules WHERE program_id = $1', [programId]);
-  for (const schedule of schedules) {
-    await client.query(
-      `INSERT INTO program_belajar_schedules (program_id, day, start_time, end_time, position, room_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [programId, schedule.day, schedule.startTime, schedule.endTime, schedule.position, schedule.roomId]
+  await client.query('DELETE FROM program_belajar_sessions WHERE program_id = $1', [programId]);
+  for (const [sessionIndex, session] of sessions.entries()) {
+    const inserted = await client.query(
+      `INSERT INTO program_belajar_sessions (program_id, name, position)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [programId, session.name, sessionIndex]
     );
+    const sessionId = inserted.rows[0].id;
+    for (const schedule of session.schedules) {
+      await client.query(
+        `INSERT INTO program_belajar_schedules
+           (program_id, session_id, day, start_time, end_time, position, room_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [programId, sessionId, schedule.day, schedule.startTime, schedule.endTime, schedule.position, schedule.roomId]
+      );
+    }
   }
 }
 
@@ -190,7 +238,7 @@ programBelajarRouter.post('/program-belajar', managePrograms, asyncHandler(async
       [payload.name, payload.kelas, payload.description, payload.biaya, jenjangId,
        payload.billing_mode, payload.monthly_amount, payload.monthly_due_day, payload.billing_start_date, payload.upfront_installments]
     );
-    await replaceSchedules(client, rows[0].id, payload.schedules);
+    await replaceSessions(client, rows[0].id, payload.sessions);
     return loadProgram(client, rows[0].id);
   });
   res.status(201).json({ ok: true, data: { program }, meta: nowMeta() });
@@ -211,7 +259,7 @@ programBelajarRouter.put('/program-belajar/:id', managePrograms, asyncHandler(as
        payload.billing_mode, payload.monthly_amount, payload.monthly_due_day, payload.billing_start_date, payload.upfront_installments]
     );
     if (result.rowCount === 0) throw new ApiError('NOT_FOUND', 'Program belajar tidak ditemukan', 404);
-    await replaceSchedules(client, id, payload.schedules);
+    await replaceSessions(client, id, payload.sessions);
     return loadProgram(client, id);
   });
   res.json({ ok: true, data: { program }, meta: nowMeta() });

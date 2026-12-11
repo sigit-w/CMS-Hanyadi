@@ -24,7 +24,7 @@ const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const EMPTY_SCHEDULE = { day: 'Senin', start_time: '08:00', end_time: '10:00' };
 const EMPTY_FORM = {
   name: '', jenjang: '', kelas: '', description: '', biaya: '',
-  schedules: [{ ...EMPTY_SCHEDULE }],
+  sessions: [{ name: 'Sesi 1', schedules: [{ ...EMPTY_SCHEDULE }] }],
   billing_mode: 'monthly', monthly_amount: '', monthly_due_day: '', billing_start_date: '', upfront_installments: '1'
 };
 const currency = new Intl.NumberFormat('id-ID', {
@@ -43,10 +43,13 @@ function toForm(program) {
     monthly_due_day: program.monthly_due_day == null ? '' : String(program.monthly_due_day),
     billing_start_date: program.billing_start_date ? String(program.billing_start_date).slice(0, 10) : '',
     upfront_installments: String(program.upfront_installments ?? 1),
-    schedules: (program.schedules ?? []).map((schedule) => ({
-      day: schedule.day,
-      start_time: schedule.start_time,
-      end_time: schedule.end_time
+    sessions: (program.sessions ?? []).map((session, sessionIndex) => ({
+      name: session.name ?? `Sesi ${sessionIndex + 1}`,
+      schedules: (session.schedules ?? []).map((schedule) => ({
+        day: schedule.day,
+        start_time: schedule.start_time,
+        end_time: schedule.end_time
+      }))
     }))
   };
 }
@@ -62,17 +65,21 @@ function validateForm(form) {
   if (form.monthly_amount !== '' && (!Number.isFinite(Number(form.monthly_amount)) || Number(form.monthly_amount) < 0)) return 'monthly_amount harus angka nonnegative';
   if (form.monthly_due_day !== '' && (!Number.isInteger(Number(form.monthly_due_day)) || Number(form.monthly_due_day) < 1 || Number(form.monthly_due_day) > 28)) return 'monthly_due_day harus 1-28';
   if (!Number.isInteger(Number(form.upfront_installments || 1)) || Number(form.upfront_installments || 1) < 1) return 'Tenor cicilan harus >= 1';
-  if (!Array.isArray(form.schedules) || form.schedules.length === 0) return 'Tambahkan minimal satu jadwal';
-  const seen = new Set();
-  for (const [index, schedule] of form.schedules.entries()) {
-    if (!DAYS.includes(schedule.day)) return `Hari jadwal ${index + 1} tidak valid`;
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.start_time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.end_time)) {
-      return `Jam jadwal ${index + 1} harus berformat HH:MM`;
+  if (!Array.isArray(form.sessions) || form.sessions.length === 0) return 'Tambahkan minimal satu sesi';
+  for (const [sessionIndex, session] of form.sessions.entries()) {
+    if (!session.name?.trim()) return `Nama sesi ${sessionIndex + 1} wajib diisi`;
+    if (!Array.isArray(session.schedules) || session.schedules.length === 0) return `Sesi ${sessionIndex + 1}: tambahkan minimal satu jadwal`;
+    const seen = new Set();
+    for (const [index, schedule] of session.schedules.entries()) {
+      if (!DAYS.includes(schedule.day)) return `Sesi ${sessionIndex + 1}, jadwal ${index + 1}: hari tidak valid`;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.start_time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.end_time)) {
+        return `Sesi ${sessionIndex + 1}, jadwal ${index + 1}: jam harus berformat HH:MM`;
+      }
+      if (schedule.end_time <= schedule.start_time) return `Sesi ${sessionIndex + 1}, jadwal ${index + 1}: jam selesai harus setelah jam mulai`;
+      const key = `${schedule.day}|${schedule.start_time}|${schedule.end_time}`;
+      if (seen.has(key)) return `Sesi ${sessionIndex + 1}: jadwal duplikat ${key.replaceAll('|', ' ')}`;
+      seen.add(key);
     }
-    if (schedule.end_time <= schedule.start_time) return `Jam selesai jadwal ${index + 1} harus setelah jam mulai`;
-    const key = `${schedule.day}|${schedule.start_time}|${schedule.end_time}`;
-    if (seen.has(key)) return `Jadwal duplikat: ${key.replaceAll('|', ' ')}`;
-    seen.add(key);
   }
   return '';
 }
@@ -118,7 +125,7 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
   }
 
   function resetForm() {
-    setForm({ ...EMPTY_FORM, schedules: [{ ...EMPTY_SCHEDULE }] });
+    setForm({ ...EMPTY_FORM, sessions: [{ name: 'Sesi 1', schedules: [{ ...EMPTY_SCHEDULE }] }] });
     setEditingId(null);
   }
 
@@ -126,19 +133,48 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
     setForm((current) => ({ ...current, ...patch }));
   }
 
-  function updateSchedule(index, patch) {
+  function updateSchedule(sessionIndex, index, patch) {
     setForm((current) => ({
       ...current,
-      schedules: current.schedules.map((schedule, i) => i === index ? { ...schedule, ...patch } : schedule)
+      sessions: current.sessions.map((session, i) => i === sessionIndex ? {
+        ...session,
+        schedules: session.schedules.map((schedule, j) => j === index ? { ...schedule, ...patch } : schedule)
+      } : session)
     }));
   }
 
-  function addSchedule() {
-    setForm((current) => ({ ...current, schedules: [...current.schedules, { ...EMPTY_SCHEDULE }] }));
+  function updateSession(sessionIndex, patch) {
+    setForm((current) => ({
+      ...current,
+      sessions: current.sessions.map((session, i) => i === sessionIndex ? { ...session, ...patch } : session)
+    }));
   }
 
-  function removeSchedule(index) {
-    setForm((current) => ({ ...current, schedules: current.schedules.filter((_, i) => i !== index) }));
+  function addSession() {
+    setForm((current) => ({
+      ...current,
+      sessions: [...current.sessions, { name: `Sesi ${current.sessions.length + 1}`, schedules: [{ ...EMPTY_SCHEDULE }] }]
+    }));
+  }
+
+  function removeSession(sessionIndex) {
+    setForm((current) => ({ ...current, sessions: current.sessions.filter((_, i) => i !== sessionIndex) }));
+  }
+
+  function addSchedule(sessionIndex) {
+    setForm((current) => ({
+      ...current,
+      sessions: current.sessions.map((session, i) => i === sessionIndex
+        ? { ...session, schedules: [...session.schedules, { ...EMPTY_SCHEDULE }] } : session)
+    }));
+  }
+
+  function removeSchedule(sessionIndex, index) {
+    setForm((current) => ({
+      ...current,
+      sessions: current.sessions.map((session, i) => i === sessionIndex
+        ? { ...session, schedules: session.schedules.filter((_, j) => j !== index) } : session)
+    }));
   }
 
   async function handleSubmit(event) {
@@ -151,7 +187,7 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
       kelas: Number(form.kelas),
       description: form.description.trim(),
       biaya: Number(form.biaya || 0),
-      schedules: form.schedules,
+      sessions: form.sessions.map((session) => ({ ...session, name: session.name.trim() })),
       billing_mode: form.billing_mode,
       monthly_amount: form.monthly_amount === '' ? null : Number(form.monthly_amount),
       monthly_due_day: form.monthly_due_day === '' ? null : Number(form.monthly_due_day),
@@ -281,38 +317,49 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
               </div>
             </div>
 
-            <div className="space-y-3 rounded-md border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Label>Jadwal</Label>
-                  <p className="text-xs text-muted-foreground">Bisa lebih dari satu jadwal dalam satu program.</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{form.schedules.length} jadwal</Badge>
-                  <Button type="button" size="sm" variant="outline" onClick={addSchedule}>Tambah Jadwal</Button>
-                </div>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Sesi Berulang</Label>
+                <Button type="button" size="sm" variant="outline" onClick={addSession}>Tambah Sesi</Button>
               </div>
-              {form.schedules.map((schedule, index) => (
-                <div key={index} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-                  <div className="space-y-2">
-                    <Label htmlFor={`schedule-day-${index}`}>Hari</Label>
-                    <SelectNative id={`schedule-day-${index}`} value={schedule.day}
-                      onChange={(event) => updateSchedule(index, { day: event.target.value })}>
-                      {DAYS.map((day) => <option key={day} value={day}>{day}</option>)}
-                    </SelectNative>
+              {form.sessions.map((session, sessionIndex) => (
+                <div key={sessionIndex} className="space-y-3 rounded-md border p-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div className="min-w-56 flex-1 space-y-2">
+                      <Label htmlFor={`session-name-${sessionIndex}`}>Nama Sesi</Label>
+                      <Input id={`session-name-${sessionIndex}`} required maxLength={128} value={session.name}
+                        onChange={(event) => updateSession(sessionIndex, { name: event.target.value })} />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary">{session.schedules.length} jadwal</Badge>
+                      <Button type="button" variant="ghost" size="icon" aria-label={`Hapus sesi ${sessionIndex + 1}`}
+                        disabled={form.sessions.length === 1} onClick={() => removeSession(sessionIndex)}>×</Button>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={`schedule-start-${index}`}>Jam mulai</Label>
-                    <Input id={`schedule-start-${index}`} type="time" required value={schedule.start_time}
-                      onChange={(event) => updateSchedule(index, { start_time: event.target.value })} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={`schedule-end-${index}`}>Jam selesai</Label>
-                    <Input id={`schedule-end-${index}`} type="time" required value={schedule.end_time}
-                      onChange={(event) => updateSchedule(index, { end_time: event.target.value })} />
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" aria-label={`Hapus jadwal ${index + 1}`}
-                    disabled={form.schedules.length === 1} onClick={() => removeSchedule(index)}>×</Button>
+                  {session.schedules.map((schedule, index) => (
+                    <div key={index} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+                      <div className="space-y-2">
+                        <Label htmlFor={`schedule-day-${sessionIndex}-${index}`}>Hari</Label>
+                        <SelectNative id={`schedule-day-${sessionIndex}-${index}`} value={schedule.day}
+                          onChange={(event) => updateSchedule(sessionIndex, index, { day: event.target.value })}>
+                          {DAYS.map((day) => <option key={day} value={day}>{day}</option>)}
+                        </SelectNative>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`schedule-start-${sessionIndex}-${index}`}>Jam mulai</Label>
+                        <Input id={`schedule-start-${sessionIndex}-${index}`} type="time" required value={schedule.start_time}
+                          onChange={(event) => updateSchedule(sessionIndex, index, { start_time: event.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`schedule-end-${sessionIndex}-${index}`}>Jam selesai</Label>
+                        <Input id={`schedule-end-${sessionIndex}-${index}`} type="time" required value={schedule.end_time}
+                          onChange={(event) => updateSchedule(sessionIndex, index, { end_time: event.target.value })} />
+                      </div>
+                      <Button type="button" variant="ghost" size="icon" aria-label={`Hapus jadwal ${index + 1}`}
+                        disabled={session.schedules.length === 1} onClick={() => removeSchedule(sessionIndex, index)}>×</Button>
+                    </div>
+                  ))}
+                  <Button type="button" size="sm" variant="outline" onClick={() => addSchedule(sessionIndex)}>Tambah Jadwal</Button>
                 </div>
               ))}
             </div>
@@ -358,9 +405,14 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
                     <TableCell>{program.kelas}</TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        {(program.schedules ?? []).map((schedule) => (
-                          <div key={schedule.id ?? `${schedule.day}-${schedule.start_time}`} className="whitespace-nowrap text-xs">
-                            {schedule.day} · {schedule.start_time}–{schedule.end_time}
+                        {(program.sessions ?? []).map((session) => (
+                          <div key={session.id} className="space-y-1">
+                            <div className="font-medium">{session.name}</div>
+                            {(session.schedules ?? []).map((schedule) => (
+                              <div key={schedule.id ?? `${schedule.day}-${schedule.start_time}`} className="whitespace-nowrap text-xs">
+                                {schedule.day} · {schedule.start_time}–{schedule.end_time}
+                              </div>
+                            ))}
                           </div>
                         ))}
                       </div>

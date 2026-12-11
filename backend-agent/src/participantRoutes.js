@@ -30,7 +30,7 @@ const PARTICIPANT_LIST_SELECT = PARTICIPANT_SELECT.replace(
 
 const SISWA_SELECT = `
   SELECT s.id, s.nama, s.email, s.kelas, s.sekolah,
-         s.program_belajar_id, pb.name AS program_belajar_name, s.wa_orang_tua,
+         s.program_belajar_id, s.program_belajar_session_id, pb.name AS program_belajar_name, s.wa_orang_tua,
          s.jenjang_id, j.kode AS jenjang_kode, j.nama AS jenjang_nama, s.username,
          s.is_active, s.created_at, s.updated_at,
          (SELECT count(*)::int FROM tryout_submissions ts WHERE ts.participant_id = s.id) AS submission_count
@@ -111,6 +111,11 @@ function requirePin(value) {
 function parseProgramBelajarId(value) {
   if (value === undefined || value === null || value === '') return null;
   return parseId(value, 'program_belajar_id');
+}
+
+function parseProgramBelajarSessionId(value) {
+  if (value === undefined || value === null || value === '') return null;
+  return parseId(value, 'program_belajar_session_id');
 }
 
 function parseWaOrangTua(value, required = false) {
@@ -355,6 +360,8 @@ participantRouter.post('/participants', manageParticipants, asyncHandler(async (
   let email = null;
   let kelas = 0;
   let programBelajarId = null;
+  let programBelajarSessionId = null;
+  let requestedProgramBelajarSessionId = null;
   let passwordHash = null;
   let passwordPlain = null;
   let pinHash = null;
@@ -371,6 +378,7 @@ participantRouter.post('/participants', manageParticipants, asyncHandler(async (
     email = requireEmail(req.body?.email);
     kelas = requireKelas(req.body?.kelas);
     programBelajarId = parseProgramBelajarId(req.body?.program_belajar_id);
+    requestedProgramBelajarSessionId = parseProgramBelajarSessionId(req.body?.program_belajar_session_id);
     waOrangTua = parseWaOrangTua(req.body?.wa_orang_tua);
     const rawPassword = req.body?.password;
     const password = typeof rawPassword === 'string' && rawPassword.trim()
@@ -390,16 +398,34 @@ participantRouter.post('/participants', manageParticipants, asyncHandler(async (
       if (await findByEmail(client, email)) {
         throw new ApiError('CONFLICT', 'Email siswa sudah digunakan', 409);
       }
-      await ensureProgramBelajar(client, programBelajarId);
+      if (requestedProgramBelajarSessionId !== null) {
+        const sessionResult = await client.query(
+          'SELECT id, program_id FROM program_belajar_sessions WHERE id = $1',
+          [requestedProgramBelajarSessionId]
+        );
+        if (!sessionResult.rows[0]) throw new ApiError('VALIDATION_ERROR', 'Sesi program belajar tidak ditemukan');
+        programBelajarSessionId = sessionResult.rows[0].id;
+        programBelajarId = sessionResult.rows[0].program_id;
+      } else if (programBelajarId !== null) {
+        await ensureProgramBelajar(client, programBelajarId);
+        const sessionResult = await client.query(
+          `SELECT id FROM program_belajar_sessions WHERE program_id = $1
+           ORDER BY position, id LIMIT 1`, [programBelajarId]
+        );
+        programBelajarSessionId = sessionResult.rows[0]?.id ?? null;
+      }
     }
+    const sessionColumn = jenis === 'umum' ? '' : ', program_belajar_session_id';
+    const sessionValue = jenis === 'umum' ? '' : ', $14';
+    const params = [nama, jenis, email, kelas, sekolah, programBelajarId, waOrangTua,
+      jenjangId, username, passwordHash, passwordPlain, pinHash, pinPlain];
+    if (jenis !== 'umum') params.push(programBelajarSessionId);
     const { rows } = await client.query(
       `INSERT INTO ${participantTable(jenis)}
          (nama, jenis, email, kelas, sekolah, program_belajar_id, wa_orang_tua,
-          jenjang_id, username, password_hash, password_plain, pin_hash, pin_plain)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-       RETURNING id`,
-      [nama, jenis, email, kelas, sekolah, programBelajarId, waOrangTua,
-        jenjangId, username, passwordHash, passwordPlain, pinHash, pinPlain]
+          jenjang_id, username, password_hash, password_plain, pin_hash, pin_plain${sessionColumn})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13${sessionValue})
+       RETURNING id`, params
     );
     return loadParticipant(client, rows[0].id);
   });
