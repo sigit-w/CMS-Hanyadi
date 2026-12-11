@@ -211,19 +211,13 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={handleCreate}>
-            <div className="space-y-2">
-              <Label htmlFor="siswa-nama">Nama Siswa</Label>
-              <Input id="siswa-nama" required maxLength={128} value={form.nama}
-                placeholder="Nama lengkap siswa"
-                onChange={(e) => setForm({ ...form, nama: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="siswa-email">Email Siswa</Label>
-              <Input id="siswa-email" required type="email" value={form.email}
-                placeholder="siswa@contoh.id"
-                onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })} />
-            </div>
             <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="siswa-nama">Nama Siswa</Label>
+                <Input id="siswa-nama" required maxLength={128} value={form.nama}
+                  placeholder="Nama lengkap siswa"
+                  onChange={(e) => setForm({ ...form, nama: e.target.value })} />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="siswa-jenjang">Jenjang</Label>
                 <SelectNative id="siswa-jenjang" required value={form.jenjang_id}
@@ -233,6 +227,37 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                     <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
                   ))}
                 </SelectNative>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="siswa-kelas">Kelas</Label>
+                <Input id="siswa-kelas" required type="number" min={1} max={100} value={form.kelas}
+                  placeholder="Contoh: 12"
+                  onChange={(e) => setForm({ ...form, kelas: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="siswa-sekolah">Sekolah</Label>
+                <Input id="siswa-sekolah" required maxLength={255} value={form.sekolah}
+                  placeholder="Nama sekolah"
+                  onChange={(e) => setForm({ ...form, sekolah: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="siswa-wa">No. WA Orang Tua</Label>
+                <Input id="siswa-wa" required type="tel" maxLength={20} pattern={WA_PATTERN.source}
+                  value={form.wa_orang_tua} placeholder="Contoh: 081234567890"
+                  onChange={(e) => {
+                    const wa_orang_tua = e.target.value;
+                    setForm((current) => ({
+                      ...current,
+                      wa_orang_tua,
+                      password: passwordEdited ? current.password : defaultParticipantPassword(wa_orang_tua)
+                    }));
+                  }} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="siswa-email">Email Siswa</Label>
+                <Input id="siswa-email" required type="email" value={form.email}
+                  placeholder="siswa@contoh.id"
+                  onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="siswa-program">Program Belajar</Label>
@@ -282,45 +307,18 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                   ) : null}
                 </>
               ) : null}
-              <div className="space-y-2">
-                <Label htmlFor="siswa-wa">No. WA Orang Tua</Label>
-                <Input id="siswa-wa" required type="tel" maxLength={20} pattern={WA_PATTERN.source}
-                  value={form.wa_orang_tua} placeholder="Contoh: 081234567890"
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="siswa-password">Password (optional)</Label>
+                <Input id="siswa-password" type="password" minLength={6}
+                  autoComplete="new-password" value={form.password}
                   onChange={(e) => {
-                    const wa_orang_tua = e.target.value;
-                    setForm((current) => ({
-                      ...current,
-                      wa_orang_tua,
-                      password: passwordEdited ? current.password : defaultParticipantPassword(wa_orang_tua)
-                    }));
+                    setPasswordEdited(true);
+                    setForm({ ...form, password: e.target.value });
                   }} />
+                <p className="text-xs text-muted-foreground">
+                  Default: angka WA orang tua — bisa diganti.
+                </p>
               </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="siswa-kelas">Kelas</Label>
-                <Input id="siswa-kelas" required type="number" min={1} max={100} value={form.kelas}
-                  placeholder="Contoh: 12"
-                  onChange={(e) => setForm({ ...form, kelas: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="siswa-sekolah">Sekolah</Label>
-                <Input id="siswa-sekolah" required maxLength={255} value={form.sekolah}
-                  placeholder="Nama sekolah"
-                  onChange={(e) => setForm({ ...form, sekolah: e.target.value })} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="siswa-password">Password</Label>
-              <Input id="siswa-password" required type="password" minLength={6}
-                autoComplete="new-password" value={form.password}
-                onChange={(e) => {
-                  setPasswordEdited(true);
-                  setForm({ ...form, password: e.target.value });
-                }} />
-              <p className="text-xs text-muted-foreground">
-                Default: angka WA orang tua — bisa diganti.
-              </p>
             </div>
             <Button type="submit" disabled={saving}>Tambah Siswa</Button>
           </form>
