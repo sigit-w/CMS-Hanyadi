@@ -44,7 +44,7 @@ function defaultParticipantPassword(wa) {
 
 function programsForJenjang(programs, jenjangId) {
   if (!jenjangId) return programs;
-  return programs.filter((program) => program.jenjang_id == null || String(program.jenjang_id) === String(jenjangId));
+  return programs.filter((program) => String(program.jenjang_id) === String(jenjangId));
 }
 
 function sessionRowsForJenjang(programs, jenjangId) {

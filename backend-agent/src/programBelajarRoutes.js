@@ -14,7 +14,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_SCHEDULES = 30;
 
 const PROGRAM_SELECT = `
-  SELECT p.id, p.name, p.kelas, p.description, p.biaya,
+  SELECT p.id, p.name, p.kelas, p.description, p.biaya, p.jenjang_id,
          j.kode AS jenjang_kode, j.nama AS jenjang_nama,
          p.created_at, p.updated_at,
          p.billing_mode, p.monthly_amount, p.monthly_due_day,
