@@ -28,6 +28,8 @@ import { Copy, Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 import { Tabs } from '@/components/ui/tabs';
 import CredentialCopy from '@/components/CredentialCopy';
 
@@ -240,10 +242,11 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
   ).values());
   const usedMapelCodes = [...new Set(form.sessions.map((session) => session.mapel_code).filter(Boolean))];
   const sheetCodesKey = [...usedMapelCodes].sort().join('|');
-  const visibleTryouts = tryouts.filter((tryout) => (
+  const allVisibleTryouts = tryouts.filter((tryout) => (
     (statusFilter === 'semua' || tryout.status === statusFilter)
     && (!jenjangFilter || tryout.jenjang_kode === jenjangFilter)
   ));
+  const { pagedRows: visibleTryouts, pagination, setPage } = usePagination(allVisibleTryouts, 'vobs:page-size:tryouts');
   const participantSource = pesertaDialog === 'siswa' || (pesertaDialog === 'umum' && umumTab === 'siswa')
     ? 'siswa'
     : pesertaDialog === 'umum' && umumTab === 'prospektus' ? 'prospektus' : null;
@@ -973,13 +976,14 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
           </SelectNative>
         </CardHeader>
         <CardContent>
-          {visibleTryouts.length === 0 ? (
+          {allVisibleTryouts.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {statusFilter === 'semua' && !jenjangFilter
                 ? 'Belum ada tryout.'
                 : 'Tidak ada tryout untuk filter yang dipilih.'}
             </p>
           ) : (
+            <>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1067,6 +1071,8 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
                 ))}
               </TableBody>
             </Table>
+            <Pagination {...pagination} />
+            </>
           )}
         </CardContent>
       </Card>

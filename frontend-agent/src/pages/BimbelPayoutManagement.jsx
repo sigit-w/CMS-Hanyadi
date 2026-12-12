@@ -9,10 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Field, EMPTY_PERIOD, currency, useBimbelData } from '../hooks/useBimbelData.jsx';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 export default function BimbelPayoutManagement() {
   const { payouts, saving, error, notice, run, tutorName, siswaName, programName } = useBimbelData();
   const [period, setPeriod] = useState(EMPTY_PERIOD);
+  const { pagedRows, pagination } = usePagination(payouts, 'vobs:page-size:bimbel-payouts');
   const [payoutPayForms, setPayoutPayForms] = useState({});
   const [recon, setRecon] = useState(null);
   const [reports, setReports] = useState(null);
@@ -47,7 +50,7 @@ export default function BimbelPayoutManagement() {
 
     <Card><CardHeader><CardTitle className="text-base">Daftar Fee & Payout</CardTitle></CardHeader><CardContent className="space-y-4">
       <Table><TableHeader><TableRow><TableHead>#</TableHead><TableHead>Tutor</TableHead><TableHead>Periode</TableHead><TableHead>Mode</TableHead><TableHead>Sesi</TableHead><TableHead>Jumlah</TableHead><TableHead>Dibayar</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{payouts.map((p) => {
+        <TableBody>{pagedRows.map((p) => {
           const key = `pay${p.id}`;
           return <TableRow key={p.id}>
             <TableCell>{p.id}</TableCell><TableCell>{tutorName(p.tutor_id)}</TableCell><TableCell>{p.period_month}</TableCell>
@@ -63,6 +66,7 @@ export default function BimbelPayoutManagement() {
               </span>}
             </TableCell></TableRow>;
         })}</TableBody></Table>
+      <Pagination {...pagination} loading={saving} />
       {recon && <div className="rounded-md border bg-muted/30 p-3 text-sm space-y-1">
         <div className="flex items-center justify-between"><strong>Rekonsiliasi payout #{recon.payout?.id}</strong><Button size="sm" variant="ghost" onClick={() => setRecon(null)}>Tutup</Button></div>
         <div>Sesi terlaksana: {recon.performed_sessions} · excluded: {(recon.excluded_sessions ?? []).length}</div>

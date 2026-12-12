@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import ExcelJS from 'exceljs';
 import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
@@ -274,7 +275,7 @@ const rp = (n) => String(Math.round(n));
 const normalizePaymentType = (v) => { const t = String(v ?? '').toLowerCase().trim(); if (!t) return null; if (t === 'upfront') return 'upfront'; if (t === 'tenor') return 'tenor'; if (t === 'bulanan' || t === 'monthly') return 'bulanan'; throw new ApiError('VALIDATION_ERROR', "payment_type harus 'upfront'|'bulanan'|'tenor'", 422); };
 async function generateAutoBilling(client, e, program, paymentType, tenorRaw, firstAmountOverrideRaw) {
   const toISOdate = (v) => { if (!v) return null; if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); const d = v instanceof Date ? v : new Date(String(v)); if (Number.isNaN(d.getTime())) return null; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }; const startDate = toISOdate(e.started_at) || toISOdate(program.billing_start_date) || new Date().toISOString().slice(0, 10);
-  const insertInv = async (kind, dueDate, amountCents, installmentNo, installmentTotal, periodMonth) => { await client.query(`INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, installment_no, installment_total, amount, status, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`, [e.siswa_id, e.program_id, e.id, kind, periodMonth, dueDate, installmentNo, installmentTotal, rp(amountCents), amountCents === 0 ? 'paid' : 'unpaid']); };
+  const insertInv = async (kind, dueDate, amount, installmentNo, installmentTotal, periodMonth) => { await client.query(`INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, installment_no, installment_total, amount, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`, [e.siswa_id, e.program_id, e.id, kind, periodMonth, dueDate, installmentNo, installmentTotal, rp(amount), amount === 0 ? 'paid' : 'unpaid']); };
   const created = [];
   if (paymentType === 'upfront') { const total = toRp(program.biaya); await insertInv('upfront_installment', startDate, total, 1, 1, null); created.push({ kind: 'upfront_installment', due_date: startDate, amount: rp(total), installment_no: 1, installment_total: 1 }); }
   else if (paymentType === 'tenor') {
@@ -703,6 +704,109 @@ bimbelRouter.get('/bimbel/invoices', manageBilling, asyncHandler(async (req, res
   const counts = { unpaid: 0, paid: 0 };
   for (const r of statusRows) { if (r.status in counts) counts[r.status] = r.total; }
   res.json({ ok: true, data: { invoices: rows, counts }, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/siswa/:id/billing', manageBilling, asyncHandler(async (req, res) => {
+  const siswaId = parseId(req.params.id);
+  const enrollmentResult = await query(
+    `SELECT e.*, p.biaya, p.billing_mode, p.monthly_amount, p.monthly_due_day,
+            p.billing_start_date, p.upfront_installments
+       FROM bimbel_enrollments e JOIN program_belajar p ON p.id=e.program_id
+      WHERE e.siswa_id=$1 AND e.status='active' ORDER BY e.id DESC LIMIT 1`, [siswaId]
+  );
+  const e = enrollmentResult.rows[0];
+  if (!e) throw new ApiError('NOT_FOUND', 'Enrollment aktif tidak ditemukan', 404);
+  const existing = (await query('SELECT * FROM bimbel_invoices WHERE enrollment_id=$1 ORDER BY id', [e.id])).rows;
+  const insert = async (kind, dueDate, amount, installmentNo = null, installmentTotal = null, periodMonth = null) => {
+    const inserted = await query(
+      `INSERT INTO bimbel_invoices
+         (siswa_id, program_id, enrollment_id, kind, period_month, due_date,
+          installment_no, installment_total, amount, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING *`,
+      [siswaId, e.program_id, e.id, kind, periodMonth, dueDate, installmentNo, installmentTotal,
+       String(Math.max(0, Math.round(Number(amount) || 0))), Number(amount) === 0 ? 'paid' : 'unpaid']
+    );
+    return inserted.rows.length;
+  };
+  let created = 0;
+  const upfront = existing.filter((i) => i.kind === 'upfront_installment');
+  if (upfront.length) {
+    const total = Math.round(money(e.biaya, 'total') || 0);
+    const N = Math.max(1, Number(upfront[0].installment_total ?? e.upfront_installments ?? 1));
+    const maxNo = Math.max(...upfront.map((i) => Number(i.installment_no ?? 0)));
+    if (maxNo < N) {
+      const base = Math.floor(total / N); const last = total - base * (N - 1);
+      const amount = maxNo + 1 === N ? last : base;
+      const startRow = upfront.find((i) => Number(i.installment_no) === 1) ?? upfront[0];
+      const start = new Date(startRow.due_date).toISOString().slice(0, 10);
+      const dueDate = addMonthsISO(start, maxNo);
+      created = await insert('upfront_installment', dueDate, amount, maxNo + 1, N);
+    }
+  } else if (e.billing_mode === 'upfront') {
+    const start = e.started_at ? new Date(e.started_at).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+    created = await insert('upfront_installment', start, Math.round(money(e.biaya, 'total') || 0), 1, 1);
+  } else {
+    const monthly = existing.filter((i) => i.kind === 'monthly').sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)));
+    let period;
+    if (monthly.length) {
+      const lastPeriod = new Date(monthly[monthly.length - 1].period_month).toISOString().slice(0, 10);
+      period = addMonthsISO(lastPeriod.slice(0, 8) + '01', 1);
+    } else {
+      const start = e.started_at ? new Date(e.started_at).toISOString().slice(0, 10)
+        : (e.billing_start_date ? new Date(e.billing_start_date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
+      period = start.slice(0, 8) + '01';
+    }
+    const day = Number(e.monthly_due_day ?? 1); const d = new Date(period + 'T00:00:00Z');
+    const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, lastDay));
+    created = await insert('monthly', d.toISOString().slice(0, 10), Math.round(money(e.monthly_amount ?? 0, 'monthly_amount') || 0), null, null, period);
+  }
+  res.status(201).json({ ok: true, data: { created }, meta: nowMeta() });
+}));
+
+bimbelRouter.get('/bimbel/invoices/download', manageBilling, asyncHandler(async (req, res) => {
+  const invoices = (await query(`${INVOICE_SELECT} ORDER BY i.id DESC`)).rows;
+  const siswaRows = (await query('SELECT id, nama, jenjang_id FROM siswa')).rows;
+  const jenjangRows = (await query('SELECT id, kode, nama FROM jenjang')).rows;
+  const programRows = (await query('SELECT id, name FROM program_belajar')).rows;
+  const siswaMap = new Map(siswaRows.map((x) => [String(x.id), x]));
+  const jenjangMap = new Map(jenjangRows.map((x) => [String(x.id), x]));
+  const programMap = new Map(programRows.map((x) => [String(x.id), x]));
+  const nameFilter = String(req.query.name ?? '').toLowerCase();
+  const status = String(req.query.status ?? 'all');
+  const from = req.query.from ? String(req.query.from).slice(0, 10) : '';
+  const to = req.query.to ? String(req.query.to).slice(0, 10) : '';
+  const rows = invoices.filter((i) => {
+    const s = siswaMap.get(String(i.siswa_id));
+    const nameMatch = !nameFilter || String(s?.nama ?? '').toLowerCase().includes(nameFilter);
+    const statusMatch = status === 'all' || i.status === status;
+    const due = i.due_date ? String(i.due_date).slice(0, 10) : '';
+    return nameMatch && statusMatch && (!from || (due && due >= from)) && (!to || (due && due <= to));
+  });
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Keuangan');
+  sheet.columns = [
+    { header: 'Nama Siswa', key: 'nama', width: 28 }, { header: 'Jenjang', key: 'jenjang', width: 22 },
+    { header: 'Program Belajar', key: 'program', width: 30 }, { header: 'Jenis Billing', key: 'kind', width: 22 },
+    { header: 'Periode', key: 'periode', width: 30 }, { header: 'Cicilan', key: 'cicilan', width: 12 },
+    { header: 'Jumlah', key: 'jumlah', width: 18 }, { header: 'Dibayar', key: 'dibayar', width: 18 },
+    { header: 'Sisa', key: 'sisa', width: 18 }, { header: 'Status', key: 'status', width: 14 }
+  ];
+  for (const i of rows) {
+    const s = siswaMap.get(String(i.siswa_id));
+    const j = s ? jenjangMap.get(String(s.jenjang_id)) : null;
+    const periode = [i.period_month, i.due_date].filter(Boolean).join(' ');
+    sheet.addRow({
+      nama: s?.nama ?? '', jenjang: [j?.kode, j?.nama].filter(Boolean).join(' — '),
+      program: programMap.get(String(i.program_id))?.name ?? '', kind: i.kind, periode,
+      cicilan: i.installment_no ? `${i.installment_no}/${i.installment_total}` : '', jumlah: Number(i.amount),
+      dibayar: Number(i.paid_total ?? 0), sisa: Number(i.remaining ?? i.amount), status: i.status
+    });
+  }
+  const buffer = await workbook.xlsx.writeBuffer();
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="keuangan.xlsx"');
+  res.send(Buffer.from(buffer));
 }));
 
 bimbelRouter.get('/bimbel/invoices/:id', manageBilling, asyncHandler(async (req, res) => {

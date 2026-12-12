@@ -8,12 +8,15 @@ import { SelectNative } from '@/components/ui/select-native';
 import { Tabs } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Field, FEE_MODES, currency, useBimbelData } from '../hooks/useBimbelData.jsx';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 const EMPTY_TUTOR = { name: '', email: '', phone: '', notes: '', is_active: true, fee_mode: 'flat_monthly', fee_amount: '0', per_session_rate: '0' };
 
 export default function BimbelTutorManagement({ tab = 'list', onTabChange = () => {} }) {
   const { tutors, saving, error, notice, run } = useBimbelData();
   const [tutorForm, setTutorForm] = useState(EMPTY_TUTOR);
+  const { pagedRows, pagination } = usePagination(tutors, 'vobs:page-size:bimbel-tutors');
 
   const createContent = (
     <Card><CardHeader><CardTitle className="text-base">Buat Tutor / Pengajar</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -38,7 +41,7 @@ export default function BimbelTutorManagement({ tab = 'list', onTabChange = () =
   const listContent = (
     <Card><CardHeader><CardTitle className="text-base">Daftar Tutor / Pengajar</CardTitle></CardHeader><CardContent className="space-y-4">
       <Table><TableHeader><TableRow><TableHead>Nama</TableHead><TableHead>Kontak</TableHead><TableHead>Fee</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{tutors.map((t) => <TableRow key={t.id}>
+        <TableBody>{pagedRows.map((t) => <TableRow key={t.id}>
           <TableCell>{t.name}</TableCell>
           <TableCell className="text-xs text-muted-foreground">{[t.email, t.phone].filter(Boolean).join(' · ')}</TableCell>
           <TableCell className="text-xs">{t.fee_mode} · {currency.format(Number(t.fee_amount ?? 0))} / sesi {currency.format(Number(t.per_session_rate ?? 0))}</TableCell>
@@ -50,6 +53,7 @@ export default function BimbelTutorManagement({ tab = 'list', onTabChange = () =
             }), 'Tutor diubah')}>{t.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
             <Button size="sm" variant="destructive" onClick={() => run(() => deleteBimbelTutor(t.id), 'Tutor dihapus')}>Hapus</Button>
           </TableCell></TableRow>)}</TableBody></Table>
+      <Pagination {...pagination} loading={saving} />
     </CardContent></Card>
   );
 

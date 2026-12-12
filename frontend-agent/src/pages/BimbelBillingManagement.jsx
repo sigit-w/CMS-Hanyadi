@@ -1,73 +1,116 @@
-import { useState } from 'react';
-import { generateBimbelBilling, generateBimbelUpfront, payBimbelInvoice } from '../api.js';
+import { useEffect, useMemo, useState } from 'react';
+import { downloadBimbelInvoices, getBimbelInvoices, getProgramsBelajar, getSiswa, payBimbelInvoice } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Field, EMPTY_PERIOD, currency, useBimbelData } from '../hooks/useBimbelData.jsx';
+import { Dialog } from '@/components/ui/dialog';
+import { Pagination, usePageSize } from '@/components/ui/pagination';
+import { currency } from '../hooks/useBimbelData.jsx';
+
+const STATUSES = ['unpaid', 'partial', 'paid', 'cancelled'];
+const statusClass = {
+  unpaid: 'bg-red-100 text-red-800',
+  partial: 'bg-amber-100 text-amber-800',
+  paid: 'bg-emerald-100 text-emerald-800',
+  cancelled: 'bg-slate-200 text-slate-700'
+};
 
 export default function BimbelBillingManagement() {
-  const [statusFilter, setStatusFilter] = useState('unpaid'); // default unpaid; paid juga bisa ditampilkan
-  const { invoices, counts, enrollments, saving, error, notice, run, siswaName, programName } = useBimbelData(statusFilter);
-  const [period, setPeriod] = useState(EMPTY_PERIOD);
-  const [payForms, setPayForms] = useState({});
+  const [invoices, setInvoices] = useState([]);
+  const [siswa, setSiswa] = useState([]);
+  const [programs, setPrograms] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('unpaid');
   const [nameFilter, setNameFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('vobs:page-size:bimbel-billing');
+  const [payment, setPayment] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadFilters, setDownloadFilters] = useState({ from: '', to: '', status: 'all' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const studentName = (id) => siswa.find((x) => Number(x.id) === Number(id))?.name
+    ?? siswa.find((x) => Number(x.id) === Number(id))?.nama ?? `#${id}`;
+  const programName = (id) => programs.find((x) => Number(x.id) === Number(id))?.name ?? `#${id}`;
+  const jenjang = (id) => {
+    const s = siswa.find((x) => Number(x.id) === Number(id));
+    return s?.jenjang_kode ? [s.jenjang_kode, s.jenjang_nama].filter(Boolean).join(' — ') : '—';
+  };
+
+  async function load() {
+    const [inv, s, p] = await Promise.all([getBimbelInvoices(), getSiswa(), getProgramsBelajar()]);
+    setInvoices(inv.invoices ?? []); setSiswa(s.siswa ?? []); setPrograms(p.programs ?? []);
+  }
+  useEffect(() => { load().catch((e) => setError(e.message)); }, []);
+
+  async function run(action, message) {
+    setSaving(true); setError(''); setNotice('');
+    try { await action(); await load(); setNotice(message); }
+    catch (e) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
+  const filtered = useMemo(() => invoices.filter((i) => {
+    const statusMatch = statusFilter === 'all' || i.status === statusFilter;
+    const nameMatch = studentName(i.siswa_id).toLowerCase().includes(nameFilter.toLowerCase());
+    return statusMatch && nameMatch;
+  }), [invoices, statusFilter, nameFilter, siswa]);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  function openPayment(invoice) {
+    setPayment(invoice); setPaymentAmount(String(Number(invoice.remaining ?? invoice.amount ?? 0))); setError('');
+  }
+
+  async function submitPayment(event) {
+    event.preventDefault(); if (!payment) return;
+    const invoice = payment;
+    await run(() => payBimbelInvoice(invoice.id, {
+      amount: Number(paymentAmount), method: 'cash', reference: null, paid_at: new Date().toISOString()
+    }), 'Pembayaran dicatat'); setPayment(null);
+  }
 
   return <div className="space-y-6">
-    <div><h1 className="text-2xl font-bold tracking-tight">Tagihan Paket</h1><p className="text-sm text-muted-foreground">Halaman tersendiri untuk tagihan monthly/upfront, cicilan di awal, pembayaran siswa. Tanpa denda; tanpa pro-rata.</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="text-2xl font-bold tracking-tight">Keuangan</h1><p className="text-sm text-muted-foreground">Billing siswa, pembayaran, cicilan, dan pemasukan per paket.</p></div>
+      <Button variant="outline" onClick={() => setDownloadOpen(true)}>Download Billing</Button>
+    </div>
     {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
     {notice && <p className="rounded-md bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700">{notice}</p>}
-    <Card><CardHeader><CardTitle className="text-base">Generate Tagihan</CardTitle></CardHeader><CardContent className="space-y-4">
-      <p className="text-xs text-muted-foreground">
-        Paket <code>monthly</code>: monthly_amount + due day + start (diatur di Kelola Program Belajar); paket <code>upfront</code>: total full / cicilan di awal + tenor.
-        Status: unpaid/partial/paid/cancelled + pembayaran.
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Tahun"><Input className="w-24" value={period.year} onChange={(e) => setPeriod({ ...period, year: e.target.value })} /></Field>
-        <Field label="Bulan"><Input className="w-20" value={period.month} onChange={(e) => setPeriod({ ...period, month: e.target.value })} /></Field>
-        <Button disabled={saving} onClick={() => run(() => generateBimbelBilling({ year: Number(period.year), month: Number(period.month) }), 'Tagihan bulanan di-generate')}>Generate bulanan</Button>
+    <Card><CardHeader><CardTitle className="text-base">Daftar Billing</CardTitle></CardHeader><CardContent className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1"><label className="text-xs">Filter status</label><SelectNative className="w-40" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+          <option value="unpaid">Unpaid</option><option value="partial">Partial</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option><option value="all">Semua</option>
+        </SelectNative></div>
+        <div className="space-y-1"><label className="text-xs">Filter nama</label><Input className="w-52" placeholder="Nama siswa" value={nameFilter} onChange={(e) => { setNameFilter(e.target.value); setPage(1); }} /></div>
       </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Enrollment upfront"><SelectNative className="w-56" value={payForms.upfrontEnrollment ?? ''} onChange={(e) => setPayForms({ ...payForms, upfrontEnrollment: e.target.value })}>
-          <option value="">Pilih enrollment</option>
-          {enrollments.map((e) => <option key={e.id} value={e.id}>{e.id} · {siswaName(e.siswa_id)} · {programName(e.program_id)}</option>)}
-        </SelectNative></Field>
-        <Field label="Cicilan"><Input className="w-24" type="number" min="1" value={payForms.upfrontInstallments ?? ''} placeholder="tenor" onChange={(e) => setPayForms({ ...payForms, upfrontInstallments: e.target.value })} /></Field>
-        <Button disabled={saving || !payForms.upfrontEnrollment} variant="outline" onClick={() => run(() => generateBimbelUpfront(
-          Number(payForms.upfrontEnrollment), payForms.upfrontInstallments ? { installments: Number(payForms.upfrontInstallments) } : {}
-        ), 'Tagihan upfront/cicilan dibuat')}>Generate upfront</Button>
-      </div>
+      <Table><TableHeader><TableRow>
+        <TableHead>Nama Siswa</TableHead><TableHead>Jenjang</TableHead><TableHead>Program Belajar / Paket</TableHead><TableHead>Jenis Billing</TableHead><TableHead>Periode</TableHead><TableHead>Cicilan</TableHead><TableHead>Jumlah</TableHead><TableHead>Dibayar</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
+      </TableRow></TableHeader><TableBody>{visible.map((i) => <TableRow key={i.id}>
+        <TableCell className="font-medium">{studentName(i.siswa_id)}</TableCell><TableCell>{jenjang(i.siswa_id)}</TableCell><TableCell>{programName(i.program_id)}</TableCell><TableCell>{i.kind}</TableCell>
+        <TableCell className="text-xs">{i.period_month ?? ''} {i.due_date ?? ''}</TableCell><TableCell>{i.installment_no ? `${i.installment_no}/${i.installment_total}` : '—'}</TableCell>
+        <TableCell>{currency.format(Number(i.amount))}</TableCell><TableCell>{currency.format(Number(i.paid_total ?? 0))}</TableCell>
+        <TableCell><Badge className={statusClass[i.status] ?? ''}>{i.status}</Badge></TableCell><TableCell>{i.status !== 'cancelled' && Number(i.remaining ?? i.amount) > 0 && <Button size="sm" variant="outline" onClick={() => openPayment(i)}>Edit Billing</Button>}</TableCell>
+      </TableRow>)}</TableBody></Table>
+      {filtered.length === 0 && <p className="text-sm text-muted-foreground">Belum ada billing.</p>}
+      <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} loading={saving} />
     </CardContent></Card>
-    <Card><CardHeader><CardTitle className="text-base">Daftar Tagihan (Unpaid {counts.unpaid} · Paid {counts.paid})</CardTitle></CardHeader><CardContent className="space-y-4">
-      <div className="flex items-center gap-2">
-        <label className="text-xs text-muted-foreground">Filter status</label>
-        <SelectNative className="w-40" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="unpaid">Unpaid</option>
-          <option value="paid">Paid</option>
-        </SelectNative>
-        <label className="text-xs text-muted-foreground">Filter nama</label>
-        <Input className="w-48" placeholder="Nama siswa" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
-      </div>
-      <Table><TableHeader><TableRow><TableHead>#</TableHead><TableHead>Siswa</TableHead><TableHead>Paket</TableHead><TableHead>Jenis</TableHead><TableHead>Periode/Tempo</TableHead><TableHead>Cicilan</TableHead><TableHead>Jumlah</TableHead><TableHead>Dibayar</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{invoices.filter((i) => siswaName(i.siswa_id).toLowerCase().includes(nameFilter.toLowerCase())).map((i) => {
-          const key = `inv${i.id}`;
-          return <TableRow key={i.id}>
-            <TableCell>{i.id}</TableCell><TableCell>{siswaName(i.siswa_id)}</TableCell><TableCell>{programName(i.program_id)}</TableCell>
-            <TableCell>{i.kind}</TableCell><TableCell className="text-xs">{i.period_month ?? ''} {i.due_date ?? ''}</TableCell>
-            <TableCell>{i.installment_no ? `${i.installment_no}/${i.installment_total}` : '—'}</TableCell>
-            <TableCell>{currency.format(Number(i.amount))}</TableCell><TableCell>{currency.format(Number(i.paid_total ?? 0))}</TableCell>
-            <TableCell><Badge variant="secondary">{i.status}</Badge></TableCell>
-            <TableCell>
-              {i.status !== 'cancelled' && Number(i.remaining ?? i.amount) > 0 && <div className="flex items-center gap-1">
-                <Input className="h-8 w-24" placeholder="nominal" value={payForms[key]?.amount ?? ''} onChange={(e) => setPayForms({ ...payForms, [key]: { ...payForms[key], amount: e.target.value } })} />
-                <Button size="sm" variant="outline" disabled={!payForms[key]?.amount} onClick={() => run(() => payBimbelInvoice(i.id, {
-                  amount: Number(payForms[key].amount), method: payForms[key]?.method || 'cash', reference: payForms[key]?.reference || null
-                }), 'Pembayaran dicatat')}>Bayar</Button>
-              </div>}
-            </TableCell></TableRow>;
-        })}</TableBody></Table>
-    </CardContent></Card>
+
+    <Dialog open={Boolean(payment)} onClose={() => setPayment(null)} title={payment ? `Edit Billing #${payment.id}` : 'Edit Billing'}>
+      {payment && <form className="space-y-4" onSubmit={submitPayment}>
+        <div className="grid gap-2 text-sm sm:grid-cols-3"><div>Jumlah<br /><strong>{currency.format(Number(payment.amount))}</strong></div><div>Dibayar<br /><strong>{currency.format(Number(payment.paid_total ?? 0))}</strong></div><div>Sisa<br /><strong>{currency.format(Number(payment.remaining ?? payment.amount))}</strong></div></div>
+        <div className="space-y-1"><label className="text-xs font-medium">Nominal billing yang dibayar</label><Input type="number" min="1" max={Number(payment.remaining ?? payment.amount)} step="1" required value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} /></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPayment(null)}>Batal</Button><Button type="submit" disabled={saving || !paymentAmount}>Bayar</Button></div>
+      </form>}
+    </Dialog>
+
+    <Dialog open={downloadOpen} onClose={() => setDownloadOpen(false)} title="Download Billing">
+      <div className="space-y-4"><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-1"><label className="text-xs">Dari tanggal</label><Input type="date" value={downloadFilters.from} onChange={(e) => setDownloadFilters({ ...downloadFilters, from: e.target.value })} /></div><div className="space-y-1"><label className="text-xs">Sampai tanggal</label><Input type="date" value={downloadFilters.to} onChange={(e) => setDownloadFilters({ ...downloadFilters, to: e.target.value })} /></div><div className="space-y-1"><label className="text-xs">Filter status</label><SelectNative value={downloadFilters.status} onChange={(e) => setDownloadFilters({ ...downloadFilters, status: e.target.value })}><option value="all">Semua</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</SelectNative></div></div><p className="text-xs text-muted-foreground">Rentang tanggal memakai tanggal jatuh tempo. File XLSX.</p><div className="flex justify-end"><Button disabled={saving} onClick={async () => { setSaving(true); try { await downloadBimbelInvoices(downloadFilters); setDownloadOpen(false); } catch (e) { setError(e.message); } finally { setSaving(false); } }}>Download XLSX</Button></div></div>
+    </Dialog>
   </div>;
 }

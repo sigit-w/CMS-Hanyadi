@@ -19,6 +19,8 @@ import { SelectNative } from '@/components/ui/select-native';
 import { useToastedState } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const EMPTY_SCHEDULE = { day: 'Senin', start_time: '08:00', end_time: '10:00' };
@@ -87,6 +89,7 @@ function validateForm(form) {
 export default function ProgramBelajarManagement({ tab = 'create', onTabChange = () => {} }) {
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
+  const { pagedRows, pagination } = usePagination(programs, 'vobs:page-size:program-belajar');
   const [allMapels, setAllMapels] = useState([]);
   const [selectedMapels, setSelectedMapels] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -398,7 +401,7 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {programs.map((program) => (
+                {pagedRows.map((program) => (
                   <TableRow key={program.id}>
                     <TableCell className="font-medium">{program.name}</TableCell>
                     <TableCell>{[program.jenjang_kode, program.jenjang_nama].filter(Boolean).join(' — ') || '—'}</TableCell>
@@ -437,6 +440,7 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
               </TableBody>
             </Table>
           )}
+          <Pagination {...pagination} loading={saving} />
         </CardContent>
       </Card>
       )}

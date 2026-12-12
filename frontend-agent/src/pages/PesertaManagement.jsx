@@ -21,6 +21,9 @@ import { useToastedState } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import CredentialCopy from '@/components/CredentialCopy';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
+import { createSiswaBilling, getBimbelInvoices } from '../api.js';
 
 const EMPTY_FORM = { payment_type: '', tenor: '', first_amount_override: '', started_at: '',
   nama: '', email: '', kelas: '', sekolah: '',
@@ -67,6 +70,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const [participants, setParticipants] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
+  const [unpaidStudentIds, setUnpaidStudentIds] = useState(new Set());
   const [jenjangFilter, setJenjangFilter] = useState('');
   const [nameFilter, setNameFilter] = useState('');
   const [programFilter, setProgramFilter] = useState('');
@@ -89,16 +93,20 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
       || (participant.program_belajar_name ?? programName(programs, participant.program_belajar_id)).toLowerCase().includes(programName(programs, programFilter).toLowerCase());
     return nameMatch && programMatch;
   });
+  const { pagedRows, pagination, setPage } = usePagination(filteredParticipants, 'vobs:page-size:bimbel-siswa');
 
   async function load() {
-    const [participantData, programData, jenjangData] = await Promise.all([
+    const [participantData, programData, jenjangData, invoiceData] = await Promise.all([
       getSiswa({ jenjang_id: jenjangFilter || null }),
       getProgramsBelajar(),
-      getJenjangs()
+      getJenjangs(),
+      getBimbelInvoices().catch(() => ({ invoices: [] }))
     ]);
     setParticipants(participantData.siswa ?? []);
     setPrograms(programData.programs ?? []);
     setJenjangs(jenjangData.jenjangs ?? []);
+    setUnpaidStudentIds(new Set((invoiceData.invoices ?? [])
+      .filter((i) => i.status === 'unpaid' || i.status === 'partial').map((i) => String(i.siswa_id))));
   }
 
   useEffect(() => {
@@ -370,17 +378,17 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
         <CardContent>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <Label htmlFor="siswa-filter-nama">Filter nama</Label>
-            <Input id="siswa-filter-nama" className="max-w-xs" placeholder="Nama siswa" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
+            <Input id="siswa-filter-nama" className="max-w-xs" placeholder="Nama siswa" value={nameFilter} onChange={(e) => { setNameFilter(e.target.value); setPage(1); }} />
             <Label htmlFor="siswa-filter-jenjang">Jenjang</Label>
             <SelectNative id="siswa-filter-jenjang" className="max-w-xs" value={jenjangFilter}
-              onChange={(e) => setJenjangFilter(e.target.value)}>
+              onChange={(e) => { setJenjangFilter(e.target.value); setProgramFilter(''); setPage(1); }}>
               <option value="">Semua jenjang</option>
               {jenjangs.map((jenjang) => (
                 <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
               ))}
             </SelectNative>
             <Label htmlFor="siswa-filter-program">Filter program</Label>
-            <SelectNative id="siswa-filter-program" className="max-w-xs" value={programFilter} onChange={(e) => setProgramFilter(e.target.value)}>
+            <SelectNative id="siswa-filter-program" className="max-w-xs" value={programFilter} onChange={(e) => { setProgramFilter(e.target.value); setPage(1); }}>
               <option value="">Semua program</option>
               {programsForJenjang(programs, jenjangFilter).map((program) => (
                 <option key={program.id} value={program.id}>{program.name}</option>
@@ -408,7 +416,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredParticipants.map((participant) => (
+                {pagedRows.map((participant) => (
                   <TableRow key={participant.id}>
                     <TableCell>{String(participant.created_at ?? participant.registered_at ?? '').slice(0, 10) || '-'}</TableCell>
                     <TableCell>{participant.nama}</TableCell>
@@ -458,6 +466,10 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                           <>
                             <Button type="button" size="sm" variant="outline"
                               onClick={() => openDetail(participant)}>Detail</Button>
+                            {unpaidStudentIds.has(String(participant.id)) && (
+                              <Button type="button" size="sm" variant="outline" disabled={saving}
+                                onClick={() => run(() => createSiswaBilling(participant.id), 'Billing dibuat')}>Create Billing</Button>
+                            )}
                             <Button type="button" size="sm" variant="outline"
                               onClick={() => {
                                 setEditingId(participant.id);
@@ -491,6 +503,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
               </TableBody>
             </Table>
           )}
+          <Pagination {...pagination} loading={saving} />
         </CardContent>
       </Card>
       )}

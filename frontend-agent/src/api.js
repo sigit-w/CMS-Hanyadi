@@ -328,6 +328,14 @@ export const getBimbelInvoices = (params) => request(withQuery('/bimbel/invoices
 export const getBimbelInvoice = (id) => request(`/bimbel/invoices/${id}`);
 export const payBimbelInvoice = (id, payload) =>
   request(`/bimbel/invoices/${id}/payments`, { method: 'POST', body: JSON.stringify(payload) });
+export async function downloadBimbelInvoices(params = {}) {
+  const blob = await blobRequest(withQuery('/bimbel/invoices/download', params));
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = 'keuangan.xlsx'; link.click();
+  URL.revokeObjectURL(url);
+}
+export const createSiswaBilling = (siswaId) =>
+  request(`/bimbel/siswa/${siswaId}/billing`, { method: 'POST', body: JSON.stringify({}) });
 export const getBimbelInvoicePayments = (id) => request(`/bimbel/invoices/${id}/payments`);
 export const generateBimbelPayouts = (payload) =>
   request('/bimbel/payouts/generate', { method: 'POST', body: JSON.stringify(payload) });

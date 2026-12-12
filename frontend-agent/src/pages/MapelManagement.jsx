@@ -15,6 +15,8 @@ import { SelectNative } from '@/components/ui/select-native';
 import { useToastedState } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 const EMPTY_FORM = { code: '', name: '', description: '' };
 const EMPTY_EDIT = { code: '', name: '', description: '', is_active: true };
@@ -24,6 +26,7 @@ const EMPTY_BANK = { bank_name: '', account_name: '', account_number: '' };
 
 export default function MapelManagement() {
   const [mapels, setMapels] = useState([]);
+  const { pagedRows, pagination } = usePagination(mapels, 'vobs:page-size:mapels');
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(EMPTY_EDIT);
@@ -225,7 +228,7 @@ export default function MapelManagement() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mapels.map((mapel) => (
+                {pagedRows.map((mapel) => (
                   <TableRow key={mapel.id}>
                     <TableCell className="font-mono text-xs">
                       {editingId === mapel.id ? (
@@ -292,6 +295,7 @@ export default function MapelManagement() {
               </TableBody>
             </Table>
           )}
+          <Pagination {...pagination} loading={saving} />
         </CardContent>
       </Card>
 

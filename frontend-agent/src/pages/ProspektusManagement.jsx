@@ -17,6 +17,8 @@ import { SelectNative } from '@/components/ui/select-native';
 import { useToastedState } from '@/components/ui/toast';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import CredentialCopy from '@/components/CredentialCopy';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 const EMPTY_FORM = {
   email: '', kelas: '', program_belajar_id: '', jenjang_id: '', wa_orang_tua: '', password: ''
@@ -80,6 +82,8 @@ export default function ProspektusManagement() {
       || (item.sekolah ?? '').toLowerCase().includes(term);
   });
 
+  const { pagedRows, pagination, setPage } = usePagination(visible, 'vobs:page-size:peserta-umum');
+
   async function openDetail(item) {
     setError('');
     setNotice('');
@@ -140,10 +144,10 @@ export default function ProspektusManagement() {
       <Card>
         <CardContent className="pt-6">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Input className="w-full sm:max-w-sm" value={search} placeholder="Cari nama, username, atau sekolah" aria-label="Cari peserta umum" onChange={(event) => setSearch(event.target.value)} />
+            <Input className="w-full sm:max-w-sm" value={search} placeholder="Cari nama, username, atau sekolah" aria-label="Cari peserta umum" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             <SelectNative id="prospektus-filter-jenjang" aria-label="Filter jenjang peserta umum"
               className="w-full sm:w-36" value={jenjangFilter}
-              onChange={(event) => setJenjangFilter(event.target.value)}>
+              onChange={(event) => { setJenjangFilter(event.target.value); setPage(1); }}>
               <option value="">Semua jenjang</option>
               {jenjangs.map((jenjang) => (
                 <option key={jenjang.id} value={jenjang.id}>{jenjang.kode}</option>
@@ -151,7 +155,7 @@ export default function ProspektusManagement() {
             </SelectNative>
             <SelectNative id="prospektus-filter-status" aria-label="Filter status peserta umum"
               className="w-full sm:w-36" value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}>
+              onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
               <option value="">Semua status</option>
               <option value="prospek">Prospek</option>
               <option value="bergabung">Bergabung</option>
@@ -175,7 +179,7 @@ export default function ProspektusManagement() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visible.map((item) => (
+                {pagedRows.map((item) => (
                   <TableRow key={item.id} role="button" tabIndex={0}
                     className="cursor-pointer hover:bg-muted/40"
                     onClick={() => openDetail(item)}
@@ -204,6 +208,7 @@ export default function ProspektusManagement() {
               </TableBody>
             </Table>
           )}
+          <Pagination {...pagination} loading={loading || saving} />
         </CardContent>
       </Card>
 

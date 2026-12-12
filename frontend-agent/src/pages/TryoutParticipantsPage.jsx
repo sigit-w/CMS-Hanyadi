@@ -25,6 +25,8 @@ import { useToastedState } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 import CredentialCopy from '@/components/CredentialCopy';
 
 const emptyUmum = () => ({ nama: '', sekolah: '', jenjang_id: '', wa_orang_tua: '' });
@@ -144,6 +146,9 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
         .some((value) => String(value ?? '').toLowerCase().includes(term));
     });
   }, [rows, search, jenjangFilter]);
+
+  const { pagedRows: pagedVisible, pagination: visiblePagination } = usePagination(visible, 'vobs:page-size:tryout-participants');
+  const { pagedRows: pagedRegistrations, pagination: registrationPagination } = usePagination(registrations, 'vobs:page-size:tryout-registrations');
 
   const sourceRows = addMode === 'siswa' || (addMode === 'umum' && umumTab === 'siswa')
     ? siswa
@@ -366,6 +371,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
           {visible.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada peserta pada tryout ini.</p>
           ) : (
+            <>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -378,7 +384,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visible.map((row) => {
+                {pagedVisible.map((row) => {
                   const reg = row.registration;
                   const confirmed = reg?.payment_status === 'confirmed';
                   const showCredential = confirmed || !reg;
@@ -433,6 +439,8 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                 })}
               </TableBody>
             </Table>
+            <Pagination {...visiblePagination} />
+            </>
           )}
         </CardContent>
       </Card>
@@ -443,6 +451,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
           {registrations.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada pendaftaran mandiri.</p>
           ) : (
+            <>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -455,7 +464,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {registrations.map((reg) => {
+                {pagedRegistrations.map((reg) => {
                   const confirmed = reg.payment_status === 'confirmed';
                   return (
                     <TableRow key={reg.id}>
@@ -503,6 +512,8 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                 })}
               </TableBody>
             </Table>
+            <Pagination {...registrationPagination} />
+            </>
           )}
         </CardContent>
       </Card>

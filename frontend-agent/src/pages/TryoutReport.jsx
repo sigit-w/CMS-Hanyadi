@@ -14,6 +14,8 @@ import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 function displayDate(value) {
   const text = String(value ?? '');
@@ -150,6 +152,7 @@ export default function TryoutReport() {
     attempts: report.attempts.filter((row) => row.session_id === session.id),
     violations: report.violations.filter((row) => row.session_id === session.id)
   })).filter((session) => session.rows.length || session.attempts.length || session.is_active);
+  const { pagedRows: pagedSessions, pagination } = usePagination(groupedSessions, 'vobs:page-size:tryout-report');
 
   return (
     <>
@@ -239,7 +242,7 @@ export default function TryoutReport() {
         </Card>
       )}
 
-      {groupedSessions.map((session) => (
+      {pagedSessions.map((session) => (
         <Card key={session.id}>
           <CardHeader className="flex-row items-center gap-2 space-y-0">
             <CardTitle className="text-base">{session.name}</CardTitle>
@@ -352,6 +355,7 @@ export default function TryoutReport() {
           </CardContent>
         </Card>
       ))}
+      <Pagination {...pagination} />
     </>
   );
 }

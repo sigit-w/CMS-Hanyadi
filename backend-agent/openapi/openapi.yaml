@@ -2946,6 +2946,43 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/bimbel/invoices/download:
+    get:
+      summary: Download billing XLSX dengan filter tanggal, status, nama
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: from
+        in: query
+        schema: { type: string, format: date }
+      - name: to
+        in: query
+        schema: { type: string, format: date }
+      - name: status
+        in: query
+        schema: { type: string, enum: [unpaid, partial, paid, cancelled, all] }
+      - name: name
+        in: query
+        schema: { type: string }
+      responses:
+        '200':
+          description: File XLSX
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+  /api/v1/bimbel/siswa/{id}/billing:
+    post:
+      summary: Buat billing berikutnya untuk siswa bila billing belum tersedia
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+      responses:
+        '201':
+          description: Billing dibuat atau tidak ada billing baru
   /api/v1/bimbel/invoices/{id}:
     get:
       summary: Detail tagihan + riwayat pembayaran + sisa

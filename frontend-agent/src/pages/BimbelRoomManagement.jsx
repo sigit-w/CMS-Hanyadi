@@ -6,12 +6,15 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Field, useBimbelData } from '../hooks/useBimbelData.jsx';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 const EMPTY_ROOM = { name: '', capacity: '1', notes: '', is_active: true };
 
 export default function BimbelRoomManagement() {
   const { rooms, saving, error, notice, run } = useBimbelData();
   const [roomForm, setRoomForm] = useState(EMPTY_ROOM);
+  const { pagedRows, pagination } = usePagination(rooms, 'vobs:page-size:bimbel-rooms');
 
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold tracking-tight">Ruang Kelas</h1><p className="text-sm text-muted-foreground">Halaman tersendiri untuk ruang kelas + kapasitas dan cek ketersediaan.</p></div>
@@ -29,13 +32,14 @@ export default function BimbelRoomManagement() {
     </CardContent></Card>
     <Card><CardHeader><CardTitle className="text-base">Daftar Ruang Kelas</CardTitle></CardHeader><CardContent className="space-y-4">
       <Table><TableHeader><TableRow><TableHead>Nama</TableHead><TableHead>Kapasitas</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{rooms.map((r) => <TableRow key={r.id}>
+        <TableBody>{pagedRows.map((r) => <TableRow key={r.id}>
           <TableCell>{r.name}</TableCell><TableCell>{r.capacity}</TableCell>
           <TableCell><Badge variant={r.is_active ? 'default' : 'secondary'}>{r.is_active ? 'aktif' : 'nonaktif'}</Badge></TableCell>
           <TableCell className="space-x-1">
             <Button size="sm" variant="outline" onClick={() => run(() => updateBimbelRoom(r.id, { name: r.name, capacity: r.capacity, notes: r.notes ?? '', is_active: !r.is_active }), 'Ruang diubah')}>{r.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
             <Button size="sm" variant="destructive" onClick={() => run(() => deleteBimbelRoom(r.id), 'Ruang dihapus')}>Hapus</Button>
           </TableCell></TableRow>)}</TableBody></Table>
+      <Pagination {...pagination} loading={saving} />
     </CardContent></Card>
   </div>;
 }

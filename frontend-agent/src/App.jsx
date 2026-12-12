@@ -68,7 +68,7 @@ const NAV_GROUPS = [
       { path: '/bimbel/program-belajar', hash: '#/bimbel/program-belajar', label: 'Kelola Program Belajar', permission: 'program_belajar.manage', icon: GraduationCap },
       { path: '/bimbel/tutor', hash: '#/bimbel/tutor', label: 'Tutor / Pengajar', permission: 'bimbel_tutor.manage', icon: GraduationCap },
       { path: '/bimbel/ruang-kelas', hash: '#/bimbel/ruang-kelas', label: 'Ruang Kelas', permission: 'bimbel_room.manage', icon: GraduationCap },
-      { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Tagihan Paket', permission: 'bimbel_billing.manage', icon: GraduationCap },
+      { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Keuangan', permission: 'bimbel_billing.manage', icon: GraduationCap },
       { path: '/bimbel/sesi-dan-jadwal', hash: '#/bimbel/sesi-dan-jadwal', label: 'Sesi & Jadwal', permission: 'bimbel_schedule.manage', icon: GraduationCap },
       { path: '/bimbel/fee-payout-pengajar', hash: '#/bimbel/fee-payout-pengajar', label: 'Fee & Payout Pengajar', permission: 'bimbel_payout.manage', icon: GraduationCap }
     ]

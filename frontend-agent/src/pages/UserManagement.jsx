@@ -8,6 +8,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToastedState } from '@/components/ui/toast';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagination } from '../hooks/usePagination.js';
 
 const EMPTY_FORM = { username: '', display_name: '', email: '', password: '', roles: [] };
 const EMPTY_PASSWORD_FORM = { password: '', confirm: '' };
@@ -17,6 +19,7 @@ const CMS_ROLES = (roles) => roles.filter((role) => role.is_active && role.code 
 export default function UserManagement({ can = () => false }) {
   const [roles, setRoles] = useState([]);
   const [users, setUsers] = useState([]);
+  const { pagedRows, pagination } = usePagination(users, 'vobs:page-size:users');
   const [form, setForm] = useState(EMPTY_FORM);
   const [passwordUserId, setPasswordUserId] = useState('');
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
@@ -114,7 +117,7 @@ export default function UserManagement({ can = () => false }) {
           <Table>
             <TableHeader><TableRow><TableHead>User</TableHead><TableHead>Role & Aksi</TableHead></TableRow></TableHeader>
             <TableBody>
-              {users.map((user) => (
+              {pagedRows.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell><div className="font-medium">{user.username}</div><div className="text-xs text-muted-foreground">{user.display_name}</div></TableCell>
                   <TableCell>
@@ -137,6 +140,7 @@ export default function UserManagement({ can = () => false }) {
               ))}
             </TableBody>
           </Table>
+          <Pagination {...pagination} />
         </CardContent>
       </Card>
     </div>
