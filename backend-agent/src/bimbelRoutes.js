@@ -273,8 +273,43 @@ const addDaysISO = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUT
 const toRp = (v) => Math.round(money(v, 'amount') || 0);
 const rp = (n) => String(Math.round(n));
 const normalizePaymentType = (v) => { const t = String(v ?? '').toLowerCase().trim(); if (!t) return null; if (t === 'upfront') return 'upfront'; if (t === 'tenor') return 'tenor'; if (t === 'bulanan' || t === 'monthly') return 'bulanan'; throw new ApiError('VALIDATION_ERROR', "payment_type harus 'upfront'|'bulanan'|'tenor'", 422); };
+function toDateOnly(value) { if (!value) return null; if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10); const d = value instanceof Date ? value : new Date(String(value)); if (Number.isNaN(d.getTime())) return null; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function dueForPeriod(period, dueDay) { const d = new Date(period + 'T00:00:00Z'); const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(Number(dueDay) || 1, lastDay)); return d.toISOString().slice(0, 10); }
+
+export async function releaseDueBilling(enrollmentId = null, today = new Date().toISOString().slice(0, 10)) {
+  const enrollments = (await query(
+    `SELECT e.*, p.monthly_amount, p.monthly_due_day, p.billing_start_date
+       FROM bimbel_enrollments e JOIN program_belajar p ON p.id=e.program_id
+      WHERE e.status='active' AND p.billing_mode='monthly'
+        AND ($1::bigint IS NULL OR e.id=$1::bigint)`, [enrollmentId]
+  )).rows;
+  let created = 0;
+  for (const e of enrollments) {
+    const anchor = toDateOnly(e.started_at) || toDateOnly(e.billing_start_date) || today;
+    const anchorPeriod = anchor.slice(0, 8) + '01';
+    const existing = (await query(
+      `SELECT period_month FROM bimbel_invoices WHERE enrollment_id=$1 AND kind='monthly' AND period_month IS NOT NULL ORDER BY period_month`, [e.id]
+    )).rows.map((r) => toDateOnly(r.period_month)).filter(Boolean).sort();
+    let period = existing.length ? addMonthsISO(existing[existing.length - 1], 1) : anchorPeriod;
+    if (existing.length && existing[existing.length - 1] < anchorPeriod) period = anchorPeriod;
+    const dueDay = Number(e.monthly_due_day ?? 1); const amount = Math.round(money(e.monthly_amount ?? 0, 'monthly_amount') || 0);
+    for (let guard = 0; guard < 240; guard++) {
+      const due = dueForPeriod(period, dueDay); const releaseDate = addDaysISO(due, -7);
+      if (releaseDate > today) break;
+      const inserted = await query(
+        `INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, amount, status)
+         VALUES ($1,$2,$3,'monthly',$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
+        [e.siswa_id, e.program_id, e.id, period, due, String(amount), amount === 0 ? 'paid' : 'unpaid']
+      );
+      if (inserted.rows.length) created++;
+      period = addMonthsISO(period, 1);
+    }
+  }
+  return { created };
+}
+
 async function generateAutoBilling(client, e, program, paymentType, tenorRaw, firstAmountOverrideRaw) {
-  const toISOdate = (v) => { if (!v) return null; if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); const d = v instanceof Date ? v : new Date(String(v)); if (Number.isNaN(d.getTime())) return null; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }; const startDate = toISOdate(e.started_at) || toISOdate(program.billing_start_date) || new Date().toISOString().slice(0, 10);
+  const startDate = toDateOnly(e.started_at) || toDateOnly(program.billing_start_date) || new Date().toISOString().slice(0, 10);
   const insertInv = async (kind, dueDate, amount, installmentNo, installmentTotal, periodMonth) => { await client.query(`INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, installment_no, installment_total, amount, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`, [e.siswa_id, e.program_id, e.id, kind, periodMonth, dueDate, installmentNo, installmentTotal, rp(amount), amount === 0 ? 'paid' : 'unpaid']); };
   const created = [];
   if (paymentType === 'upfront') { const total = toRp(program.biaya); await insertInv('upfront_installment', startDate, total, 1, 1, null); created.push({ kind: 'upfront_installment', due_date: startDate, amount: rp(total), installment_no: 1, installment_total: 1 }); }
@@ -288,9 +323,12 @@ async function generateAutoBilling(client, e, program, paymentType, tenorRaw, fi
     for (let i = 0; i < N; i++) { const due = i === 0 ? startDate : addMonthsISO(startDate, i); await insertInv('upfront_installment', due, amounts[i], i + 1, N, null); created.push({ kind: 'upfront_installment', due_date: due, amount: rp(amounts[i]), installment_no: i + 1, installment_total: N }); }
   }
   else if (paymentType === 'bulanan') {
-    const amount = toRp(program.monthly_amount ?? 0); const dueDay = program.monthly_due_day == null ? null : Number(program.monthly_due_day); let due = startDate;
-    if (dueDay != null && Number.isInteger(dueDay)) { const d = new Date(startDate + 'T00:00:00Z'); const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(dueDay, lastDay)); due = d.toISOString().slice(0, 10); }
-    const period = startDate.slice(0, 8) + '01'; await insertInv('monthly', due, amount, null, null, period); created.push({ kind: 'monthly', due_date: due, amount: rp(amount), period_month: period });
+    const amount = toRp(program.monthly_amount ?? 0);
+    const dueDay = program.monthly_due_day == null ? 1 : Number(program.monthly_due_day);
+    const period = startDate.slice(0, 8) + '01';
+    const d = new Date(period + 'T00:00:00Z'); const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(dueDay, lastDay));
+    const due = d.toISOString().slice(0, 10); const releaseDate = addDaysISO(due, -7); const today = new Date().toISOString().slice(0, 10);
+    if (releaseDate <= today) { await insertInv('monthly', due, amount, null, null, period); created.push({ kind: 'monthly', due_date: due, amount: rp(amount), period_month: period }); }
   }
   return { created: created.length, invoices: created };
 }
@@ -303,6 +341,7 @@ bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req
     throw new ApiError('FORBIDDEN', 'admin_override hanya untuk admin', 403);
   }
   const tutorId = req.body?.tutor_id ? parseId(String(req.body.tutor_id)) : null;
+  const paymentType = normalizePaymentType(req.body?.payment_type);
   const result = await withTransaction(async (client) => {
     await checkJenjangAndOneActive(client, siswaId, programId, adminOverride);
     if (tutorId) {
@@ -318,7 +357,6 @@ bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req
        optionalText(req.body?.notes, 1000)]
     );
     const enrollment = rows[0];
-    const paymentType = normalizePaymentType(req.body?.payment_type);
     let billing = { created: 0, invoices: [] };
     if (paymentType) {
       const { rows: pr } = await client.query(`SELECT biaya, monthly_amount, monthly_due_day, billing_start_date FROM program_belajar WHERE id=$1`, [programId]);
@@ -327,6 +365,10 @@ bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req
     }
     return { enrollment, billing };
   });
+  if (paymentType === 'bulanan') {
+    const released = await releaseDueBilling(result.enrollment.id);
+    result.billing.created += released.created;
+  }
   res.status(201).json({ ok: true, data: result, meta: nowMeta() });
 }));
 
@@ -738,22 +780,21 @@ bimbelRouter.post('/bimbel/siswa/:id/billing', manageBilling, asyncHandler(async
       const base = Math.floor(total / N); const last = total - base * (N - 1);
       const amount = maxNo + 1 === N ? last : base;
       const startRow = upfront.find((i) => Number(i.installment_no) === 1) ?? upfront[0];
-      const start = new Date(startRow.due_date).toISOString().slice(0, 10);
+      const start = toDateOnly(startRow.due_date);
       const dueDate = addMonthsISO(start, maxNo);
       created = await insert('upfront_installment', dueDate, amount, maxNo + 1, N);
     }
   } else if (e.billing_mode === 'upfront') {
-    const start = e.started_at ? new Date(e.started_at).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const start = toDateOnly(e.started_at) || new Date().toISOString().slice(0, 10);
     created = await insert('upfront_installment', start, Math.round(money(e.biaya, 'total') || 0), 1, 1);
   } else {
     const monthly = existing.filter((i) => i.kind === 'monthly').sort((a, b) => String(a.period_month).localeCompare(String(b.period_month)));
     let period;
     if (monthly.length) {
-      const lastPeriod = new Date(monthly[monthly.length - 1].period_month).toISOString().slice(0, 10);
+      const lastPeriod = toDateOnly(monthly[monthly.length - 1].period_month);
       period = addMonthsISO(lastPeriod.slice(0, 8) + '01', 1);
     } else {
-      const start = e.started_at ? new Date(e.started_at).toISOString().slice(0, 10)
-        : (e.billing_start_date ? new Date(e.billing_start_date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
+      const start = toDateOnly(e.started_at) || toDateOnly(e.billing_start_date) || new Date().toISOString().slice(0, 10);
       period = start.slice(0, 8) + '01';
     }
     const day = Number(e.monthly_due_day ?? 1); const d = new Date(period + 'T00:00:00Z');
