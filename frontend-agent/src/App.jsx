@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  LayoutDashboard, ClipboardList, BarChart3, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight
+  LayoutDashboard, ClipboardList, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight
 } from 'lucide-react';
 import LoginView from './components/LoginView.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -12,6 +12,7 @@ import MapelManagement from './pages/MapelManagement.jsx';
 import ProgramBelajarManagement from './pages/ProgramBelajarManagement.jsx';
 import SystemReport from './pages/SystemReport.jsx';
 import TryoutReport from './pages/TryoutReport.jsx';
+import StudentProgressReport from './pages/StudentProgressReport.jsx';
 import UserManagement from './pages/UserManagement.jsx';
 import TryoutManagement from './pages/TryoutManagement.jsx';
 import TryoutParticipantsPage from './pages/TryoutParticipantsPage.jsx';
@@ -58,7 +59,8 @@ const NAV_GROUPS = [
     items: [
       { path: '/tryouts', hash: '#/tryouts', label: 'Buat/Daftar Tryout', permission: 'tryouts.manage', icon: ClipboardList },
       { path: '/tryouts/peserta-umum', hash: '#/tryouts/peserta-umum', label: 'Peserta Umum', permission: 'tryouts.manage', icon: Users },
-      { path: '/reports/tryout', hash: '#/reports/tryout', label: 'Laporan Tryout', permission: 'tryout_reports.read', icon: BarChart3 }
+      { path: '/reports/tryout', hash: '#/reports/tryout', label: 'Laporan Tryout', permission: 'tryout_reports.read', icon: BarChart3 },
+      { path: '/reports/student-progress', hash: '#/reports/student-progress', label: 'Progres Siswa', permission: 'tryout_reports.read', icon: TrendingUp }
     ]
   },
   {
@@ -257,6 +259,8 @@ export default function App() {
     page = <RoleManagement />;
   } else if (activePath === '/reports/system') {
     page = <SystemReport />;
+  } else if (activePath === '/reports/student-progress') {
+    page = <StudentProgressReport />;
   } else {
     page = <TryoutReport />;
   }

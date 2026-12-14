@@ -726,3 +726,299 @@ tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyn
     meta: nowMeta()
   });
 }));
+
+// ---------------- Progres siswa ----------------
+async function loadStudentProgress(participantId) {
+  const participantRows = await query(
+    `SELECT p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama, p.program_belajar_id
+       FROM tryout_participants p
+      WHERE p.id = $1`,
+    [participantId]
+  );
+  const participant = participantRows.rows[0];
+  if (!participant) throw new ApiError('NOT_FOUND', 'Peserta tidak ditemukan', 404);
+
+  const [totalsRows, historyRows, mapelRows, difficultyRows, violationRows] = await Promise.all([
+    query(
+      `SELECT count(DISTINCT ts.session_id)::int AS total_sessions,
+              count(ts.id)::int AS total_questions,
+              count(*) FILTER (WHERE ts.is_correct)::int AS total_correct,
+              max(ts.updated_at) AS last_activity_at
+         FROM tryout_submissions ts
+        WHERE ts.participant_id = $1`,
+      [participantId]
+    ),
+    query(
+      `WITH summary AS (
+         SELECT ts.session_id, s.name AS session_name, s.session_date, e.name AS event_name,
+                m.id AS mapel_id, m.name AS mapel,
+                ts.participant_id, tp.nama AS participant,
+                count(*)::int AS total,
+                count(*) FILTER (WHERE ts.is_correct)::int AS correct,
+                count(*) FILTER (WHERE NOT ts.is_correct)::int AS wrong,
+                round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS score
+           FROM tryout_submissions ts
+           JOIN tryout_sessions s ON s.id = ts.session_id
+           LEFT JOIN tryout_events e ON e.id = s.event_id
+           LEFT JOIN tryout_participants tp ON tp.id = ts.participant_id
+           JOIN questions q ON q.id = ts.question_id
+           JOIN mapels m ON m.id = q.mapel_id
+          GROUP BY ts.session_id, s.name, s.session_date, e.name, m.id, m.name,
+                   ts.participant_id, tp.nama
+       ),
+       ranked AS (
+         SELECT *,
+                ROW_NUMBER() OVER (PARTITION BY session_id, mapel_id ORDER BY score DESC, participant ASC) AS rank,
+                COUNT(*) OVER (PARTITION BY session_id, mapel_id) AS cohort_size
+           FROM summary
+       )
+       SELECT r.session_id, r.session_name, r.session_date, r.event_name, r.mapel_id, r.mapel,
+              r.total, r.correct, r.wrong, r.score, r.rank, r.cohort_size,
+              att.status AS attempt_status, att.started_at, att.submitted_at,
+              CASE WHEN att.started_at IS NOT NULL AND att.submitted_at IS NOT NULL
+                   THEN round((EXTRACT(EPOCH FROM (att.submitted_at - att.started_at)) / 60)::numeric, 1)
+                   ELSE NULL END AS duration_minutes,
+              (SELECT count(*)::int FROM tryout_cbt_violations v
+                 JOIN tryout_attempts a2 ON a2.id = v.attempt_id
+                WHERE a2.participant_id = r.participant_id AND a2.session_id = r.session_id) AS violation_count
+         FROM ranked r
+         LEFT JOIN LATERAL (
+           SELECT * FROM tryout_attempts a
+            WHERE a.participant_id = r.participant_id AND a.session_id = r.session_id
+            ORDER BY a.submitted_at DESC NULLS LAST, a.id DESC
+            LIMIT 1
+         ) att ON true
+        WHERE r.participant_id = $1
+        ORDER BY r.session_date, r.session_id, r.mapel`,
+      [participantId]
+    ),
+    query(
+      `SELECT m.id AS mapel_id, m.name AS mapel, m.code AS mapel_code,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE ts.is_correct)::int AS correct,
+              round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS pct
+         FROM tryout_submissions ts
+         JOIN questions q ON q.id = ts.question_id
+         JOIN mapels m ON m.id = q.mapel_id
+        WHERE ts.participant_id = $1
+        GROUP BY m.id, m.name, m.code
+        ORDER BY m.name`,
+      [participantId]
+    ),
+    query(
+      `SELECT coalesce(nullif(q.difficulty, ''), 'unknown') AS difficulty,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE ts.is_correct)::int AS correct,
+              round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS pct
+         FROM tryout_submissions ts
+         JOIN questions q ON q.id = ts.question_id
+        WHERE ts.participant_id = $1
+        GROUP BY coalesce(nullif(q.difficulty, ''), 'unknown')
+        ORDER BY CASE coalesce(nullif(q.difficulty, ''), 'unknown')
+                   WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 WHEN 'hard' THEN 3 ELSE 4 END`,
+      [participantId]
+    ),
+    query(
+      `SELECT count(*)::int AS violation_total
+         FROM tryout_cbt_violations v
+         JOIN tryout_attempts a ON a.id = v.attempt_id
+        WHERE a.participant_id = $1`,
+      [participantId]
+    )
+  ]);
+
+  const totals = totalsRows.rows[0];
+  const history = historyRows.rows;
+
+  const trendBySession = new Map();
+  for (const row of history) {
+    const key = String(row.session_id);
+    if (!trendBySession.has(key)) {
+      trendBySession.set(key, {
+        session_id: row.session_id,
+        session_name: row.session_name,
+        event_name: row.event_name,
+        session_date: row.session_date,
+        correct: 0,
+        total: 0
+      });
+    }
+    const point = trendBySession.get(key);
+    point.correct += Number(row.correct ?? 0);
+    point.total += Number(row.total ?? 0);
+  }
+  const trend = [...trendBySession.values()].map((point) => ({
+    ...point,
+    score: point.total > 0 ? round2((point.correct / point.total) * 100) : 0
+  }));
+
+  const avgSessionScore = trend.length
+    ? round2(trend.reduce((sum, point) => sum + point.score, 0) / trend.length)
+    : 0;
+  const lastScore = trend.length ? trend[trend.length - 1].score : null;
+  const prevScore = trend.length > 1 ? trend[trend.length - 2].score : null;
+
+  return {
+    participant,
+    summary: {
+      total_sessions: Number(totals.total_sessions ?? 0),
+      total_questions: Number(totals.total_questions ?? 0),
+      total_correct: Number(totals.total_correct ?? 0),
+      pct_correct: Number(totals.total_questions ?? 0) > 0
+        ? round2((Number(totals.total_correct ?? 0) / Number(totals.total_questions)) * 100)
+        : 0,
+      avg_session_score: avgSessionScore,
+      last_session_score: lastScore,
+      prev_session_score: prevScore,
+      score_trend: lastScore !== null && prevScore !== null ? round2(lastScore - prevScore) : null,
+      violation_total: Number(violationRows.rows[0].violation_total ?? 0),
+      last_activity_at: totals.last_activity_at
+    },
+    trend,
+    history,
+    mastery_mapel: mapelRows.rows,
+    mastery_difficulty: difficultyRows.rows
+  };
+}
+
+tryoutReportRouter.get('/reports/student-progress/students', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const search = optionalText(req.query.search, 'search');
+  const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const { rows } = await query(
+    `SELECT p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama,
+            count(DISTINCT ts.session_id)::int AS session_count,
+            count(ts.id)::int AS question_count,
+            max(ts.updated_at) AS last_activity_at
+       FROM tryout_participants p
+       JOIN tryout_submissions ts ON ts.participant_id = p.id
+      WHERE ($1::text IS NULL OR p.nama ILIKE '%' || $1 || '%' OR p.sekolah ILIKE '%' || $1 || '%')
+        AND ($2::bigint IS NULL OR p.jenjang_id = $2)
+      GROUP BY p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama
+      ORDER BY p.nama
+      LIMIT 100`,
+    [search, jenjangId]
+  );
+  res.json({ ok: true, data: { students: rows }, meta: nowMeta() });
+}));
+
+tryoutReportRouter.get('/reports/student-progress', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const participantId = parseId(req.query.participant_id, 'participant_id');
+  const progress = await loadStudentProgress(participantId);
+  res.json({ ok: true, data: { progress }, meta: nowMeta() });
+}));
+
+tryoutReportRouter.get('/reports/student-progress/export.xlsx', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const participantId = parseId(req.query.participant_id, 'participant_id');
+  const progress = await loadStudentProgress(participantId);
+  const { participant, summary, history, masteryMapel, masteryDifficulty } = {
+    participant: progress.participant,
+    summary: progress.summary,
+    history: progress.history,
+    masteryMapel: progress.mastery_mapel,
+    masteryDifficulty: progress.mastery_difficulty
+  };
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Progres Siswa');
+  sheet.columns = [
+    { width: 16 }, { width: 34 }, { width: 24 }, { width: 10 }, { width: 10 },
+    { width: 10 }, { width: 10 }, { width: 12 }, { width: 16 }, { width: 14 }, { width: 14 }
+  ];
+
+  const titleRow = sheet.addRow([`PROGRES TRYOUT — ${String(participant.nama ?? '').toUpperCase()}`]);
+  titleRow.font = reportFont('Calibri', 14, true);
+  sheet.mergeCells(1, 1, 1, 11);
+  const identity = [
+    participant.sekolah || '-',
+    participant.kelas != null ? `Kelas ${participant.kelas}` : null,
+    participant.jenjang_nama || participant.jenjang_kode || null
+  ].filter(Boolean).join(' • ');
+  const identityRow = sheet.addRow([identity]);
+  identityRow.font = reportFont('Calibri', 11, false);
+  sheet.mergeCells(2, 1, 2, 11);
+  const summaryRow = sheet.addRow([
+    `${summary.total_sessions} sesi • ${summary.total_questions} soal • ${summary.pct_correct}% benar • rata-rata sesi ${summary.avg_session_score} • ${summary.violation_total} pelanggaran`
+  ]);
+  summaryRow.font = reportFont('Calibri', 11, false);
+  sheet.mergeCells(3, 1, 3, 11);
+  sheet.addRow([]);
+
+  const headerRow = sheet.addRow([
+    'TANGGAL', 'SESI', 'EVENT', 'MAPEL', 'SOAL', 'BENAR', 'SALAH', 'SKOR',
+    'PERINGKAT', 'STATUS CBT', 'PELANGGARAN'
+  ]);
+  for (let column = 1; column <= headerRow.cellCount; column += 1) {
+    const cell = headerRow.getCell(column);
+    cell.font = reportFont('Calibri', 11, true);
+    cell.fill = reportFill();
+    cell.border = reportBorder();
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  }
+  for (const row of history) {
+    const cells = sheet.addRow([
+      reportDate(row.session_date, false),
+      row.session_name || '-',
+      row.event_name || '-',
+      row.mapel || '-',
+      Number(row.total ?? 0),
+      Number(row.correct ?? 0),
+      Number(row.wrong ?? 0),
+      Number(row.score ?? 0),
+      `${row.rank}/${row.cohort_size}`,
+      row.attempt_status || '-',
+      Number(row.violation_count ?? 0)
+    ]);
+    for (let column = 1; column <= cells.cellCount; column += 1) {
+      const cell = cells.getCell(column);
+      cell.font = reportFont('Calibri', 11, false);
+      cell.border = reportBorder();
+    }
+  }
+
+  sheet.addRow([]);
+  const masteryTitle = sheet.addRow(['PENGUASAAN PER MAPEL']);
+  masteryTitle.font = reportFont('Calibri', 12, true);
+  const masteryHeader = sheet.addRow(['MAPEL', 'SOAL', 'BENAR', '% BENAR']);
+  for (let column = 1; column <= masteryHeader.cellCount; column += 1) {
+    const cell = masteryHeader.getCell(column);
+    cell.font = reportFont('Calibri', 11, true);
+    cell.fill = reportFill();
+    cell.border = reportBorder();
+  }
+  for (const row of masteryMapel) {
+    const cells = sheet.addRow([row.mapel, Number(row.total ?? 0), Number(row.correct ?? 0), Number(row.pct ?? 0)]);
+    for (let column = 1; column <= cells.cellCount; column += 1) {
+      const cell = cells.getCell(column);
+      cell.font = reportFont('Calibri', 11, false);
+      cell.border = reportBorder();
+    }
+  }
+
+  sheet.addRow([]);
+  const difficultyTitle = sheet.addRow(['PENGUASAAN PER TINGKAT KESULITAN']);
+  difficultyTitle.font = reportFont('Calibri', 12, true);
+  const difficultyHeader = sheet.addRow(['TINGKAT', 'SOAL', 'BENAR', '% BENAR']);
+  for (let column = 1; column <= difficultyHeader.cellCount; column += 1) {
+    const cell = difficultyHeader.getCell(column);
+    cell.font = reportFont('Calibri', 11, true);
+    cell.fill = reportFill();
+    cell.border = reportBorder();
+  }
+  for (const row of masteryDifficulty) {
+    const cells = sheet.addRow([row.difficulty, Number(row.total ?? 0), Number(row.correct ?? 0), Number(row.pct ?? 0)]);
+    for (let column = 1; column <= cells.cellCount; column += 1) {
+      const cell = cells.getCell(column);
+      cell.font = reportFont('Calibri', 11, false);
+      cell.border = reportBorder();
+    }
+  }
+
+  const fileName = `progres-${slugify(participant.nama) || 'siswa'}.xlsx`;
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  await workbook.xlsx.write(res);
+  res.end();
+}));
