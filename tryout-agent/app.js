@@ -996,7 +996,7 @@
       const data = await publicApi(`/public/tryout-registration/${encodeURIComponent(ROUTE.slug)}`);
       const t = data.tryout;
       const bank = data.bank_account;
-      const bankInfo = bank ? `<div class="result" style="margin-top:8px"><strong>Pembayaran</strong><br>
+      const bankInfo = bank && Number(t.fee_amount) > 0 ? `<div class="result" style="margin-top:8px"><strong>Pembayaran</strong><br>
         Bank: ${escapeHtml(bank.bank_name || '-')}<br>
         Nama rekening: ${escapeHtml(bank.account_name || '-')}<br>
         Nomor rekening: <code>${escapeHtml(bank.account_number || '-')}</code></div>` : '';

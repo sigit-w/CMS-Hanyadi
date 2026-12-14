@@ -235,6 +235,11 @@ test('Q6AE-02 Pengaturan Umum rekening tampil di halaman publik', async () => {
     account_number: bankTest.account_number
   });
 
+  const freeInfo = await api(`/api/v1/public/tryout-registration/${freeEvent.slug}`);
+  assert.equal(freeInfo.status, 200, JSON.stringify(freeInfo.body));
+  assert.equal(freeInfo.body.data.tryout.fee_amount, 0);
+  assert.equal(freeInfo.body.data.bank_account, null);
+
   const unknown = await api('/api/v1/public/tryout-registration/qa6ae-tidak-ada');
   assert.equal(unknown.status, 404, JSON.stringify(unknown.body));
 });
@@ -575,7 +580,7 @@ test('Q6AE-10 Marker UI pendaftaran, CMS, dan aset produksi', () => {
 
   for (const marker of [
     'registerForm', 'regNama', 'regSekolah', 'regEmail', 'regKelas', 'regWa',
-    'regProof', 'statusToken', 'styles.css?v=19', 'app.js?v=28'
+    'regProof', 'statusToken', 'styles.css?v=19', 'app.js?v=29'
   ]) {
     assert.ok(html.includes(marker), `Marker halaman pendaftaran "${marker}" tidak ditemukan`);
   }

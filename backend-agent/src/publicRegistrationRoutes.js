@@ -118,7 +118,7 @@ function publicEvent(event) {
 publicRegistrationRouter.get('/tryout-registration/:slug', asyncHandler(async (req, res) => {
   const event = await loadEventBySlug(req.params.slug);
   requireOpenEvent(event);
-  const bankAccount = await loadPublicBankAccount();
+  const bankAccount = Number(event.fee_amount ?? 0) > 0 ? await loadPublicBankAccount() : null;
   res.json({ ok: true, data: { tryout: publicEvent(event), bank_account: bankAccount }, meta: nowMeta() });
 }));
 
