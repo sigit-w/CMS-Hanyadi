@@ -257,6 +257,18 @@ export default function TryoutReport() {
   })).filter((session) => session.rows.length || session.attempts.length || session.is_active);
   const { pagedRows: pagedSessions, pagination } = usePagination(groupedSessions, 'vobs:page-size:tryout-report');
 
+  const appliedSession = appliedSessionId
+    ? (reportSessions.find((s) => String(s.id) === String(appliedSessionId))
+      ?? filterSessions.find((s) => String(s.id) === String(appliedSessionId)))
+    : null;
+  const appliedJenjang = jenjangs.find((j) => String(j.id) === String(jenjangId));
+  const downloadNameNeedle = downloadTryout.trim().toLowerCase();
+  const downloadPreviewSessions = groupedSessions.filter((s) => (
+    (!appliedSessionId || String(s.id) === String(appliedSessionId))
+    && (!downloadNameNeedle || String(s.event_name || s.name || '').toLowerCase().includes(downloadNameNeedle))
+  ));
+  const downloadPreviewRows = downloadPreviewSessions.reduce((sum, s) => sum + s.rows.length, 0);
+
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -344,8 +356,12 @@ export default function TryoutReport() {
         </CardContent>
       </Card>
 
-      <Dialog open={downloadOpen} onClose={() => setDownloadOpen(false)} title="Unduh Laporan Tryout">
-        <div className="space-y-4">
+      <Dialog open={downloadOpen} onClose={() => setDownloadOpen(false)} title="Unduh Laporan Tryout" size="md">
+        <div className="space-y-5">
+          <p className="text-sm text-muted-foreground">
+            File XLSX berisi rekap per peserta dan mapel: jumlah soal, benar/salah, nilai, status CBT, dan pelanggaran.
+          </p>
+
           <div className="space-y-1.5">
             <Label htmlFor="tryout-report-name">Nama tryout</Label>
             <Combobox
@@ -353,11 +369,34 @@ export default function TryoutReport() {
               value={downloadTryout}
               onChange={setDownloadTryout}
               options={tryoutOptions}
-              placeholder="Cari tryout"
+              placeholder="Semua tryout"
               allowFreeText
             />
+            <p className="text-xs text-muted-foreground">
+              Kosongkan untuk mengunduh semua tryout, atau ketik sebagian nama untuk menyaring (mis. “SIMULASI”).
+            </p>
           </div>
-          <div className="flex justify-end gap-2">
+
+          <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/30 p-3 text-sm">
+            <div>
+              <span className="block text-xs text-muted-foreground">Sesi terpilih</span>
+              <span className="font-medium">{appliedSession ? sessionLabel(appliedSession) : 'Semua sesi'}</span>
+            </div>
+            <div>
+              <span className="block text-xs text-muted-foreground">Jenjang</span>
+              <span className="font-medium">{appliedJenjang?.kode ?? 'Semua jenjang'}</span>
+            </div>
+            <div>
+              <span className="block text-xs text-muted-foreground">Tryout diunduh</span>
+              <span className="font-medium">{downloadTryout.trim() || 'Semua tryout'}</span>
+            </div>
+            <div>
+              <span className="block text-xs text-muted-foreground">Perkiraan isi</span>
+              <span className="font-medium">{downloadPreviewSessions.length} sesi • {downloadPreviewRows} baris nilai</span>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t pt-4">
             <Button type="button" variant="outline" onClick={() => setDownloadOpen(false)}>Batal</Button>
             <Button type="button" onClick={handleDownload} disabled={downloading}>
               {downloading ? 'Mengunduh…' : 'Unduh laporan'}
