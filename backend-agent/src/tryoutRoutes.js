@@ -3,8 +3,7 @@ import { Router } from 'express';
 import { query, withTransaction } from './db.js';
 import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { hashPassword } from './auth.js';
-import { defaultParticipantPassword, generateParticipantUsername } from './identity.js';
+import { generateParticipantUsername } from './identity.js';
 import { parseId, requireJenjangCode, requireMapelCode, requireMapelCodes } from './validate.js';
 import { authorize } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
@@ -674,38 +673,16 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnl
     if (!participantId) {
       const waDigitsValue = String(reg.wa_orang_tua ?? '').replace(/\D/g, '');
       const username = await uniqueUsername(run, generateParticipantUsername(reg.jenjang_kode, waDigitsValue));
-      let passwordHash = reg.password_hash;
-      let passwordPlain = reg.password_plain;
-      if (reg.jenis === 'siswa' && (!passwordHash || !passwordPlain)) {
-        passwordPlain = defaultParticipantPassword(reg.nama, waDigitsValue);
-        passwordHash = await hashPassword(passwordPlain);
-        await client.query(
-          `UPDATE tryout_registrations
-           SET password_hash = $2, password_plain = $3
-           WHERE id = $1`,
-          [reg.id, passwordHash, passwordPlain]
-        );
-      }
-      const insert = reg.jenis === 'siswa'
-        ? await client.query(
-            `INSERT INTO siswa
-               (nama, jenis, email, password_hash, password_plain, pin_hash, pin_plain,
-                is_active, kelas, sekolah, program_belajar_id, wa_orang_tua, jenjang_id,
-                username, sumber_pendaftaran, tryout_registration_id)
-             VALUES ($1,'siswa',$2,$3,$4,NULL,NULL,true,$5,$6,NULL,$7,$8,$9,'mandiri',$10)
-             RETURNING id, username, password_plain, pin_plain`,
-            [reg.nama, reg.email, passwordHash, passwordPlain, reg.kelas, reg.sekolah,
-             reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
-          )
-        : await client.query(
-            `INSERT INTO prospektus
-               (nama, jenis, email, password_hash, password_plain, pin_hash, pin_plain,
-                is_active, kelas, sekolah, program_belajar_id, wa_orang_tua, jenjang_id,
-                username, prospek, prospek_at, sumber_pendaftaran, tryout_registration_id)
-             VALUES ($1,'umum',NULL,NULL,NULL,$2,$3,true,0,$4,NULL,$5,$6,$7,false,NULL,'mandiri',$8)
-             RETURNING id, username, password_plain, pin_plain`,
-            [reg.nama, reg.pin_hash, reg.pin_plain, reg.sekolah, reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
-          );
+      const insert = await client.query(
+        `INSERT INTO prospektus
+           (nama, jenis, email, password_hash, password_plain, pin_hash, pin_plain,
+            is_active, kelas, sekolah, program_belajar_id, wa_orang_tua, jenjang_id,
+            username, prospek, prospek_at, sumber_pendaftaran, tryout_registration_id)
+         VALUES ($1,'umum',NULL,NULL,NULL,$2,$3,true,$4,$5,NULL,$6,$7,$8,false,NULL,'mandiri',$9)
+         RETURNING id, username, password_plain, pin_plain`,
+        [reg.nama, reg.pin_hash, reg.pin_plain, reg.kelas, reg.sekolah,
+         reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
+      );
       participantId = Number(insert.rows[0].id);
       await client.query(
         `UPDATE tryout_registrations

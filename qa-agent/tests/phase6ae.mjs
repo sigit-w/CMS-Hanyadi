@@ -509,34 +509,37 @@ test('Q6AE-08 Tryout gratis tanpa bukti dan akun siswa mendapat password', async
   createdParticipantIds.push(siswaParticipant);
   assert.equal(registration.payment_status, 'confirmed');
   assert.equal(registration.jenis, 'siswa');
-  assert.ok(registration.username, 'Username siswa wajib dibuat');
-  assert.ok(registration.password_plain, 'Password siswa wajib dibuat saat konfirmasi');
-  assert.equal(registration.pin_plain, null);
+  assert.ok(registration.username, 'Username peserta wajib dibuat');
+  assert.equal(registration.password_plain, null);
+  assert.equal(registration.pin_plain, '081266666666');
 
   const stored = await query(
-    `SELECT s.jenis, s.sumber_pendaftaran, s.tryout_registration_id, s.email,
-            s.password_hash, s.password_plain,
+    `SELECT p.jenis, p.sumber_pendaftaran, p.tryout_registration_id, p.email,
+            p.pin_hash, p.pin_plain,
             (SELECT count(*)::int FROM tryout_session_participants sp
-             WHERE sp.participant_id = s.id) AS membership_count
-     FROM siswa s WHERE s.id = $1`,
+             WHERE sp.participant_id = p.id) AS membership_count
+     FROM prospektus p WHERE p.id = $1`,
     [siswaParticipant]
   );
   const row = stored.rows[0];
-  assert.equal(row.jenis, 'siswa');
+  assert.ok(row, 'Peserta hasil konfirmasi pendaftaran wajib tersimpan sebagai prospektus, bukan siswa');
+  assert.equal(row.jenis, 'umum');
   assert.equal(row.sumber_pendaftaran, 'mandiri');
   assert.equal(Number(row.tryout_registration_id), siswaRegistration.id);
-  assert.equal(row.email, email);
-  assert.match(row.password_hash, /^scrypt\$/);
-  assert.ok(row.password_plain);
+  assert.equal(row.email, null);
+  assert.match(row.pin_hash, /^scrypt\$/);
+  assert.equal(row.pin_plain, '081266666666');
   assert.equal(row.membership_count, 1);
+  const inSiswa = await query('SELECT id FROM siswa WHERE id = $1', [siswaParticipant]);
+  assert.equal(inSiswa.rows.length, 0, 'Konfirmasi pendaftaran tidak boleh membuat baris di tabel siswa');
 
   const status = await api(`/api/v1/public/tryout-registration/status/${siswaRegistration.status_token}`);
   assert.equal(status.status, 200, JSON.stringify(status.body));
   assert.equal(status.body.data.credentials.username, registration.username);
-  assert.equal(status.body.data.credentials.secret, registration.password_plain);
-  assert.equal(status.body.data.credentials.label, 'Password');
+  assert.equal(status.body.data.credentials.secret, registration.pin_plain);
+  assert.equal(status.body.data.credentials.label, 'PIN');
 
-  const logged = await participantLogin(registration.username, registration.password_plain, freeEvent.session_slug);
+  const logged = await participantLogin(registration.username, registration.pin_plain, freeEvent.session_slug);
   assert.equal(logged.status, 200, JSON.stringify(await logged.json().catch(() => ({}))));
   const me = await api('/api/v1/auth/me', { headers: { Cookie: cookieHeader(logged) } });
   assert.equal(me.status, 200, JSON.stringify(me.body));

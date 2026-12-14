@@ -205,8 +205,8 @@ publicRegistrationRouter.get('/tryout-registration/status/:token', asyncHandler(
       },
       credentials: confirmed ? {
         username: row.username,
-        secret: row.jenis === 'umum' ? row.pin_plain : row.password_plain,
-        label: row.jenis === 'umum' ? 'PIN' : 'Password'
+        secret: row.pin_plain ?? row.password_plain,
+        label: row.pin_plain ? 'PIN' : 'Password'
       } : null
     },
     meta: nowMeta()

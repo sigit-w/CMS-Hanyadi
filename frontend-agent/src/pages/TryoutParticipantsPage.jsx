@@ -485,8 +485,8 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                       <TableCell>
                         {confirmed && reg.username ? (
                           <CredentialCopy name={reg.nama} username={reg.username}
-                            secret={reg.jenis === 'umum' ? reg.pin_plain : reg.password_plain}
-                            label={reg.jenis === 'umum' ? 'PIN' : 'Password'} />
+                            secret={reg.pin_plain ?? reg.password_plain}
+                            label={reg.pin_plain ? 'PIN' : 'Password'} />
                         ) : <span className="text-xs text-muted-foreground">{reg.payment_status === 'rejected' ? 'Ditolak' : 'Belum dikonfirmasi'}</span>}
                       </TableCell>
                       <TableCell>
