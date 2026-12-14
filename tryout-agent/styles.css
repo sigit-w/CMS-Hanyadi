@@ -142,7 +142,7 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
 .login-card h2 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
 .login-card p { margin-bottom: 18px; }
 .login-card label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 12px; }
-#registerInfo { margin-bottom: 16px; }
+#registerInfo { margin-bottom: 20px; }
 .login-card input { display: block; width: 100%; margin-top: 6px; }
 .login-card button { width: 100%; margin-top: 4px; }
 .alert { padding: 10px 12px; border-radius: calc(var(--radius) - 4px); font-size: 13px; margin-bottom: 14px; }
