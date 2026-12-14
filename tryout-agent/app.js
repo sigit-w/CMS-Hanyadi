@@ -997,6 +997,8 @@
     try {
       const data = await publicApi(`/public/tryout-registration/${encodeURIComponent(ROUTE.slug)}`);
       const t = data.tryout;
+      const bimbelNameEl = document.getElementById('regBimbelName');
+      if (bimbelNameEl && data.cms_name) bimbelNameEl.textContent = data.cms_name;
       const bank = data.bank_account;
       const bankInfo = bank && Number(t.fee_amount) > 0 ? `<div class="result payment-info" style="margin-top:8px"><strong>Pembayaran</strong><br>
         Bank: ${escapeHtml(bank.bank_name || '-')}<br>

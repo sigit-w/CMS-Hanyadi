@@ -191,7 +191,7 @@ function sanitizeLogoUrl(value) {
   return null;
 }
 
-async function getBranding(scope) {
+export async function getBranding(scope) {
   const key = brandingKey(scope);
   const { rows } = await query('SELECT value, updated_at FROM app_settings WHERE key = $1', [key]);
   const value = rows[0]?.value ?? {};

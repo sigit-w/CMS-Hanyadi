@@ -8,7 +8,7 @@ import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { hashPassword } from './auth.js';
 import { waDigits } from './identity.js';
-import { loadPublicBankAccount } from './settingsRoutes.js';
+import { getBranding, loadPublicBankAccount } from './settingsRoutes.js';
 
 export const publicRegistrationRouter = Router();
 const nowMeta = () => ({ ts: new Date().toISOString() });
@@ -131,7 +131,8 @@ publicRegistrationRouter.get('/tryout-registration/:slug', asyncHandler(async (r
   const event = await loadEventBySlug(req.params.slug);
   requireOpenEvent(event);
   const bankAccount = Number(event.fee_amount ?? 0) > 0 ? await loadPublicBankAccount() : null;
-  res.json({ ok: true, data: { tryout: publicEvent(event), bank_account: bankAccount }, meta: nowMeta() });
+  const cmsBranding = await getBranding('cms');
+  res.json({ ok: true, data: { tryout: publicEvent(event), bank_account: bankAccount, cms_name: cmsBranding.name }, meta: nowMeta() });
 }));
 
 // Pendaftaran mandiri: simpan data registrasi saja. Akun peserta dibuat saat admin konfirmasi.

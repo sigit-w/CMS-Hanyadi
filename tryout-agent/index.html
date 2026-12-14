@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tryout Bank Soal</title>
-  <link rel="stylesheet" href="/styles.css?v=22">
+  <link rel="stylesheet" href="/styles.css?v=23">
 </head>
 <body>
   <div id="registerGate" class="login-gate" hidden>
@@ -22,9 +22,9 @@
           <label>Sekolah <input id="regSekolah" required maxlength="255"></label>
           <label>Email <span class="muted">(opsional)</span> <input id="regEmail" type="email" maxlength="255" placeholder="nama@email.com"></label>
           <label>Kelas <span class="muted">(opsional)</span> <input id="regKelas" type="number" min="1" max="100"></label>
-          <label>Apakah Anda peserta didik aktif di bimbel kami?</label>
+          <label>Apakah Anda peserta didik aktif di <span id="regBimbelName">bimbel kami</span>?</label>
           <div class="radio-row" style="margin-bottom:12px">
-            <label><input type="radio" name="regBimbelStudent" value="true"> Ya, peserta didik bimbel</label>
+            <label><input type="radio" name="regBimbelStudent" value="true"> Ya</label>
             <label><input type="radio" name="regBimbelStudent" value="false" checked> Bukan</label>
           </div>
           <div id="regBimbelIdWrap" hidden>
@@ -136,7 +136,7 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=31" defer></script>
-  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=31 -->
+  <script src="/app.js?v=32" defer></script>
+  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=32 -->
 </body>
 </html>

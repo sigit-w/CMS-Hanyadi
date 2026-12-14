@@ -107,7 +107,7 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
 #loadMore { width: 100%; margin-top: 4px; }
 
 .result { margin-top: 14px; padding: 10px 12px; border-radius: calc(var(--radius) - 4px); font-size: 13px; }
-.payment-info { border: 1px solid hsl(var(--border)); }
+.payment-info { border: 1px solid hsl(var(--border)); background: hsl(var(--muted)); }
 .result.ok, .muted.result { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
 .result.bad { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 .nav { display: flex; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid hsl(var(--border)); }
