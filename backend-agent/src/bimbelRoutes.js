@@ -280,7 +280,8 @@ export async function releaseDueBilling(enrollmentId = null, today = new Date().
   const enrollments = (await query(
     `SELECT e.*, p.monthly_amount, p.monthly_due_day, p.billing_start_date
        FROM bimbel_enrollments e JOIN program_belajar p ON p.id=e.program_id
-      WHERE e.status='active' AND p.billing_mode='monthly'
+      WHERE e.status='active'
+        AND COALESCE(e.payment_type, CASE WHEN p.billing_mode='monthly' THEN 'bulanan' END) = 'bulanan'
         AND ($1::bigint IS NULL OR e.id=$1::bigint)`, [enrollmentId]
   )).rows;
   let created = 0;
@@ -312,7 +313,7 @@ async function generateAutoBilling(client, e, program, paymentType, tenorRaw, fi
   const startDate = toDateOnly(e.started_at) || toDateOnly(program.billing_start_date) || new Date().toISOString().slice(0, 10);
   const insertInv = async (kind, dueDate, amount, installmentNo, installmentTotal, periodMonth) => { await client.query(`INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, installment_no, installment_total, amount, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`, [e.siswa_id, e.program_id, e.id, kind, periodMonth, dueDate, installmentNo, installmentTotal, rp(amount), amount === 0 ? 'paid' : 'unpaid']); };
   const created = [];
-  if (paymentType === 'upfront') { const total = toRp(program.biaya); await insertInv('upfront_installment', startDate, total, 1, 1, null); created.push({ kind: 'upfront_installment', due_date: startDate, amount: rp(total), installment_no: 1, installment_total: 1 }); }
+  if (paymentType === 'upfront') { const total = firstAmountOverrideRaw === undefined || firstAmountOverrideRaw === null || firstAmountOverrideRaw === '' ? toRp(program.biaya) : toRp(firstAmountOverrideRaw); await insertInv('upfront_installment', startDate, total, 1, 1, null); created.push({ kind: 'upfront_installment', due_date: startDate, amount: rp(total), installment_no: 1, installment_total: 1 }); }
   else if (paymentType === 'tenor') {
     const N = requirePositiveInt(String(tenorRaw ?? ''), 'tenor', 1, 360); const total = toRp(program.biaya);
     const override = firstAmountOverrideRaw === undefined || firstAmountOverrideRaw === null || firstAmountOverrideRaw === '' ? null : toRp(firstAmountOverrideRaw);
@@ -323,7 +324,7 @@ async function generateAutoBilling(client, e, program, paymentType, tenorRaw, fi
     for (let i = 0; i < N; i++) { const due = i === 0 ? startDate : addMonthsISO(startDate, i); await insertInv('upfront_installment', due, amounts[i], i + 1, N, null); created.push({ kind: 'upfront_installment', due_date: due, amount: rp(amounts[i]), installment_no: i + 1, installment_total: N }); }
   }
   else if (paymentType === 'bulanan') {
-    const amount = toRp(program.monthly_amount ?? 0);
+    const amount = firstAmountOverrideRaw === undefined || firstAmountOverrideRaw === null || firstAmountOverrideRaw === '' ? toRp(program.monthly_amount ?? 0) : toRp(firstAmountOverrideRaw);
     const dueDay = program.monthly_due_day == null ? 1 : Number(program.monthly_due_day);
     const period = startDate.slice(0, 8) + '01';
     const d = new Date(period + 'T00:00:00Z'); const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(dueDay, lastDay));
@@ -350,11 +351,11 @@ bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req
     }
     const startedAt = req.body?.started_at ? requireDate(req.body.started_at, 'started_at') : null;
     const { rows } = await client.query(
-      `INSERT INTO bimbel_enrollments (siswa_id, program_id, tutor_id, status, admin_override, started_at, notes)
-       VALUES ($1,$2,$3,'active',$4,$5,$6) RETURNING *`,
+      `INSERT INTO bimbel_enrollments (siswa_id, program_id, tutor_id, status, admin_override, started_at, notes, payment_type)
+       VALUES ($1,$2,$3,'active',$4,$5,$6,$7) RETURNING *`,
       [siswaId, programId, tutorId, adminOverride,
        startedAt,
-       optionalText(req.body?.notes, 1000)]
+       optionalText(req.body?.notes, 1000), paymentType]
     );
     const enrollment = rows[0];
     let billing = { created: 0, invoices: [] };
@@ -784,7 +785,7 @@ bimbelRouter.post('/bimbel/siswa/:id/billing', manageBilling, asyncHandler(async
       const dueDate = addMonthsISO(start, maxNo);
       created = await insert('upfront_installment', dueDate, amount, maxNo + 1, N);
     }
-  } else if (e.billing_mode === 'upfront') {
+  } else if (e.payment_type === 'upfront' || (!e.payment_type && e.billing_mode === 'upfront')) {
     const start = toDateOnly(e.started_at) || new Date().toISOString().slice(0, 10);
     created = await insert('upfront_installment', start, Math.round(money(e.biaya, 'total') || 0), 1, 1);
   } else {

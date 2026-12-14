@@ -25,7 +25,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { usePagination } from '../hooks/usePagination.js';
 import { createSiswaBilling, getBimbelInvoices } from '../api.js';
 
-const EMPTY_FORM = { payment_type: '', tenor: '', first_amount_override: '', started_at: '',
+const EMPTY_FORM = { payment_type: 'upfront', tenor: '1', first_amount_override: '', started_at: '',
   nama: '', email: '', kelas: '', sekolah: '',
   program_belajar_session_id: '', jenjang_id: '', wa_orang_tua: '', password: ''
 };
@@ -56,6 +56,17 @@ function sessionRowsForJenjang(programs, jenjangId) {
   ));
 }
 
+function findProgramForSession(programs, jenjangId, sessionId) {
+  return sessionRowsForJenjang(programs, jenjangId).find(({ session }) => String(session.id) === String(sessionId))?.program;
+}
+
+function nominalFor(paymentType, program, tenor = 1) {
+  const total = Number(program?.biaya ?? 0); const count = Math.max(1, Number(tenor) || 1);
+  if (paymentType === 'bulanan') return String(Number(program?.monthly_amount ?? 0));
+  if (paymentType === 'tenor') return String(Math.floor(total / count));
+  return String(total);
+}
+
 function scheduleSummary(session) {
   return (session.schedules ?? []).map((schedule) => (
     `${schedule.day} ${schedule.start_time}–${schedule.end_time}`
@@ -71,6 +82,8 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [unpaidStudentIds, setUnpaidStudentIds] = useState(new Set());
+  const [invoices, setInvoices] = useState([]);
+  const [createBilling, setCreateBilling] = useState(null);
   const [jenjangFilter, setJenjangFilter] = useState('');
   const [nameFilter, setNameFilter] = useState('');
   const [programFilter, setProgramFilter] = useState('');
@@ -136,25 +149,41 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
     return true;
   }
 
+  function openCreateBilling(participant) {
+    const ownInvoices = invoicesStateFor(participant.id);
+    const upfront = ownInvoices.filter((i) => i.kind === 'upfront_installment');
+    const monthly = ownInvoices.filter((i) => i.kind === 'monthly');
+    const payment_type = upfront.length ? (upfront.some((i) => Number(i.installment_total ?? 1) === 1) ? 'upfront' : 'tenor') : monthly.length ? 'bulanan' : 'upfront';
+    const current = ownInvoices.find((i) => i.status === 'unpaid' || i.status === 'partial');
+    const packageName = participant.program_belajar_name ?? programName(programs, participant.program_belajar_id);
+    setCreateBilling({
+      participant, payment_type, programName: packageName,
+      nominal: Number(current?.amount ?? 0), unpaid_count: ownInvoices.filter((i) => i.status === 'unpaid' || i.status === 'partial').length,
+      cicilan: current?.installment_no && current?.installment_total ? `${current.installment_no}/${current.installment_total}` : '—'
+    });
+  }
+
+  function invoicesStateFor(siswaId) { return invoices.filter((i) => Number(i.siswa_id) === Number(siswaId)); }
+
   async function handleCreate(event) {
     event.preventDefault();
     if (!validateWa(form.wa_orang_tua)) return;
     if (!form.program_belajar_session_id) { setError('Pilih program belajar dan sesi'); return; }
+    if (!form.payment_type) { setError('Metode pembayaran wajib dipilih'); return; }
+    if (form.first_amount_override === '' || Number(form.first_amount_override) < 0) { setError('Nominal billing wajib diisi'); return; }
+    if (form.payment_type === 'tenor' && (!Number.isInteger(Number(form.tenor)) || Number(form.tenor) < 1)) { setError('Jumlah tenor minimal 1'); return; }
     await run(async () => {
       const { payment_type, tenor, first_amount_override, started_at, ...participant } = form;
       const created = await createParticipant(participant);
-      // Point 6: setelah memilih program, pilih metode pembayaran -> auto-create billing (backend /bimbel/enrollments).
-      if (payment_type && participant.program_belajar_session_id) {
-        await createBimbelEnrollment({
-          siswa_id: created.participant.id,
-          program_id: created.participant.program_belajar_id,
-          payment_type,
-          ...(payment_type === 'tenor' ? { tenor: Number(tenor) } : {}),
-          ...(first_amount_override !== '' && first_amount_override != null ? { first_amount_override: Number(first_amount_override) } : {}),
-          ...(started_at ? { started_at } : {})
-        });
-      }
-      setForm(EMPTY_FORM);
+      await createBimbelEnrollment({
+        siswa_id: created.participant.id,
+        program_id: created.participant.program_belajar_id,
+        payment_type,
+        ...(payment_type === 'tenor' ? { tenor: Number(tenor) } : {}),
+        first_amount_override: Number(first_amount_override),
+        ...(started_at ? { started_at } : {})
+      });
+      setForm({ ...EMPTY_FORM });
       setPasswordEdited(false);
     }, `Siswa ${form.nama} berhasil ditambahkan`);
   }
@@ -308,8 +337,14 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                           const checked = String(form.program_belajar_session_id) === String(session.id);
                           return <tr key={session.id} className="border-b last:border-b-0">
                             <td className="p-2"><input type="checkbox" aria-label={`${program.name} ${session.name}`}
-                              checked={checked} onChange={(e) => setForm({
-                                ...form, program_belajar_session_id: e.target.checked ? session.id : ''
+                              checked={checked} onChange={(e) => setForm((current) => {
+                                const program_belajar_session_id = e.target.checked ? session.id : '';
+                                return {
+                                  ...current, program_belajar_session_id,
+                                  first_amount_override: e.target.checked
+                                    ? nominalFor(current.payment_type, program, current.tenor || program.upfront_installments || 1) : current.first_amount_override,
+                                  tenor: current.tenor || String(program.upfront_installments ?? 1)
+                                };
                               })} /></td>
                             <td className="p-2 font-medium">{program.name}</td><td className="p-2">{session.name}</td>
                             <td className="p-2 min-w-72">{scheduleSummary(session)}</td>
@@ -328,9 +363,15 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="siswa-payment">Metode Pembayaran</Label>
-                    <SelectNative id="siswa-payment" value={form.payment_type}
-                      onChange={(e) => setForm({ ...form, payment_type: e.target.value })}>
-                      <option value="">Tanpa billing otomatis</option>
+                    <SelectNative id="siswa-payment" required value={form.payment_type}
+                      onChange={(e) => {
+                        const payment_type = e.target.value;
+                        setForm((current) => {
+                          const program = findProgramForSession(programs, current.jenjang_id, current.program_belajar_session_id);
+                          const tenor = current.tenor || String(program?.upfront_installments ?? 1);
+                          return { ...current, payment_type, tenor, first_amount_override: nominalFor(payment_type, program, tenor) };
+                        });
+                      }}>
                       <option value="upfront">Full upfront</option>
                       <option value="bulanan">Bulanan</option>
                       <option value="tenor">Tenor</option>
@@ -340,24 +381,26 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                     <div className="space-y-2">
                       <Label htmlFor="siswa-tenor">Jumlah Tenor (bulan)</Label>
                       <Input id="siswa-tenor" type="number" min="1" max="360" value={form.tenor}
-                        onChange={(e) => setForm({ ...form, tenor: e.target.value.replace(/\D/g, '') })} />
+                        onChange={(e) => {
+                          const tenor = e.target.value.replace(/\D/g, '');
+                          setForm((current) => {
+                            const program = findProgramForSession(programs, current.jenjang_id, current.program_belajar_session_id);
+                            return { ...current, tenor, first_amount_override: nominalFor('tenor', program, tenor || 1) };
+                          });
+                        }} />
                     </div>
                   ) : null}
-                  {form.payment_type ? (
-                    <>
-                      <div className="space-y-2">
-                        <Label htmlFor="siswa-first-amount">Nominal Billing Pertama (Rupiah, opsional)</Label>
-                        <Input id="siswa-first-amount" type="number" min="0" step="1" value={form.first_amount_override}
-                          placeholder="Default sesuai skema"
-                          onChange={(e) => setForm({ ...form, first_amount_override: e.target.value })} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="siswa-start">Tanggal Mulai / Jatuh Tempo</Label>
-                        <Input id="siswa-start" type="date" value={form.started_at}
-                          onChange={(e) => setForm({ ...form, started_at: e.target.value })} />
-                      </div>
-                    </>
-                  ) : null}
+                  <div className="space-y-2">
+                    <Label htmlFor="siswa-first-amount">Nominal Billing (Rupiah)</Label>
+                    <Input id="siswa-first-amount" type="number" min="0" step="1" required value={form.first_amount_override}
+                      onChange={(e) => setForm({ ...form, first_amount_override: e.target.value })} />
+                    <p className="text-xs text-muted-foreground">Diisi otomatis dari paket; admin kantor boleh mengubah.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="siswa-start">Tanggal Mulai / Jatuh Tempo</Label>
+                    <Input id="siswa-start" type="date" value={form.started_at}
+                      onChange={(e) => setForm({ ...form, started_at: e.target.value })} />
+                  </div>
                 </>
               ) : null}
             </div>
@@ -468,7 +511,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                               onClick={() => openDetail(participant)}>Detail</Button>
                             {unpaidStudentIds.has(String(participant.id)) && (
                               <Button type="button" size="sm" variant="outline" disabled={saving}
-                                onClick={() => run(() => createSiswaBilling(participant.id), 'Billing dibuat')}>Create Billing</Button>
+                                onClick={() => openCreateBilling(participant)}>Create Billing</Button>
                             )}
                             <Button type="button" size="sm" variant="outline"
                               onClick={() => {
@@ -584,6 +627,20 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">WA Orang Tua</span><span>{detailParticipant.wa_orang_tua || '—'}</span></div>
           </div>
         )}
+      </Dialog>
+      <Dialog open={Boolean(createBilling)} onClose={() => setCreateBilling(null)} title="Create Billing">
+        {createBilling && <div className="space-y-4">
+          <div className="grid gap-2 text-sm sm:grid-cols-2">
+            <div>Nama Siswa<br /><strong>{createBilling.participant.nama}</strong></div>
+            <div>Program Belajar<br /><strong>{createBilling.programName}</strong></div>
+            <div>Metode Pembayaran<br /><strong>{{ upfront: 'Full upfront', bulanan: 'Bulanan', tenor: 'Tenor' }[createBilling.payment_type]}</strong></div>
+            <div>Nominal Billing<br /><strong>Rp {Number(createBilling.nominal ?? 0).toLocaleString('id-ID')}</strong></div>
+            <div>Cicilan<br /><strong>{createBilling.cicilan}</strong></div>
+            <div>Billing unpaid<br /><strong>{createBilling.unpaid_count}</strong></div>
+          </div>
+          <p className="text-xs text-muted-foreground">Sistem akan membuat billing berikutnya jika tersedia; billing lama tidak dihapus. Data mengikuti paket siswa.</p>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setCreateBilling(null)}>Cancel</Button><Button type="button" disabled={saving} onClick={async () => { const id = createBilling.participant.id; setCreateBilling(null); await run(() => createSiswaBilling(id), 'Billing dibuat'); }}>OK</Button></div>
+        </div>}
       </Dialog>
       {confirmDialog}
     </div>

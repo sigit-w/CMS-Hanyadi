@@ -269,39 +269,29 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
                 <Input id="program-biaya" type="number" min="0" step="0.01" placeholder="Contoh: 150000"
                   value={form.biaya} onChange={(event) => updateForm({ biaya: event.target.value })} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="program-billing-mode">Mode tagihan</Label>
-                <SelectNative id="program-billing-mode" value={form.billing_mode} onChange={(event) => updateForm({ billing_mode: event.target.value })}>
-                  <option value="monthly">monthly (bulanan)</option>
-                  <option value="upfront">upfront (total full / cicilan di awal)</option>
-                </SelectNative>
-              </div>
-              {form.billing_mode === 'monthly' ? (
-                <>
-                  <div className="space-y-2">
-                    <Label htmlFor="program-monthly-amount">Nominal bulanan</Label>
-                    <Input id="program-monthly-amount" type="number" min="0" step="0.01" value={form.monthly_amount}
-                      onChange={(event) => updateForm({ monthly_amount: event.target.value })} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="program-monthly-due-day">Jatuh tempo tanggal (1-28)</Label>
-                    <Input id="program-monthly-due-day" type="number" min="1" max="28" value={form.monthly_due_day}
-                      onChange={(event) => updateForm({ monthly_due_day: event.target.value })} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="program-billing-start">Mulai tagihan</Label>
-                    <Input id="program-billing-start" type="date" value={form.billing_start_date}
-                      onChange={(event) => updateForm({ billing_start_date: event.target.value })} />
-                  </div>
-                </>
-              ) : (
+              <>
                 <div className="space-y-2">
-                  <Label htmlFor="program-upfront-installments">Tenor cicilan di awal</Label>
+                  <Label htmlFor="program-monthly-amount">Nominal bulanan</Label>
+                  <Input id="program-monthly-amount" type="number" min="0" step="0.01" value={form.monthly_amount}
+                    onChange={(event) => updateForm({ monthly_amount: event.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="program-monthly-due-day">Jatuh tempo tanggal (1-28)</Label>
+                  <Input id="program-monthly-due-day" type="number" min="1" max="28" value={form.monthly_due_day}
+                    onChange={(event) => updateForm({ monthly_due_day: event.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="program-billing-start">Mulai tagihan</Label>
+                  <Input id="program-billing-start" type="date" value={form.billing_start_date}
+                    onChange={(event) => updateForm({ billing_start_date: event.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="program-upfront-installments">Tenor default</Label>
                   <Input id="program-upfront-installments" type="number" min="1" value={form.upfront_installments}
                     onChange={(event) => updateForm({ upfront_installments: event.target.value })} />
-                  <p className="text-xs text-muted-foreground">Total = Biaya; full bila tenor 1. Pecah rata, sisa pembulatan di cicilan terakhir. Tanpa denda, tanpa pro-rata.</p>
+                  <p className="text-xs text-muted-foreground">Default tenor; pilihan final di Keloma Siswa saat registrasi.</p>
                 </div>
-              )}
+              </>
               <div className="space-y-2 md:col-span-2">
                 <Label>Mata pelajaran paket (multi-mapel)</Label>
                 <div className="max-h-32 overflow-y-auto rounded-md border p-2 text-sm">
