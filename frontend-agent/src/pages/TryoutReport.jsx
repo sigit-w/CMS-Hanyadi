@@ -15,6 +15,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Pagination } from '@/components/ui/pagination';
+import { Input } from '@/components/ui/input';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { usePagination } from '../hooks/usePagination.js';
 
 function displayDate(value) {
@@ -31,6 +33,103 @@ function displayDateTime(value) {
 
 function tryoutLabel(session) {
   return session.event_name || session.name || '—';
+}
+
+function sessionLabel(session) {
+  if (session.event_name && session.name && session.event_name !== session.name) {
+    return `${session.event_name} — ${session.name}`;
+  }
+  return tryoutLabel(session);
+}
+
+function scoreTextClass(score) {
+  if (score >= 80) return 'text-emerald-700';
+  if (score >= 60) return 'text-amber-700';
+  return 'text-rose-700';
+}
+
+function scoreBarClass(score) {
+  if (score >= 80) return 'bg-emerald-500';
+  if (score >= 60) return 'bg-amber-500';
+  return 'bg-rose-500';
+}
+
+function formatDuration(startedAt, submittedAt) {
+  if (!startedAt || !submittedAt) return '—';
+  const minutes = Math.round((new Date(submittedAt) - new Date(startedAt)) / 60000);
+  if (!Number.isFinite(minutes) || minutes < 0) return '—';
+  if (minutes < 60) return `${minutes} mnt`;
+  return `${Math.floor(minutes / 60)} jam ${minutes % 60} mnt`;
+}
+
+function buildMergedRows(session) {
+  const byKey = new Map();
+  const ensure = (key, participant) => {
+    const id = String(key);
+    if (!byKey.has(id)) {
+      byKey.set(id, {
+        key: id,
+        participant: participant || `#${key}`,
+        sekolah: '',
+        kelas: null,
+        mapels: [],
+        correct: 0,
+        total: 0,
+        attempt: null,
+        violationCount: 0
+      });
+    }
+    return byKey.get(id);
+  };
+  for (const row of session.rows) {
+    const entry = ensure(row.user_id, row.participant);
+    entry.sekolah = row.sekolah || entry.sekolah;
+    entry.kelas = row.kelas ?? entry.kelas;
+    entry.mapels.push({
+      mapel: row.mapel,
+      total: Number(row.total ?? 0),
+      correct: Number(row.correct ?? 0),
+      wrong: Number(row.wrong ?? 0),
+      score: Number(row.score ?? 0)
+    });
+    entry.correct += Number(row.correct ?? 0);
+    entry.total += Number(row.total ?? 0);
+  }
+  for (const att of session.attempts) {
+    const entry = ensure(att.participant_id, att.participant);
+    entry.attempt = att;
+    entry.sekolah = att.sekolah || entry.sekolah;
+    entry.kelas = att.kelas ?? entry.kelas;
+  }
+  for (const violation of session.violations) {
+    const entry = byKey.get(String(violation.participant_id));
+    if (entry) entry.violationCount += 1;
+  }
+  for (const entry of byKey.values()) {
+    if (entry.violationCount === 0 && entry.attempt) {
+      entry.violationCount = Number(entry.attempt.violation_count ?? 0);
+    }
+    entry.score = entry.attempt
+      ? Number(entry.attempt.score ?? 0)
+      : entry.total > 0
+        ? (entry.correct / entry.total) * 100
+        : 0;
+  }
+  return [...byKey.values()];
+}
+
+function scoreBuckets(merged) {
+  const buckets = [
+    { label: '80–100', min: 80, max: 100, count: 0, barClass: 'bg-emerald-500' },
+    { label: '60–79', min: 60, max: 79.99, count: 0, barClass: 'bg-amber-500' },
+    { label: '40–59', min: 40, max: 59.99, count: 0, barClass: 'bg-rose-400' },
+    { label: '0–39', min: 0, max: 39.99, count: 0, barClass: 'bg-rose-600' }
+  ];
+  for (const entry of merged) {
+    const bucket = buckets.find((b) => entry.score >= b.min && entry.score <= b.max);
+    if (bucket) bucket.count += 1;
+  }
+  return buckets;
 }
 
 function uniqueTryouts(sessions) {
@@ -61,6 +160,10 @@ export default function TryoutReport() {
   const [error, setError] = useToastedState('error');
   const [downloading, setDownloading] = useState(false);
   const [openViolations, setOpenViolations] = useState({});
+  const [participantSearch, setParticipantSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortMode, setSortMode] = useState('score');
+  const [collapsedSessions, setCollapsedSessions] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -136,12 +239,12 @@ export default function TryoutReport() {
   const sessionOptions = useMemo(() => {
     const options = filterSessions.map((session) => ({
       value: session.id,
-      label: tryoutLabel(session)
+      label: sessionLabel(session)
     }));
     const selected = filterSessions.find((session) => session.id === selectedSessionId)
       ?? reportSessions.find((session) => session.id === selectedSessionId);
     if (selected && !options.some((option) => option.value === selected.id)) {
-      options.unshift({ value: selected.id, label: tryoutLabel(selected) });
+      options.unshift({ value: selected.id, label: sessionLabel(selected) });
     }
     return options;
   }, [filterSessions, reportSessions, selectedSessionId]);
@@ -209,6 +312,35 @@ export default function TryoutReport() {
               Cari/Filter
             </Button>
           </div>
+          <div className="mt-4 grid gap-4 border-t pt-4 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="tryout-report-participant">Cari peserta</Label>
+              <Input
+                id="tryout-report-participant"
+                value={participantSearch}
+                onChange={(event) => setParticipantSearch(event.target.value)}
+                placeholder="Nama atau sekolah peserta"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tryout-report-status">Status CBT</Label>
+              <SelectNative id="tryout-report-status" value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value="all">Semua status</option>
+                <option value="submitted">Sudah submit</option>
+                <option value="pending">Belum selesai</option>
+                <option value="violations">Ada pelanggaran</option>
+              </SelectNative>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tryout-report-sort">Urutkan peserta</Label>
+              <SelectNative id="tryout-report-sort" value={sortMode}
+                onChange={(event) => setSortMode(event.target.value)}>
+                <option value="score">Skor tertinggi</option>
+                <option value="name">Nama A–Z</option>
+              </SelectNative>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -242,80 +374,142 @@ export default function TryoutReport() {
         </Card>
       )}
 
-      {pagedSessions.map((session) => (
+      {pagedSessions.map((session, sessionIndex) => {
+        const merged = buildMergedRows(session);
+        const isCollapsed = collapsedSessions[session.id] ?? sessionIndex !== 0;
+        const scores = merged.map((entry) => entry.score);
+        const avgScore = scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : 0;
+        const maxScore = scores.length ? Math.max(...scores) : 0;
+        const minScore = scores.length ? Math.min(...scores) : 0;
+        const rankByKey = new Map(
+          [...merged]
+            .sort((a, b) => b.score - a.score || a.participant.localeCompare(b.participant, 'id-ID'))
+            .map((entry, index) => [entry.key, index + 1])
+        );
+        const needle = participantSearch.trim().toLowerCase();
+        const visible = merged.filter((entry) => {
+          const matchesSearch = !needle
+            || entry.participant.toLowerCase().includes(needle)
+            || (entry.sekolah || '').toLowerCase().includes(needle);
+          if (!matchesSearch) return false;
+          if (statusFilter === 'submitted') return entry.attempt?.status === 'submitted';
+          if (statusFilter === 'pending') return entry.attempt?.status !== 'submitted';
+          if (statusFilter === 'violations') return entry.violationCount > 0;
+          return true;
+        });
+        const displayed = [...visible].sort((a, b) => (sortMode === 'name'
+          ? a.participant.localeCompare(b.participant, 'id-ID')
+          : b.score - a.score || a.participant.localeCompare(b.participant, 'id-ID')));
+        const buckets = scoreBuckets(merged);
+        const maxBucket = Math.max(1, ...buckets.map((bucket) => bucket.count));
+
+        return (
         <Card key={session.id}>
-          <CardHeader className="flex-row items-center gap-2 space-y-0">
-            <CardTitle className="text-base">{session.name}</CardTitle>
-            <Badge variant="secondary">{displayDate(session.session_date)}</Badge>
+          <CardHeader className="flex-row items-start gap-2 space-y-0">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base">{session.name}</CardTitle>
+                <Badge variant="secondary">{displayDate(session.session_date)}</Badge>
+                {session.violations.length > 0 && (
+                  <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100">{session.violations.length} pelanggaran</Badge>
+                )}
+              </div>
+              {merged.length > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {merged.length} peserta • rata-rata {avgScore.toFixed(1)} • tertinggi {maxScore.toFixed(1)} • terendah {minScore.toFixed(1)}
+                </p>
+              )}
+            </div>
+            <Button type="button" variant="outline" size="sm"
+              onClick={() => setCollapsedSessions((current) => ({ ...current, [session.id]: !isCollapsed }))}>
+              {isCollapsed ? 'Detail' : 'Tutup'}
+              {isCollapsed ? <ChevronDown className="ml-1 h-4 w-4" /> : <ChevronUp className="ml-1 h-4 w-4" />}
+            </Button>
           </CardHeader>
+          {!isCollapsed && (
           <CardContent>
-            {session.rows.length === 0 && session.attempts.length === 0 ? (
+            {merged.length === 0 ? (
               <p className="text-sm text-muted-foreground">Belum ada jawaban pada sesi ini.</p>
             ) : (
               <div className="space-y-5">
-                {session.rows.length > 0 && (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Nama</TableHead>
-                        <TableHead>Sekolah</TableHead>
-                        <TableHead>Mapel</TableHead>
-                        <TableHead>Jumlah Soal</TableHead>
-                        <TableHead>Benar</TableHead>
-                        <TableHead>Salah</TableHead>
-                        <TableHead>Nilai</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {session.rows.map((row) => (
-                        <TableRow key={`${row.user_id}-${row.mapel_id}`}>
-                          <TableCell>{row.participant}</TableCell>
-                          <TableCell>{row.sekolah || '—'}</TableCell>
-                          <TableCell>{row.mapel}</TableCell>
-                          <TableCell>{row.total ?? 0}</TableCell>
-                          <TableCell>{row.correct}</TableCell>
-                          <TableCell>{row.wrong}</TableCell>
-                          <TableCell><strong>{Number(row.score ?? 0).toFixed(1)}</strong></TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-                {session.attempts.length > 0 && (
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold">Attempt CBT</h3>
+                <div className="rounded-md border bg-muted/20 p-3">
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">Distribusi skor peserta</p>
+                  <div className="space-y-1.5">
+                    {buckets.map((bucket) => (
+                      <div key={bucket.label} className="flex items-center gap-2 text-xs">
+                        <span className="w-14 shrink-0 text-muted-foreground">{bucket.label}</span>
+                        <div className="h-3 flex-1 overflow-hidden rounded bg-muted">
+                          <div className={`h-full ${bucket.barClass}`} style={{ width: `${(bucket.count / maxBucket) * 100}%` }} />
+                        </div>
+                        <span className="w-8 text-right font-medium">{bucket.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {displayed.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Tidak ada peserta yang cocok dengan filter.</p>
+                ) : (
+                  <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
                         <TableRow>
+                          <TableHead>#</TableHead>
                           <TableHead>Peserta</TableHead>
+                          <TableHead>Mapel • Benar/Salah</TableHead>
+                          <TableHead>Nilai</TableHead>
                           <TableHead>Status</TableHead>
-                          <TableHead>Mulai</TableHead>
-                          <TableHead>Deadline</TableHead>
-                          <TableHead>Selesai</TableHead>
-                          <TableHead>Benar</TableHead>
-                          <TableHead>Skor</TableHead>
+                          <TableHead>Durasi</TableHead>
                           <TableHead>Pelanggaran</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {session.attempts.map((row) => (
-                          <TableRow key={row.attempt_id}>
-                            <TableCell>{row.participant ?? `#${row.participant_id}`}</TableCell>
+                        {displayed.map((entry) => (
+                          <TableRow key={entry.key}>
+                            <TableCell>{rankByKey.get(entry.key)}</TableCell>
                             <TableCell>
-                              <Badge variant={row.status === 'submitted' ? 'default' : 'secondary'}>{row.status}</Badge>
+                              <div className="font-medium">{entry.participant}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {[entry.sekolah || '—', entry.kelas != null ? `Kelas ${entry.kelas}` : null].filter(Boolean).join(' • ')}
+                              </div>
                             </TableCell>
-                            <TableCell>{displayDateTime(row.started_at)}</TableCell>
-                            <TableCell>{displayDateTime(row.deadline_at)}</TableCell>
-                            <TableCell>{displayDateTime(row.submitted_at)}</TableCell>
-                            <TableCell>{row.correct_count}/{row.question_count}</TableCell>
-                            <TableCell><strong>{Number(row.score ?? 0).toFixed(1)}</strong></TableCell>
-                            <TableCell>{row.violation_count}</TableCell>
+                            <TableCell>
+                              {entry.mapels.length > 0 ? entry.mapels.map((m) => (
+                                <div key={m.mapel} className="whitespace-nowrap text-xs">{m.mapel}: {m.correct}/{m.total} benar</div>
+                              )) : '—'}
+                            </TableCell>
+                            <TableCell>
+                              <strong className={scoreTextClass(entry.score)}>{entry.score.toFixed(1)}</strong>
+                              <div className="mt-1 h-1.5 w-16 overflow-hidden rounded bg-muted">
+                                <div className={`h-full ${scoreBarClass(entry.score)}`} style={{ width: `${Math.min(100, Math.max(0, entry.score))}%` }} />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              {entry.attempt ? (
+                                <Badge variant={entry.attempt.status === 'submitted' ? 'default' : 'secondary'}>{entry.attempt.status}</Badge>
+                              ) : <span className="text-muted-foreground">—</span>}
+                            </TableCell>
+                            <TableCell
+                              className="whitespace-nowrap"
+                              title={entry.attempt ? `Mulai ${displayDateTime(entry.attempt.started_at)} • Deadline ${displayDateTime(entry.attempt.deadline_at)} • Selesai ${displayDateTime(entry.attempt.submitted_at)}` : undefined}
+                            >
+                              {entry.attempt ? formatDuration(entry.attempt.started_at, entry.attempt.submitted_at) : '—'}
+                            </TableCell>
+                            <TableCell>
+                              {entry.violationCount > 0 ? (
+                                <button type="button" className="font-semibold text-rose-700 hover:underline"
+                                  onClick={() => setOpenViolations((current) => ({ ...current, [session.id]: true }))}>
+                                  {entry.violationCount}
+                                </button>
+                              ) : <span className="text-muted-foreground">0</span>}
+                            </TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
                   </div>
                 )}
+
                 {session.violations.length > 0 && (
                   <div>
                     <div className="mb-2 flex justify-end">
@@ -353,8 +547,10 @@ export default function TryoutReport() {
               </div>
             )}
           </CardContent>
+          )}
         </Card>
-      ))}
+        );
+      })}
       <Pagination {...pagination} />
     </>
   );

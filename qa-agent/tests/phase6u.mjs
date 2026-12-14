@@ -477,10 +477,10 @@ test('Q6U-07 baris laporan memakai tujuh kolom sesuai urutan pemilik', async () 
   const summaryBlock = blocks.find((block) => block.includes('<TableHead>Nilai</TableHead>'));
   assert.ok(summaryBlock, 'Header tabel ringkasan tidak ditemukan');
   assert.deepEqual([...summaryBlock.matchAll(/<TableHead>(.*?)<\/TableHead>/g)].map((match) => match[1]), [
-    'Nama', 'Sekolah', 'Mapel', 'Jumlah Soal', 'Benar', 'Salah', 'Nilai'
+    '#', 'Peserta', 'Mapel • Benar/Salah', 'Nilai', 'Status', 'Durasi', 'Pelanggaran'
   ]);
-  assert.match(source, /\{row\.total \?\? 0\}/);
-  assert.match(source, /\{Number\(row\.score \?\? 0\)\.toFixed\(1\)\}/);
+  assert.match(source, /\{m\.correct\}\/\{m\.total\}/);
+  assert.match(source, /\{entry\.score\.toFixed\(1\)\}/);
 });
 
 test('Q6U-08 ekspor XLSX terbaca dan memuat peserta tanpa submission tanpa kunci jawaban', async () => {
