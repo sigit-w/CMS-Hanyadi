@@ -179,9 +179,13 @@ Catatan: siswa yang di sini adalah peserta didik bimbel. Pendaftar tryout mandir
 
 ### 4.7 Sesi & Jadwal (`#/bimbel/sesi-dan-jadwal`)
 
-- Buat sesi: program, tutor, ruang, tanggal, jam mulai–selesai, dan siswa peserta. Sistem memeriksa konflik jadwal (tutor/ruang/siswa) dan kapasitas ruang.
-- Daftar sesi dapat diubah statusnya (mis. terlaksana/batal) dan diisi **absensinya** per siswa.
-- Payout tutor hanya menghitung sesi yang berstatus terlaksana.
+Ada dua hal berbeda yang sama-sama disebut "sesi": **template jadwal mingguan** yang didefinisikan di Program Belajar (mis. "Senin 08:00–10:00, Ruang A") dan **sesi aktual** (pertemuan nyata pada tanggal tertentu) yang dikelola di halaman ini.
+
+- **Buat sesi manual**: pilih program, tutor, ruang, tanggal, dan jam. Bila program memiliki template, pilih **Template Jadwal** — jam dan ruang terisi otomatis dari template. Daftar siswa otomatis terisi dari enrollment aktif program tersebut (tetap dapat diubah), dan tutor terakhir pada program yang sama ditawarkan sebagai isian awal. Sistem memeriksa konflik jadwal (tutor/ruang/siswa) dan kapasitas ruang; bila template dipilih, hari/jam/ruang harus sama dengan template.
+- **Generate Jadwal dari Template**: pilih program, template, tutor, ruang (opsional, mengikuti template), dan rentang tanggal. Sistem membuat semua sesi aktual yang harinya cocok dengan template dalam rentang itu — siswa otomatis dari enrollment aktif. Tanggal yang sudah ada dilewati (aman dijalankan ulang), dan konflik pada tanggal tertentu dilaporkan per tanggal tanpa membatalkan sisanya.
+- **Daftar Sesi**: ubah status sesi (mis. terlaksana/batal), isi **absensi** tutor dan siswa, hapus sesi, atau **Salin +7 hari** untuk menduplikasi sesi ke minggu berikutnya.
+- **Kalender Mingguan**: tab kalender menampilkan sesi satu minggu penuh (navigasi minggu lalu/berikutnya/hari ini) berisi jam, program, tutor, ruang, status, dan jumlah siswa. Klik sesi untuk melompat ke detail dan kehadirannya di daftar.
+- Payout tutor hanya menghitung sesi yang berstatus terlaksana; kehadiran tutor terekam per sesi.
 
 ### 4.8 Keuangan / Tagihan Paket (`#/bimbel/tagihan-paket`)
 

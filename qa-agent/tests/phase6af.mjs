@@ -613,6 +613,43 @@ test('QA6AF-14 room schedule fit + availability', async () => {
   assert.equal(badAvailability.status, 400);
 });
 
+test('QA6AF-16 generate sesi dari template jadwal, kalender, dan duplikat', async () => {
+  const detail = await api(`/program-belajar/${programId}`);
+  assert.equal(detail.status, 200, JSON.stringify(detail.body));
+  const program = detail.body.data.program;
+  const schedules = [...(program.schedules ?? []), ...(program.sessions ?? []).flatMap((s) => s.schedules ?? [])];
+  assert.ok(schedules.length >= 1, JSON.stringify(program));
+  const scheduleId = schedules[0].id;
+
+  const bigRoom = await api('/bimbel/rooms', {
+    method: 'POST',
+    body: { name: `QA6AF-Gen ${suffix}`, capacity: 10 }
+  });
+  assert.equal(bigRoom.status, 201, JSON.stringify(bigRoom.body));
+  const genBody = {
+    program_id: programId, schedule_id: scheduleId, tutor_id: tutorId, room_id: bigRoom.body.data.room.id,
+    start_date: '2026-12-28', end_date: '2027-01-11'
+  };
+  const gen = await api('/bimbel/sessions/generate', { method: 'POST', body: genBody });
+  assert.equal(gen.status, 201, JSON.stringify(gen.body));
+  const first = gen.body.data;
+  assert.ok(first.created >= 1, JSON.stringify(first));
+  assert.equal(first.created + first.skipped_existing.length + first.skipped_conflicts.length, 3);
+
+  const again = await api('/bimbel/sessions/generate', { method: 'POST', body: genBody });
+  assert.equal(again.status, 201, JSON.stringify(again.body));
+  assert.equal(again.body.data.created, 0);
+  assert.ok(again.body.data.skipped_existing.length >= first.created);
+
+  const cal = await api(`/bimbel/sessions/calendar?program_id=${programId}&from=2026-12-28&to=2027-01-11`);
+  assert.equal(cal.status, 200, JSON.stringify(cal.body));
+  assert.ok(cal.body.data.sessions.some((s) => String(s.id) === String(first.session_ids[0])));
+
+  const dup = await api(`/bimbel/sessions/${first.session_ids[0]}/duplicate`, { method: 'POST', body: { date: '2027-02-01' } });
+  assert.equal(dup.status, 201, JSON.stringify(dup.body));
+  assert.notEqual(String(dup.body.data.session.id), String(first.session_ids[0]));
+});
+
 test('QA6AF-15 OpenAPI parse + route parity Bimbel', async () => {
   const output = execFileSync('python3', [path.join(repoRoot, 'scripts/check-openapi-bimbel.py')], {
     cwd: repoRoot, encoding: 'utf8'

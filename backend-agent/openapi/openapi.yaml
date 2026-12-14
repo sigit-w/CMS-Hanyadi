@@ -3016,6 +3016,126 @@ paths:
           description: Memerlukan bimbel_schedule.manage
         '409':
           description: Konflik pengajar/siswa/ruang atau overbooking kapasitas
+  /api/v1/bimbel/sessions/generate:
+    post:
+      summary: Generate sesi aktual dari template jadwal mingguan paket untuk rentang tanggal (idempotent)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - program_id
+              - schedule_id
+              - tutor_id
+              - start_date
+              - end_date
+              properties:
+                program_id:
+                  type: integer
+                schedule_id:
+                  type: integer
+                  description: Template program_belajar_schedules; hari/jam/ruang diambil darinya (room_id body menimpa bila diisi).
+                tutor_id:
+                  type: integer
+                room_id:
+                  type: integer
+                start_date:
+                  type: string
+                  format: date
+                end_date:
+                  type: string
+                  format: date
+                status:
+                  type: string
+                  default: scheduled
+                siswa_ids:
+                  type: array
+                  items:
+                    type: integer
+                  description: Bila kosong, memakai siswa enrollment aktif program.
+                notes:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Ringkasan created, session_ids, skipped_existing, skipped_conflicts (per tanggal)
+        '403':
+          description: Memerlukan bimbel_schedule.create / bimbel_schedule.manage
+        '409':
+          description: Konflik dikumpulkan per tanggal pada skipped_conflicts, bukan gagal total
+        '422':
+          description: Template tak cocok, rentang tanggal salah, atau tidak ada siswa
+  /api/v1/bimbel/sessions/calendar:
+    get:
+      summary: Daftar sesi untuk tampilan kalender (rentang tanggal + filter program/tutor/ruang)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: program_id
+        in: query
+        schema:
+          type: integer
+      - name: tutor_id
+        in: query
+        schema:
+          type: integer
+      - name: room_id
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: sessions[] berisi program_name, tutor_name, room_name, student_count
+        '403':
+          description: Memerlukan bimbel_schedule.read / bimbel_schedule.manage
+  /api/v1/bimbel/sessions/{id}/duplicate:
+    post:
+      summary: Duplikat sesi ke tanggal lain (default +7 hari) dengan tutor/ruang/siswa yang sama
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date:
+                  type: string
+                  format: date
+                  description: Tanggal tujuan; default 7 hari setelah sesi sumber.
+                status:
+                  type: string
+                  default: scheduled
+      responses:
+        '201':
+          description: Sesi baru hasil duplikat
+        '403':
+          description: Memerlukan bimbel_schedule.create / bimbel_schedule.manage
+        '404':
+          description: Sesi sumber tidak ditemukan
+        '409':
+          description: Konflik jadwal/ruang/kapasitas pada tanggal tujuan
   /api/v1/bimbel/sessions/{id}:
     parameters:
     - name: id

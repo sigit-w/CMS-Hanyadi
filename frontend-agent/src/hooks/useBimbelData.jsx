@@ -62,6 +62,6 @@ export function useBimbelData(invoiceStatus = 'unpaid') {
 
   return {
     tutors, rooms, programs, siswa, enrollments, sessions, invoices, counts, payouts,
-    error, notice, saving, load, run, siswaName, tutorName, roomName, programName
+    error, setError, notice, setNotice, saving, load, run, siswaName, tutorName, roomName, programName
   };
 }

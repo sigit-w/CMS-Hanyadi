@@ -337,6 +337,12 @@ export const getBimbelSessions = (params) => request(withQuery('/bimbel/sessions
 export const getBimbelSession = (id) => request(`/bimbel/sessions/${id}`);
 export const createBimbelSession = (payload) =>
   request('/bimbel/sessions', { method: 'POST', body: JSON.stringify(payload) });
+export const generateBimbelSessions = (payload) =>
+  request('/bimbel/sessions/generate', { method: 'POST', body: JSON.stringify(payload) });
+export const duplicateBimbelSession = (id, payload) =>
+  request(`/bimbel/sessions/${id}/duplicate`, { method: 'POST', body: JSON.stringify(payload ?? {}) });
+export const getBimbelSessionCalendar = (params) =>
+  request(withQuery('/bimbel/sessions/calendar', params ?? {}));
 export const updateBimbelSession = (id, payload) =>
   request(`/bimbel/sessions/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
 export const deleteBimbelSession = (id) => request(`/bimbel/sessions/${id}`, { method: 'DELETE' });

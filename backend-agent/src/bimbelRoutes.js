@@ -637,6 +637,30 @@ bimbelRouter.get('/bimbel/sessions', readSchedule, asyncHandler(async (req, res)
   res.json({ ok: true, data: { sessions: rows }, meta: nowMeta() });
 }));
 
+bimbelRouter.get('/bimbel/sessions/calendar', readSchedule, asyncHandler(async (req, res) => {
+  const params = [];
+  let where = 'WHERE 1=1';
+  if (req.query.from) { params.push(requireDate(req.query.from, 'from')); where += ` AND s.session_date >= $${params.length}::date`; }
+  if (req.query.to) { params.push(requireDate(req.query.to, 'to')); where += ` AND s.session_date <= $${params.length}::date`; }
+  if (req.query.program_id) { params.push(parseId(String(req.query.program_id))); where += ` AND s.program_id=$${params.length}`; }
+  if (req.query.tutor_id) { params.push(parseId(String(req.query.tutor_id))); where += ` AND s.tutor_id=$${params.length}`; }
+  if (req.query.room_id) { params.push(parseId(String(req.query.room_id))); where += ` AND s.room_id=$${params.length}`; }
+  const { rows } = await query(
+    `SELECT s.id, s.session_date::text AS session_date, s.start_time::text AS start_time, s.end_time::text AS end_time,
+            s.program_id, p.name AS program_name, s.tutor_id, t.name AS tutor_name,
+            s.room_id, r.name AS room_name, s.schedule_id, s.status, s.notes,
+            (SELECT count(*)::int FROM bimbel_session_students ss WHERE ss.session_id = s.id) AS student_count
+       FROM bimbel_sessions s
+       JOIN program_belajar p ON p.id = s.program_id
+       JOIN tutors t ON t.id = s.tutor_id
+       JOIN rooms r ON r.id = s.room_id
+      ${where}
+      ORDER BY s.session_date, s.start_time, s.id`,
+    params
+  );
+  res.json({ ok: true, data: { sessions: rows }, meta: nowMeta() });
+}));
+
 bimbelRouter.get('/bimbel/sessions/:id', readSchedule, asyncHandler(async (req, res) => {
   const session = await loadSession(null, parseId(req.params.id));
   if (!session) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
@@ -646,6 +670,130 @@ bimbelRouter.get('/bimbel/sessions/:id', readSchedule, asyncHandler(async (req, 
 bimbelRouter.post('/bimbel/sessions', createSchedule, asyncHandler(async (req, res) => {
   const p = sessionPayload(req.body ?? {});
   const session = await withTransaction(async (client) => {
+    await validateScheduleTemplate(client, p);
+    await checkConflicts(client, p);
+    const { rows } = await client.query(
+      `INSERT INTO bimbel_sessions (program_id, tutor_id, room_id, schedule_id, session_date, start_time, end_time, status, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [p.programId, p.tutorId, p.roomId, p.scheduleId, p.date, p.startTime, p.endTime, p.status, p.notes]
+    );
+    const id = rows[0].id;
+    for (const siswaId of p.siswaIds) {
+      await client.query('INSERT INTO bimbel_session_students (session_id, siswa_id) VALUES ($1,$2)', [id, siswaId]);
+    }
+    return loadSession(client, id);
+  });
+  res.status(201).json({ ok: true, data: { session }, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/sessions/generate', createSchedule, asyncHandler(async (req, res) => {
+  const body = req.body ?? {};
+  const programId = parseId(String(body.program_id ?? ''), 'program_id');
+  const scheduleId = parseId(String(body.schedule_id ?? ''), 'schedule_id');
+  const tutorId = parseId(String(body.tutor_id ?? ''), 'tutor_id');
+  const startDate = requireDate(body.start_date, 'start_date');
+  const endDate = requireDate(body.end_date, 'end_date');
+  if (endDate < startDate) {
+    throw new ApiError('VALIDATION_ERROR', 'end_date harus setelah start_date', 422);
+  }
+  const status = body.status ?? 'scheduled';
+  if (!SESSION_STATUSES.includes(status)) {
+    throw new ApiError('VALIDATION_ERROR', 'status sesi tidak valid', 422);
+  }
+  const result = await withTransaction(async (client) => {
+    const { rows: tplRows } = await client.query(
+      `SELECT id, program_id, day, to_char(start_time, 'HH24:MI') AS start_time,
+              to_char(end_time, 'HH24:MI') AS end_time, room_id
+         FROM program_belajar_schedules WHERE id = $1`,
+      [scheduleId]
+    );
+    const tpl = tplRows[0];
+    if (!tpl || Number(tpl.program_id) !== programId) {
+      throw new ApiError('VALIDATION_ERROR', 'schedule_id bukan jadwal recurring paket ini', 422);
+    }
+    const roomId = body.room_id ? parseId(String(body.room_id)) : tpl.room_id;
+    if (!roomId) {
+      throw new ApiError('VALIDATION_ERROR', 'room_id wajib diisi bila template tidak memiliki ruang', 422);
+    }
+    let siswaIds;
+    if (Array.isArray(body.siswa_ids) && body.siswa_ids.length) {
+      siswaIds = [...new Set(body.siswa_ids.map((v) => parseId(String(v))))];
+    } else {
+      const { rows } = await client.query(
+        `SELECT DISTINCT siswa_id FROM bimbel_enrollments WHERE program_id = $1 AND status = 'active' ORDER BY siswa_id`,
+        [programId]
+      );
+      siswaIds = rows.map((r) => r.siswa_id);
+    }
+    if (!siswaIds.length) {
+      throw new ApiError('VALIDATION_ERROR', 'Tidak ada siswa aktif pada paket ini; isi siswa_ids secara eksplisit', 422);
+    }
+    const notes = optionalText(body.notes, 1000);
+    const created = [];
+    const skippedExisting = [];
+    const skippedConflicts = [];
+    for (let date = startDate; date <= endDate; date = addDaysISO(date, 1)) {
+      if (weekdayName(date) !== tpl.day) continue;
+      const exists = await client.query(
+        'SELECT id FROM bimbel_sessions WHERE schedule_id = $1 AND session_date = $2::date',
+        [scheduleId, date]
+      );
+      if (exists.rows[0]) { skippedExisting.push(date); continue; }
+      const p = {
+        scheduleId, programId, tutorId, roomId: Number(roomId), date,
+        startTime: tpl.start_time, endTime: tpl.end_time, status, siswaIds,
+        sessionId: null, notes
+      };
+      try {
+        await validateScheduleTemplate(client, p);
+        await checkConflicts(client, p);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          skippedConflicts.push({ date, message: error.message });
+          continue;
+        }
+        throw error;
+      }
+      const { rows } = await client.query(
+        `INSERT INTO bimbel_sessions (program_id, tutor_id, room_id, schedule_id, session_date, start_time, end_time, status, notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [programId, tutorId, roomId, scheduleId, date, tpl.start_time, tpl.end_time, status, notes]
+      );
+      const id = rows[0].id;
+      for (const siswaId of siswaIds) {
+        await client.query('INSERT INTO bimbel_session_students (session_id, siswa_id) VALUES ($1,$2)', [id, siswaId]);
+      }
+      created.push(id);
+    }
+    return { created: created.length, session_ids: created, skipped_existing: skippedExisting, skipped_conflicts: skippedConflicts };
+  });
+  res.status(201).json({ ok: true, data: result, meta: nowMeta() });
+}));
+
+bimbelRouter.post('/bimbel/sessions/:id/duplicate', createSchedule, asyncHandler(async (req, res) => {
+  const sourceId = parseId(req.params.id);
+  const session = await withTransaction(async (client) => {
+    const src = await loadSession(client, sourceId);
+    if (!src) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
+    const newDate = req.body?.date
+      ? requireDate(req.body.date, 'date')
+      : addDaysISO(String(src.session_date).slice(0, 10), 7);
+    const p = {
+      scheduleId: src.schedule_id ?? null,
+      programId: src.program_id,
+      tutorId: src.tutor_id,
+      roomId: src.room_id,
+      date: newDate,
+      startTime: String(src.start_time).slice(0, 5),
+      endTime: String(src.end_time).slice(0, 5),
+      status: req.body?.status ?? 'scheduled',
+      siswaIds: src.siswa_ids ?? [],
+      sessionId: null,
+      notes: src.notes ?? null
+    };
+    if (!p.siswaIds.length) {
+      throw new ApiError('VALIDATION_ERROR', 'Sesi sumber tidak memiliki siswa', 422);
+    }
     await validateScheduleTemplate(client, p);
     await checkConflicts(client, p);
     const { rows } = await client.query(
