@@ -450,7 +450,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
                           </p>
                         )}
                       </div>
-                      {can('questions.write') && (
+                      {can('questions.delete') && (
                         <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground hover:text-destructive"
                           disabled={deletingId === question.id}
                           onClick={(event) => { event.stopPropagation(); handleDelete(question); }}
@@ -482,7 +482,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
 
         {detail && !detailLoading && !editing && (
           <div className="space-y-5">
-            {can('questions.write') && (
+            {can('questions.update') && (
               <div className="flex justify-end">
                 <Button variant="outline" size="sm" onClick={() => {
                   setEditForm(toEditForm(detail));
@@ -698,7 +698,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
   );
 
   const tabs = [];
-  if (can('questions.write')) {
+  if (can('questions.create')) {
     tabs.push({ value: 'create', label: 'Buat Soal', content: <QuestionInput onCreated={onDraftCreated} /> });
   }
   tabs.push({ value: 'list', label: 'Daftar Soal', content: listContent });

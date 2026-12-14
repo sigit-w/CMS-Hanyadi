@@ -50,15 +50,15 @@ const NAV_GROUPS = [
     items: [
       { path: '/questions', hash: '#/questions', label: 'Daftar & Buat Soal', permission: 'questions.read', icon: LayoutDashboard },
       { path: '/questions/need-review', hash: '#/questions/need-review', label: 'Need Review', permission: 'questions.review', icon: ClipboardList },
-      { path: '/question-sheets', hash: '#/question-sheets', label: 'Lembar Soal', permission: 'question_sheets.manage', icon: FileText }
+      { path: '/question-sheets', hash: '#/question-sheets', label: 'Lembar Soal', permission: 'question_sheets.read', icon: FileText }
     ]
   },
   {
     key: 'manajemen-tryout',
     label: 'Manajemen Tryout',
     items: [
-      { path: '/tryouts', hash: '#/tryouts', label: 'Buat/Daftar Tryout', permission: 'tryouts.manage', icon: ClipboardList },
-      { path: '/tryouts/peserta-umum', hash: '#/tryouts/peserta-umum', label: 'Peserta Umum', permission: 'tryouts.manage', icon: Users },
+      { path: '/tryouts', hash: '#/tryouts', label: 'Buat/Daftar Tryout', permission: 'tryouts.read', icon: ClipboardList },
+      { path: '/tryouts/peserta-umum', hash: '#/tryouts/peserta-umum', label: 'Peserta Umum', permission: 'tryouts.read', icon: Users },
       { path: '/reports/tryout', hash: '#/reports/tryout', label: 'Laporan Tryout', permission: 'tryout_reports.read', icon: BarChart3 },
       { path: '/reports/student-progress', hash: '#/reports/student-progress', label: 'Progres Siswa', permission: 'tryout_reports.read', icon: TrendingUp }
     ]
@@ -67,30 +67,30 @@ const NAV_GROUPS = [
     key: 'manajemen-bimbel',
     label: 'Manajemen Bimbel',
     items: [
-      { path: '/bimbel/siswa', hash: '#/bimbel/siswa', label: 'Kelola Siswa', permission: 'tryouts.manage', icon: Users },
-      { path: '/bimbel/program-belajar', hash: '#/bimbel/program-belajar', label: 'Kelola Program Belajar', permission: 'program_belajar.manage', icon: GraduationCap },
-      { path: '/bimbel/biaya-mapel', hash: '#/bimbel/biaya-mapel', label: 'Biaya Mapel', permission: 'mapels.manage', icon: BookOpen },
-      { path: '/bimbel/tutor', hash: '#/bimbel/tutor', label: 'Tutor / Pengajar', permission: 'bimbel_tutor.manage', icon: GraduationCap },
-      { path: '/bimbel/ruang-kelas', hash: '#/bimbel/ruang-kelas', label: 'Ruang Kelas', permission: 'bimbel_room.manage', icon: GraduationCap },
-      { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Keuangan', permission: 'bimbel_billing.manage', icon: GraduationCap },
-      { path: '/bimbel/sesi-dan-jadwal', hash: '#/bimbel/sesi-dan-jadwal', label: 'Sesi & Jadwal', permission: 'bimbel_schedule.manage', icon: GraduationCap },
-      { path: '/bimbel/fee-payout-pengajar', hash: '#/bimbel/fee-payout-pengajar', label: 'Fee & Payout Pengajar', permission: 'bimbel_payout.manage', icon: GraduationCap }
+      { path: '/bimbel/siswa', hash: '#/bimbel/siswa', label: 'Kelola Siswa', permission: 'participants.read', icon: Users },
+      { path: '/bimbel/program-belajar', hash: '#/bimbel/program-belajar', label: 'Kelola Program Belajar', permission: 'program_belajar.read', icon: GraduationCap },
+      { path: '/bimbel/biaya-mapel', hash: '#/bimbel/biaya-mapel', label: 'Biaya Mapel', permission: 'mapels.read', icon: BookOpen },
+      { path: '/bimbel/tutor', hash: '#/bimbel/tutor', label: 'Tutor / Pengajar', permission: 'bimbel_tutor.read', icon: GraduationCap },
+      { path: '/bimbel/ruang-kelas', hash: '#/bimbel/ruang-kelas', label: 'Ruang Kelas', permission: 'bimbel_room.read', icon: GraduationCap },
+      { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Keuangan', permission: 'bimbel_billing.read', icon: GraduationCap },
+      { path: '/bimbel/sesi-dan-jadwal', hash: '#/bimbel/sesi-dan-jadwal', label: 'Sesi & Jadwal', permission: 'bimbel_schedule.read', icon: GraduationCap },
+      { path: '/bimbel/fee-payout-pengajar', hash: '#/bimbel/fee-payout-pengajar', label: 'Fee & Payout Pengajar', permission: 'bimbel_payout.read', icon: GraduationCap }
     ]
   },
   {
     key: 'setting',
     label: 'Setting',
     items: [
-      { path: '/mapels', hash: '#/mapels', label: 'Pengaturan Umum', permission: 'mapels.manage', icon: BookOpen },
-      { path: '/research-query-config', hash: '#/research-query-config', label: 'Query Research Agent', permission: 'research_queries.manage', icon: Settings },
-      { path: '/roles', hash: '#/roles', label: 'Kelola Role', permission: 'roles.manage', icon: Shield },
+      { path: '/mapels', hash: '#/mapels', label: 'Pengaturan Umum', permission: 'mapels.read', icon: BookOpen },
+      { path: '/research-query-config', hash: '#/research-query-config', label: 'Query Research Agent', permission: 'research_queries.read', icon: Settings },
+      { path: '/roles', hash: '#/roles', label: 'Kelola Role', permission: 'roles.read', icon: Shield },
       { path: '/reports/system', hash: '#/reports/system', label: 'Laporan Sistem', permission: 'reports.read', icon: FileText }
     ]
   }
 ];
 
 const NAV_STANDALONE = [
-  { path: '/users/new', hash: '#/users/new', label: 'Buat User', permission: 'roles.manage', icon: Users }
+  { path: '/users/new', hash: '#/users/new', label: 'Buat User', permission: 'users.create', icon: Users }
 ];
 
 const NAV_ITEMS = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_STANDALONE];
@@ -155,7 +155,13 @@ export default function App() {
     if (redirect) window.location.hash = `#${redirect}`;
   }, [route]);
 
-  const can = (permission) => Boolean(session?.permissions?.includes(permission));
+  const can = (permission) => {
+    const perms = session?.permissions ?? [];
+    if (perms.includes(permission)) return true;
+    const [resource, op] = String(permission).split('.');
+    if (!['create', 'read', 'update', 'delete'].includes(op)) return false;
+    return perms.includes(`${resource}.manage`) || (resource === 'questions' && perms.includes('questions.write'));
+  };
 
   async function handleLogout() {
     try {

@@ -5,7 +5,7 @@ import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { generateParticipantUsername } from './identity.js';
 import { parseId, requireJenjangCode, requireMapelCode, requireMapelCodes } from './validate.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
 import { resolveJenjangId } from './questions.js';
 import {
@@ -17,7 +17,10 @@ import {
 export const tryoutRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
-const adminOnly = authorize('tryouts.manage');
+const readTryouts = authorizeAny('tryouts.read', 'tryouts.manage');
+const createTryouts = authorizeAny('tryouts.create', 'tryouts.manage');
+const updateTryouts = authorizeAny('tryouts.update', 'tryouts.manage');
+const deleteTryouts = authorizeAny('tryouts.delete', 'tryouts.manage');
 const keyExportOnly = authorize('tryout_questions.key_export');
 
 function toBool(value) {
@@ -416,7 +419,7 @@ async function resolveParticipantIds(client, rawIds) {
   return [...new Set(resolved)];
 }
 
-tryoutRouter.get('/tryouts', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.get('/tryouts', readTryouts, asyncHandler(async (req, res) => {
   const { rows } = await query(
     'SELECT id FROM tryout_events ORDER BY starts_at DESC, id DESC'
   );
@@ -432,7 +435,7 @@ tryoutRouter.get('/tryouts', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { tryouts }, meta: nowMeta() });
 }));
 
-tryoutRouter.get('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.get('/tryouts/:id', readTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const eventId = await eventIdFor(query, id);
   if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
@@ -440,7 +443,7 @@ tryoutRouter.get('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { tryout }, meta: nowMeta() });
 }));
 
-tryoutRouter.get('/tryouts/:id/sessions', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.get('/tryouts/:id/sessions', readTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const eventId = await eventIdFor(query, id);
   if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
@@ -452,7 +455,7 @@ tryoutRouter.get('/tryouts/:id/sessions', adminOnly, asyncHandler(async (req, re
   });
 }));
 
-tryoutRouter.patch('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.patch('/tryouts/:id', updateTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const body = req.body ?? {};
   const allowed = new Set(['name', 'starts_at', 'ends_at', 'fee_amount']);
@@ -484,7 +487,7 @@ tryoutRouter.patch('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { tryout }, meta: nowMeta() });
 }));
 
-tryoutRouter.get('/tryouts/:id/questions.zip', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.get('/tryouts/:id/questions.zip', readTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const { event, buffer } = await exportTryoutQuestions(id, false);
   return zipResponse(res, buffer, event, false);
@@ -496,7 +499,7 @@ tryoutRouter.get('/tryouts/:id/questions-with-keys.zip', keyExportOnly, asyncHan
   return zipResponse(res, buffer, event, true);
 }));
 
-tryoutRouter.patch('/tryouts/:id/cbt', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.patch('/tryouts/:id/cbt', updateTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const settings = normalizeCbtSettings(req.body);
   const result = await withTransaction(async (client) => {
@@ -583,7 +586,7 @@ async function attachParticipantToEvent(client, eventId, participantId) {
   return rows.map((r) => Number(r.id));
 }
 
-tryoutRouter.get('/tryouts/:id/participants', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.get('/tryouts/:id/participants', readTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const eventId = await eventIdFor(query, id);
   if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
@@ -626,7 +629,7 @@ tryoutRouter.get('/tryouts/:id/participants', adminOnly, asyncHandler(async (req
   res.json({ ok: true, data: { tryout_id: id, participants }, meta: nowMeta() });
 }));
 
-tryoutRouter.get('/tryouts/:id/registrations', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.get('/tryouts/:id/registrations', readTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const eventId = await eventIdFor(query, id);
   if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
@@ -647,7 +650,7 @@ tryoutRouter.get('/tryouts/:id/registrations', adminOnly, asyncHandler(async (re
   res.json({ ok: true, data: { tryout_id: id, registrations: rows.map(registrationPayload) }, meta: nowMeta() });
 }));
 
-tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', updateTryouts, asyncHandler(async (req, res) => {
   const tryoutId = parseId(req.params.id);
   const registrationId = parseId(req.params.registrationId, 'registration_id');
   const result = await withTransaction(async (client) => {
@@ -723,7 +726,7 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnl
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-tryoutRouter.post('/tryouts/:id/registrations/:registrationId/reject', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.post('/tryouts/:id/registrations/:registrationId/reject', updateTryouts, asyncHandler(async (req, res) => {
   const tryoutId = parseId(req.params.id);
   const registrationId = parseId(req.params.registrationId, 'registration_id');
   const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 255) : null;
@@ -756,7 +759,7 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/reject', adminOnly
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-tryoutRouter.delete('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.delete('/tryouts/:id', deleteTryouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const removed = await withTransaction(async (client) => {
     const run = client.query.bind(client);
@@ -781,7 +784,7 @@ tryoutRouter.delete('/tryouts/:id', adminOnly, asyncHandler(async (req, res) => 
   res.json({ ok: true, data: removed, meta: nowMeta() });
 }));
 
-tryoutRouter.delete('/tryouts/:id/participants/:participantId', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.delete('/tryouts/:id/participants/:participantId', deleteTryouts, asyncHandler(async (req, res) => {
   const tryoutId = parseId(req.params.id);
   const participantId = parseId(req.params.participantId, 'participant_id');
 
@@ -833,7 +836,7 @@ tryoutRouter.delete('/tryouts/:id/participants/:participantId', adminOnly, async
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-tryoutRouter.post('/tryouts/:id/participants', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.post('/tryouts/:id/participants', createTryouts, asyncHandler(async (req, res) => {
   const tryoutId = parseId(req.params.id);
   const participantIds = await withTransaction(async (client) =>
     resolveParticipantIds(client, req.body?.participant_ids)
@@ -866,7 +869,7 @@ tryoutRouter.post('/tryouts/:id/participants', adminOnly, asyncHandler(async (re
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-tryoutRouter.post('/tryouts', adminOnly, asyncHandler(async (req, res) => {
+tryoutRouter.post('/tryouts', createTryouts, asyncHandler(async (req, res) => {
   const body = req.body ?? {};
   const name = requireName(body.name);
   const jenjangCode = requireJenjangCode(body.jenjang ?? body.jenjang_kode);

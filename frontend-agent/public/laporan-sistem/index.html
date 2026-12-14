@@ -677,11 +677,22 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
   </div>
 </section>
 
+<section class="slide">
+  <span class="kicker">Update 2026-12-14</span>
+  <h2>RBAC Granular per Operasi CRUD</h2>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h4>Pola guard</h4><p>Seluruh CRUD dashboard kini diguard per operasi: <code>GET → .read</code>, <code>POST → .create</code>, <code>PUT/PATCH → .update</code>, <code>DELETE → .delete</code>, selalu dengan fallback payung lama <code>authorizeAny('&lt;resource&gt;.&lt;op&gt;', '&lt;resource&gt;.manage')</code> (soal juga menerima <code>questions.write</code>) agar role lama tetap berfungsi.</p></div>
+    <div class="card"><h4>Cakupan</h4><p>Soal, lembar soal, mapel/jenjang/biaya mapel, peserta, program belajar, sesi &amp; peserta tryout, registrasi, role, user, pengaturan (rekening/branding) — ditambah CRUD lengkap Bimbel: <code>bimbel_tutor</code>, <code>bimbel_room</code>, <code>bimbel_schedule</code>, <code>bimbel_billing</code>, <code>bimbel_payout</code> (migrasi <code>048</code>). Total kini <b>80 permission</b>; <code>admin</code> memegang 79.</p></div>
+    <div class="card"><h4>Pengecualian disengaja</h4><p><code>tryout_questions.key_export</code> (ekspor kunci jawaban) tetap tidak dianugerahkan ke role mana pun termasuk admin. Endpoint auth dan publik (pendaftaran tryout, branding) tetap tanpa permission dashboard secara desain; review soal tetap <code>questions.review</code>, ubah password tetap <code>users.password.write</code>.</p></div>
+    <div class="card"><h4>Frontend &amp; dokumen</h4><p>Menu CMS digerbang kode <code>.read</code> dengan fallback payung pada helper <code>can()</code>; matriks lengkap RBAC tercatat di OpenAPI (<code>x-rbac-matrix</code>), README backend, dan <b>ADR-028</b>. Tes terkait: auth-RBAC, Bimbel (6af), pendaftaran (6ae), laporan tryout — semua hijau.</p></div>
+  </div>
+</section>
+
 </main>
 
 <nav id="nav">
   <button id="prev">← Sebelumnya</button>
-  <span id="counter">1 / 36</span>
+  <span id="counter">1 / 39</span>
   <button id="next">Berikutnya →</button>
 </nav>
 

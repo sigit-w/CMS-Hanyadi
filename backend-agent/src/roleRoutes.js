@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId } from './validate.js';
 import { hashPassword } from './auth.js';
 
@@ -9,7 +9,13 @@ export const roleRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
 
-const adminOnly = authorize('roles.manage');
+const readRoles = authorizeAny('roles.read', 'roles.manage');
+const createRoles = authorizeAny('roles.create', 'roles.manage');
+const updateRoles = authorizeAny('roles.update', 'roles.manage');
+const deleteRoles = authorizeAny('roles.delete', 'roles.manage');
+const readUsers = authorizeAny('users.read', 'roles.manage');
+const createUsers = authorizeAny('users.create', 'roles.manage');
+const updateUsers = authorizeAny('users.update', 'roles.manage');
 const managePassword = authorize('users.password.write');
 const adminRequiredPermissions = ['roles.manage', 'reports.read', 'mapels.manage'];
 const participantOnlyRole = 'peserta';
@@ -26,7 +32,7 @@ function rejectRemovedRole(codes) {
   if (removed) throw new ApiError('VALIDATION_ERROR', `Role ${removed} sudah dihapus`);
 }
 
-roleRouter.get('/roles', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.get('/roles', readRoles, asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT r.id, r.code, r.name, r.description, r.is_active, r.is_system,
             (SELECT count(*) FROM user_roles ur WHERE ur.role_id = r.id)::int AS user_count,
@@ -37,7 +43,7 @@ roleRouter.get('/roles', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { roles: rows }, meta: nowMeta() });
 }));
 
-roleRouter.post('/roles', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.post('/roles', createRoles, asyncHandler(async (req, res) => {
   const code = String(req.body?.code ?? '').trim().toLowerCase();
   const name = String(req.body?.name ?? '').trim();
   if (!/^[a-z][a-z0-9_]{2,31}$/.test(code)) {
@@ -57,7 +63,7 @@ roleRouter.post('/roles', adminOnly, asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, data: { role: rows[0] }, meta: nowMeta() });
 }));
 
-roleRouter.put('/roles/:id', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.put('/roles/:id', updateRoles, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const name = String(req.body?.name ?? '').trim();
   if (!name) throw new ApiError('VALIDATION_ERROR', 'Nama role wajib diisi');
@@ -77,7 +83,7 @@ roleRouter.put('/roles/:id', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { role: rows[0] }, meta: nowMeta() });
 }));
 
-roleRouter.delete('/roles/:id', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.delete('/roles/:id', deleteRoles, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const { rows } = await query(
     `UPDATE roles SET is_active = false
@@ -89,12 +95,12 @@ roleRouter.delete('/roles/:id', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { role: rows[0] }, meta: nowMeta() });
 }));
 
-roleRouter.get('/permissions', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.get('/permissions', readRoles, asyncHandler(async (req, res) => {
   const { rows } = await query('SELECT id, code, description FROM permissions ORDER BY code');
   res.json({ ok: true, data: { permissions: rows }, meta: nowMeta() });
 }));
 
-roleRouter.put('/roles/:id/permissions', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.put('/roles/:id/permissions', updateRoles, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const requested = req.body?.permissions;
   if (!Array.isArray(requested) || requested.some((code) => typeof code !== 'string')) {
@@ -140,7 +146,7 @@ roleRouter.put('/roles/:id/permissions', adminOnly, asyncHandler(async (req, res
   });
 }));
 
-roleRouter.post('/users', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.post('/users', createUsers, asyncHandler(async (req, res) => {
   const username = String(req.body?.username ?? '').trim().toLowerCase();
   const displayName = String(req.body?.display_name ?? '').trim();
   const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : null;
@@ -229,7 +235,7 @@ roleRouter.put('/users/:id/password', managePassword, asyncHandler(async (req, r
   });
 }));
 
-roleRouter.get('/users', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.get('/users', readUsers, asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT c.id, c.username, c.display_name, c.email, c.is_active,
             COALESCE(array_agg(r.code ORDER BY r.code) FILTER (WHERE r.id IS NOT NULL), '{}') AS roles
@@ -241,7 +247,7 @@ roleRouter.get('/users', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { users: rows }, meta: nowMeta() });
 }));
 
-roleRouter.get('/users/:id/roles', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.get('/users/:id/roles', readUsers, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const user = await query('SELECT id, username, display_name FROM contributors WHERE id = $1', [id]);
   if (!user.rows[0]) throw new ApiError('NOT_FOUND', 'Pengguna tidak ditemukan', 404);
@@ -253,7 +259,7 @@ roleRouter.get('/users/:id/roles', adminOnly, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { user: user.rows[0], roles: rows }, meta: nowMeta() });
 }));
 
-roleRouter.post('/users/:id/roles', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.post('/users/:id/roles', updateUsers, asyncHandler(async (req, res) => {
   const userId = parseId(req.params.id);
   const roleCode = String(req.body?.code ?? '').trim().toLowerCase();
   const roleId = req.body?.role_id === undefined ? null : parseId(req.body.role_id, 'role_id');
@@ -278,7 +284,7 @@ roleRouter.post('/users/:id/roles', adminOnly, asyncHandler(async (req, res) => 
   res.status(201).json({ ok: true, data: { assignment: result }, meta: nowMeta() });
 }));
 
-roleRouter.delete('/users/:id/roles/:roleId', adminOnly, asyncHandler(async (req, res) => {
+roleRouter.delete('/users/:id/roles/:roleId', updateUsers, asyncHandler(async (req, res) => {
   const userId = parseId(req.params.id);
   const roleId = parseId(req.params.roleId, 'role_id');
 

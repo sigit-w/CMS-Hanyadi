@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { getBillingModel, setBillingModel } from './services/billingModel.js';
 
 export const settingsRouter = Router();
-const adminOnly = authorize('mapels.manage');
+const readSettings = authorizeAny('settings.read', 'settings.update', 'mapels.manage');
+const updateSettings = authorizeAny('settings.update', 'mapels.manage');
+const readBillingModel = authorizeAny('bimbel_billing_model.read', 'bimbel_billing_model.manage', 'mapels.manage');
 const nowMeta = () => ({ ts: new Date().toISOString() });
 
 const BANK_KEY = 'bank_account';
@@ -35,12 +37,12 @@ async function getBankAccount() {
   };
 }
 
-settingsRouter.get('/settings/bank-account', adminOnly, asyncHandler(async (req, res) => {
+settingsRouter.get('/settings/bank-account', readSettings, asyncHandler(async (req, res) => {
   const bankAccount = await getBankAccount();
   res.json({ ok: true, data: { bank_account: bankAccount }, meta: nowMeta() });
 }));
 
-settingsRouter.put('/settings/bank-account', adminOnly, asyncHandler(async (req, res) => {
+settingsRouter.put('/settings/bank-account', updateSettings, asyncHandler(async (req, res) => {
   const value = normalizeBankAccount(req.body ?? {});
   await query(
     `INSERT INTO app_settings (key, value, updated_by, updated_at)
@@ -54,12 +56,12 @@ settingsRouter.put('/settings/bank-account', adminOnly, asyncHandler(async (req,
 }));
 
 // ---------------- Metode tagihan Bimbel ----------------
-settingsRouter.get('/settings/billing-model', adminOnly, asyncHandler(async (req, res) => {
+settingsRouter.get('/settings/billing-model', readBillingModel, asyncHandler(async (req, res) => {
   const billing = await getBillingModel();
   res.json({ ok: true, data: { billing_model: billing.model, updated_at: billing.updated_at }, meta: nowMeta() });
 }));
 
-settingsRouter.put('/settings/billing-model', adminOnly, authorize('bimbel_billing_model.manage'), asyncHandler(async (req, res) => {
+settingsRouter.put('/settings/billing-model', updateSettings, authorize('bimbel_billing_model.manage'), asyncHandler(async (req, res) => {
   const model = String(req.body?.billing_model ?? req.body?.model ?? '').toLowerCase().trim();
   const billing = await setBillingModel(query, model, req.auth.user.id);
   res.json({ ok: true, data: { billing_model: billing.model, updated_at: billing.updated_at }, meta: nowMeta() });
@@ -245,11 +247,11 @@ publicBrandingRouter.get('/public/branding', asyncHandler(async (req, res) => {
 }));
 
 // ---- Admin read/write ----
-settingsRouter.get('/settings/branding/:scope', adminOnly, asyncHandler(async (req, res) => {
+settingsRouter.get('/settings/branding/:scope', readSettings, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { branding: await getBranding(req.params.scope) }, meta: nowMeta() });
 }));
 
-settingsRouter.put('/settings/branding/:scope', adminOnly, asyncHandler(async (req, res) => {
+settingsRouter.put('/settings/branding/:scope', updateSettings, asyncHandler(async (req, res) => {
   brandingKey(req.params.scope);
   const body = req.body ?? {};
   const patch = {};
@@ -260,7 +262,7 @@ settingsRouter.put('/settings/branding/:scope', adminOnly, asyncHandler(async (r
 }));
 
 // Upload logo: PNG/JPG/WebP, max size server; disimpan ke uploads; render 300x300.
-settingsRouter.post('/settings/branding/:scope/logo', adminOnly, logoUpload.single('logo'), asyncHandler(async (req, res) => {
+settingsRouter.post('/settings/branding/:scope/logo', updateSettings, logoUpload.single('logo'), asyncHandler(async (req, res) => {
   brandingKey(req.params.scope);
   if (!req.file) throw new ApiError('VALIDATION_ERROR', 'File logo wajib (field "logo")');
   const mime = String(req.file.mimetype).toLowerCase();

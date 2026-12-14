@@ -9,11 +9,26 @@ import { getBillingModel } from './services/billingModel.js';
 export const bimbelRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
-const manageTutor = authorize('bimbel_tutor.manage');
-const manageRoom = authorize('bimbel_room.manage');
-const manageSchedule = authorize('bimbel_schedule.manage');
-const manageBilling = authorize('bimbel_billing.manage');
-const managePayout = authorize('bimbel_payout.manage');
+const readTutors = authorizeAny('bimbel_tutor.read', 'bimbel_tutor.manage');
+const createTutors = authorizeAny('bimbel_tutor.create', 'bimbel_tutor.manage');
+const updateTutors = authorizeAny('bimbel_tutor.update', 'bimbel_tutor.manage');
+const deleteTutors = authorizeAny('bimbel_tutor.delete', 'bimbel_tutor.manage');
+const readRooms = authorizeAny('bimbel_room.read', 'bimbel_room.manage');
+const createRooms = authorizeAny('bimbel_room.create', 'bimbel_room.manage');
+const updateRooms = authorizeAny('bimbel_room.update', 'bimbel_room.manage');
+const deleteRooms = authorizeAny('bimbel_room.delete', 'bimbel_room.manage');
+const readSchedule = authorizeAny('bimbel_schedule.read', 'bimbel_schedule.manage');
+const createSchedule = authorizeAny('bimbel_schedule.create', 'bimbel_schedule.manage');
+const updateSchedule = authorizeAny('bimbel_schedule.update', 'bimbel_schedule.manage');
+const deleteSchedule = authorizeAny('bimbel_schedule.delete', 'bimbel_schedule.manage');
+const readBilling = authorizeAny('bimbel_billing.read', 'bimbel_billing.manage');
+const createBilling = authorizeAny('bimbel_billing.create', 'bimbel_billing.manage');
+const updateBilling = authorizeAny('bimbel_billing.update', 'bimbel_billing.manage');
+const deleteBilling = authorizeAny('bimbel_billing.delete', 'bimbel_billing.manage');
+const readPayouts = authorizeAny('bimbel_payout.read', 'bimbel_payout.manage');
+const createPayouts = authorizeAny('bimbel_payout.create', 'bimbel_payout.manage');
+const updatePayouts = authorizeAny('bimbel_payout.update', 'bimbel_payout.manage');
+const deletePayouts = authorizeAny('bimbel_payout.delete', 'bimbel_payout.manage');
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SESSION_STATUSES = ['scheduled', 'completed', 'cancelled', 'rescheduled', 'no_show'];
@@ -97,12 +112,12 @@ function periodMonth(year, month) {
 }
 
 // ---------------- Tutor ----------------
-bimbelRouter.get('/bimbel/tutors', manageTutor, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/tutors', readTutors, asyncHandler(async (req, res) => {
   const { rows } = await query('SELECT * FROM tutors ORDER BY id DESC');
   res.json({ ok: true, data: { tutors: rows }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/tutors/:id', readTutors, asyncHandler(async (req, res) => {
   const { rows } = await query('SELECT * FROM tutors WHERE id = $1', [parseId(req.params.id)]);
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
   res.json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
@@ -123,7 +138,7 @@ function tutorPayload(body) {
   };
 }
 
-bimbelRouter.post('/bimbel/tutors', manageTutor, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/tutors', createTutors, asyncHandler(async (req, res) => {
   const p = tutorPayload(req.body ?? {});
   const { rows } = await query(
     `INSERT INTO tutors (name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate)
@@ -133,7 +148,7 @@ bimbelRouter.post('/bimbel/tutors', manageTutor, asyncHandler(async (req, res) =
   res.status(201).json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.put('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/tutors/:id', updateTutors, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const p = tutorPayload(req.body ?? {});
   const { rows } = await query(
@@ -145,7 +160,7 @@ bimbelRouter.put('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res
   res.json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.delete('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, res) => {
+bimbelRouter.delete('/bimbel/tutors/:id', deleteTutors, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const active = await query('SELECT 1 FROM bimbel_sessions WHERE tutor_id=$1 LIMIT 1', [id]);
   if (active.rows[0]) throw new ApiError('CONFLICT', 'Tutor masih punya sesi; nonaktifkan saja', 409);
@@ -155,13 +170,13 @@ bimbelRouter.delete('/bimbel/tutors/:id', manageTutor, asyncHandler(async (req, 
 }));
 
 // ---------------- Rooms ----------------
-bimbelRouter.get('/bimbel/rooms', manageRoom, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/rooms', readRooms, asyncHandler(async (req, res) => {
   const { rows } = await query('SELECT * FROM rooms ORDER BY id DESC');
   res.json({ ok: true, data: { rooms: rows }, meta: nowMeta() });
 }));
 
 // Ketersediaan ruang: sesi yang sudah memakai ruang pada rentang tanggal + kapasitas.
-bimbelRouter.get('/bimbel/rooms/:id/availability', authorizeAny('bimbel_room.manage', 'bimbel_schedule.manage'), asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/rooms/:id/availability', authorizeAny('bimbel_room.read', 'bimbel_schedule.read', 'bimbel_room.manage', 'bimbel_schedule.manage'), asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const room = (await query('SELECT id, name, capacity, is_active FROM rooms WHERE id=$1', [id])).rows[0];
   if (!room) throw new ApiError('NOT_FOUND', 'Ruang tidak ditemukan', 404);
@@ -209,7 +224,7 @@ bimbelRouter.get('/bimbel/rooms/:id/availability', authorizeAny('bimbel_room.man
   });
 }));
 
-bimbelRouter.post('/bimbel/rooms', manageRoom, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/rooms', createRooms, asyncHandler(async (req, res) => {
   const name = requireText(req.body?.name, 'nama ruang');
   const capacity = requirePositiveInt(req.body?.capacity ?? 1, 'kapasitas', 1, 100000);
   const { rows } = await query(
@@ -219,7 +234,7 @@ bimbelRouter.post('/bimbel/rooms', manageRoom, asyncHandler(async (req, res) => 
   res.status(201).json({ ok: true, data: { room: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.put('/bimbel/rooms/:id', manageRoom, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/rooms/:id', updateRooms, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const name = requireText(req.body?.name, 'nama ruang');
   const capacity = requirePositiveInt(req.body?.capacity ?? 1, 'kapasitas', 1, 100000);
@@ -231,7 +246,7 @@ bimbelRouter.put('/bimbel/rooms/:id', manageRoom, asyncHandler(async (req, res) 
   res.json({ ok: true, data: { room: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.delete('/bimbel/rooms/:id', manageRoom, asyncHandler(async (req, res) => {
+bimbelRouter.delete('/bimbel/rooms/:id', deleteRooms, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const used = await query('SELECT 1 FROM bimbel_sessions WHERE room_id=$1 LIMIT 1', [id]);
   if (used.rows[0]) throw new ApiError('CONFLICT', 'Ruang masih dipakai sesi; nonaktifkan saja', 409);
@@ -260,7 +275,7 @@ async function checkJenjangAndOneActive(client, siswaId, programId, adminOverrid
   }
 }
 
-bimbelRouter.get('/bimbel/enrollments', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/enrollments', readSchedule, asyncHandler(async (req, res) => {
   const params = [];
   let where = 'WHERE 1=1';
   if (req.query.siswa_id) { params.push(parseId(String(req.query.siswa_id))); where += ` AND e.siswa_id=$${params.length}`; }
@@ -348,7 +363,7 @@ async function generateAutoBilling(client, e, program, paymentType, tenorRaw, fi
   return { created: created.length, invoices: created };
 }
 
-bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/enrollments', createSchedule, asyncHandler(async (req, res) => {
   const siswaId = parseId(String(req.body?.siswa_id ?? ''));
   const programId = parseId(String(req.body?.program_id ?? ''));
   const adminOverride = bool(req.body?.admin_override);
@@ -447,7 +462,7 @@ bimbelRouter.post('/bimbel/enrollments', manageSchedule, asyncHandler(async (req
   res.status(201).json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-bimbelRouter.put('/bimbel/enrollments/:id/discount', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/enrollments/:id/discount', updateBilling, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const amount = Math.round(money(req.body?.discount_amount ?? req.body?.amount ?? 0, 'discount_amount') || 0);
   const note = optionalText(req.body?.discount_note ?? req.body?.note, 255);
@@ -462,7 +477,7 @@ bimbelRouter.put('/bimbel/enrollments/:id/discount', manageBilling, asyncHandler
   res.json({ ok: true, data: { enrollment: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.put('/bimbel/enrollments/:id', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/enrollments/:id', updateSchedule, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const status = req.body?.status ?? 'active';
   if (!['active', 'paused', 'cancelled', 'completed'].includes(status)) {
@@ -607,7 +622,7 @@ async function loadSession(client, id) {
   return rows[0];
 }
 
-bimbelRouter.get('/bimbel/sessions', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/sessions', readSchedule, asyncHandler(async (req, res) => {
   const params = [];
   let where = 'WHERE 1=1';
   for (const [key, col] of [['program_id', 's.program_id'], ['tutor_id', 's.tutor_id'], ['room_id', 's.room_id']]) {
@@ -622,13 +637,13 @@ bimbelRouter.get('/bimbel/sessions', manageSchedule, asyncHandler(async (req, re
   res.json({ ok: true, data: { sessions: rows }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/sessions/:id', readSchedule, asyncHandler(async (req, res) => {
   const session = await loadSession(null, parseId(req.params.id));
   if (!session) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
   res.json({ ok: true, data: { session }, meta: nowMeta() });
 }));
 
-bimbelRouter.post('/bimbel/sessions', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/sessions', createSchedule, asyncHandler(async (req, res) => {
   const p = sessionPayload(req.body ?? {});
   const session = await withTransaction(async (client) => {
     await validateScheduleTemplate(client, p);
@@ -647,7 +662,7 @@ bimbelRouter.post('/bimbel/sessions', manageSchedule, asyncHandler(async (req, r
   res.status(201).json({ ok: true, data: { session }, meta: nowMeta() });
 }));
 
-bimbelRouter.put('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/sessions/:id', updateSchedule, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const p = sessionPayload(req.body ?? {});
   const session = await withTransaction(async (client) => {
@@ -672,7 +687,7 @@ bimbelRouter.put('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req
   res.json({ ok: true, data: { session }, meta: nowMeta() });
 }));
 
-bimbelRouter.patch('/bimbel/sessions/:id/status', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.patch('/bimbel/sessions/:id/status', updateSchedule, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const status = req.body?.status;
   if (!SESSION_STATUSES.includes(status)) throw new ApiError('VALIDATION_ERROR', 'status sesi tidak valid');
@@ -681,14 +696,14 @@ bimbelRouter.patch('/bimbel/sessions/:id/status', manageSchedule, asyncHandler(a
   res.json({ ok: true, data: { session: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.delete('/bimbel/sessions/:id', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.delete('/bimbel/sessions/:id', deleteSchedule, asyncHandler(async (req, res) => {
   const { rowCount } = await query('DELETE FROM bimbel_sessions WHERE id=$1', [parseId(req.params.id)]);
   if (!rowCount) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
   res.json({ ok: true, data: { deleted: true }, meta: nowMeta() });
 }));
 
 // ---------------- Attendance ----------------
-bimbelRouter.patch('/bimbel/sessions/:id/attendance', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.patch('/bimbel/sessions/:id/attendance', updateSchedule, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const session = await query('SELECT id FROM bimbel_sessions WHERE id=$1', [id]);
   if (!session.rows[0]) throw new ApiError('NOT_FOUND', 'Sesi tidak ditemukan', 404);
@@ -726,7 +741,7 @@ bimbelRouter.patch('/bimbel/sessions/:id/attendance', manageSchedule, asyncHandl
   res.json({ ok: true, data: { session: found }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/sessions/:id/attendance', manageSchedule, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/sessions/:id/attendance', readSchedule, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const { rows } = await query('SELECT * FROM bimbel_attendance WHERE session_id=$1 ORDER BY id', [id]);
   res.json({ ok: true, data: { attendance: rows }, meta: nowMeta() });
@@ -762,7 +777,7 @@ const INVOICE_SELECT = `
   LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM bimbel_payments GROUP BY invoice_id) paid ON paid.invoice_id=i.id`;
 
 // generate tagihan bulanan (idempotent; tanpa denda; tanpa pro-rata)
-bimbelRouter.post('/bimbel/billing/generate', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/billing/generate', createBilling, asyncHandler(async (req, res) => {
   const period = periodMonth(req.body?.year, req.body?.month);
   const { rows } = await query(
     `INSERT INTO bimbel_invoices (siswa_id, program_id, enrollment_id, kind, period_month, due_date, amount, discount_amount, status)
@@ -793,7 +808,7 @@ bimbelRouter.post('/bimbel/billing/generate', manageBilling, asyncHandler(async 
 }));
 
 // upfront full/cicilan di awal; tenor konfigurabel; pecah rata + sisa pembulatan tenor terakhir; tanpa denda; tanpa pro-rata
-bimbelRouter.post('/bimbel/enrollments/:id/upfront', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/enrollments/:id/upfront', createBilling, asyncHandler(async (req, res) => {
   const enrollmentId = parseId(req.params.id);
   const result = await withTransaction(async (client) => {
     const { rows } = await client.query(
@@ -834,7 +849,7 @@ bimbelRouter.post('/bimbel/enrollments/:id/upfront', manageBilling, asyncHandler
   res.status(201).json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/invoices', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/invoices', readBilling, asyncHandler(async (req, res) => {
   const params = [];
   let where = 'WHERE 1=1';
   if (req.query.siswa_id) { params.push(parseId(String(req.query.siswa_id))); where += ` AND i.siswa_id=$${params.length}`; }
@@ -849,7 +864,7 @@ bimbelRouter.get('/bimbel/invoices', manageBilling, asyncHandler(async (req, res
   res.json({ ok: true, data: { invoices: rows, counts }, meta: nowMeta() });
 }));
 
-bimbelRouter.post('/bimbel/siswa/:id/billing', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/siswa/:id/billing', createBilling, asyncHandler(async (req, res) => {
   const siswaId = parseId(req.params.id);
   const enrollmentResult = await query(
     `SELECT e.*, p.biaya, p.billing_mode, p.monthly_amount AS program_monthly_amount,
@@ -908,7 +923,7 @@ bimbelRouter.post('/bimbel/siswa/:id/billing', manageBilling, asyncHandler(async
   res.status(201).json({ ok: true, data: { created }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/invoices/download', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/invoices/download', readBilling, asyncHandler(async (req, res) => {
   const invoices = (await query(`${INVOICE_SELECT} ORDER BY i.id DESC`)).rows;
   const siswaRows = (await query('SELECT id, nama, jenjang_id FROM siswa')).rows;
   const jenjangRows = (await query('SELECT id, kode, nama FROM jenjang')).rows;
@@ -957,14 +972,14 @@ bimbelRouter.get('/bimbel/invoices/download', manageBilling, asyncHandler(async 
   res.send(Buffer.from(buffer));
 }));
 
-bimbelRouter.get('/bimbel/invoices/:id', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/invoices/:id', readBilling, asyncHandler(async (req, res) => {
   const { rows } = await query(`${INVOICE_SELECT} WHERE i.id=$1`, [parseId(req.params.id)]);
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tagihan tidak ditemukan', 404);
   const payments = await query('SELECT * FROM bimbel_payments WHERE invoice_id=$1 ORDER BY id', [rows[0].id]);
   res.json({ ok: true, data: { invoice: rows[0], payments: payments.rows }, meta: nowMeta() });
 }));
 
-bimbelRouter.put('/bimbel/invoices/:id/discount', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/invoices/:id/discount', updateBilling, asyncHandler(async (req, res) => {
   const invoiceId = parseId(req.params.id);
   const amount = Math.round(money(req.body?.discount_amount ?? req.body?.amount ?? 0, 'discount_amount') || 0);
   const note = optionalText(req.body?.discount_note ?? req.body?.note, 255);
@@ -992,7 +1007,7 @@ bimbelRouter.put('/bimbel/invoices/:id/discount', manageBilling, asyncHandler(as
   res.json({ ok: true, data: { invoice }, meta: nowMeta() });
 }));
 
-bimbelRouter.post('/bimbel/invoices/:id/payments', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/invoices/:id/payments', createBilling, asyncHandler(async (req, res) => {
   const invoiceId = parseId(req.params.id);
   const amount = money(req.body?.amount, 'amount');
   if (amount <= 0) throw new ApiError('VALIDATION_ERROR', 'amount harus > 0');
@@ -1033,7 +1048,7 @@ bimbelRouter.post('/bimbel/invoices/:id/payments', manageBilling, asyncHandler(a
   res.status(201).json({ ok: true, data: { invoice }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/invoices/:id/payments', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/invoices/:id/payments', readBilling, asyncHandler(async (req, res) => {
   const { rows } = await query('SELECT * FROM bimbel_payments WHERE invoice_id=$1 ORDER BY id', [parseId(req.params.id)]);
   res.json({ ok: true, data: { payments: rows }, meta: nowMeta() });
 }));
@@ -1052,7 +1067,7 @@ async function performedSessions(run, tutorId, period) {
   return rows;
 }
 
-bimbelRouter.post('/bimbel/payouts/generate', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/payouts/generate', createPayouts, asyncHandler(async (req, res) => {
   const period = periodMonth(req.body?.year, req.body?.month);
   const result = await withTransaction(async (client) => {
     const tutors = await client.query('SELECT * FROM tutors WHERE is_active=true ORDER BY id');
@@ -1093,7 +1108,7 @@ const PAYOUT_SELECT = `
   FROM tutor_payouts po
   LEFT JOIN (SELECT payout_id, SUM(amount) AS total FROM tutor_payout_payments GROUP BY payout_id) pay ON pay.payout_id=po.id`;
 
-bimbelRouter.get('/bimbel/payouts', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/payouts', readPayouts, asyncHandler(async (req, res) => {
   const params = [];
   let where = 'WHERE 1=1';
   if (req.query.tutor_id) { params.push(parseId(String(req.query.tutor_id))); where += ` AND po.tutor_id=$${params.length}`; }
@@ -1103,7 +1118,7 @@ bimbelRouter.get('/bimbel/payouts', managePayout, asyncHandler(async (req, res) 
   res.json({ ok: true, data: { payouts: rows }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/payouts/:id', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/payouts/:id', readPayouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const { rows } = await query(`${PAYOUT_SELECT} WHERE po.id=$1`, [id]);
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
@@ -1112,7 +1127,7 @@ bimbelRouter.get('/bimbel/payouts/:id', managePayout, asyncHandler(async (req, r
 }));
 
 // rekonsiliasi sesi terlaksana
-bimbelRouter.get('/bimbel/payouts/:id/reconciliation', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/payouts/:id/reconciliation', readPayouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const { rows } = await query('SELECT * FROM tutor_payouts WHERE id=$1', [id]);
   const payout = rows[0];
@@ -1147,7 +1162,7 @@ bimbelRouter.get('/bimbel/payouts/:id/reconciliation', managePayout, asyncHandle
   });
 }));
 
-bimbelRouter.put('/bimbel/payouts/:id/status', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.put('/bimbel/payouts/:id/status', updatePayouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const status = req.body?.status;
   if (!['pending', 'paid', 'cancelled'].includes(status)) throw new ApiError('VALIDATION_ERROR', 'status payout tidak valid');
@@ -1156,7 +1171,7 @@ bimbelRouter.put('/bimbel/payouts/:id/status', managePayout, asyncHandler(async 
   res.json({ ok: true, data: { payout: rows[0] }, meta: nowMeta() });
 }));
 
-bimbelRouter.post('/bimbel/payouts/:id/pay', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.post('/bimbel/payouts/:id/pay', createPayouts, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const amount = money(req.body?.amount, 'amount');
   if (amount <= 0) throw new ApiError('VALIDATION_ERROR', 'amount harus > 0');
@@ -1214,13 +1229,13 @@ bimbelRouter.post('/bimbel/payouts/:id/pay', managePayout, asyncHandler(async (r
   res.status(201).json({ ok: true, data: result, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/payouts/:id/payments', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/payouts/:id/payments', readPayouts, asyncHandler(async (req, res) => {
   const { rows } = await query('SELECT * FROM tutor_payout_payments WHERE payout_id=$1 ORDER BY id', [parseId(req.params.id)]);
   res.json({ ok: true, data: { payments: rows }, meta: nowMeta() });
 }));
 
 // ---------------- Laporan admin ----------------
-bimbelRouter.get('/bimbel/reports/student-billing', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/reports/student-billing', readBilling, asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT i.siswa_id, i.program_id, COUNT(*)::int AS invoice_count,
        COALESCE(SUM(i.amount),0) AS gross_billed,
@@ -1236,7 +1251,7 @@ bimbelRouter.get('/bimbel/reports/student-billing', manageBilling, asyncHandler(
   res.json({ ok: true, data: { report: rows }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/reports/student-payments', manageBilling, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/reports/student-payments', readBilling, asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT p.*, i.siswa_id, i.program_id, i.kind, i.amount AS invoice_amount, i.installment_no
      FROM bimbel_payments p JOIN bimbel_invoices i ON i.id=p.invoice_id ORDER BY p.id DESC`
@@ -1244,7 +1259,7 @@ bimbelRouter.get('/bimbel/reports/student-payments', manageBilling, asyncHandler
   res.json({ ok: true, data: { payments: rows }, meta: nowMeta() });
 }));
 
-bimbelRouter.get('/bimbel/reports/tutor-payouts', managePayout, asyncHandler(async (req, res) => {
+bimbelRouter.get('/bimbel/reports/tutor-payouts', readPayouts, asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT po.tutor_id, COALESCE(SUM(po.amount),0) AS total_amount, COALESCE(SUM(po.performed_sessions),0)::int AS total_performed_sessions,
        COUNT(*)::int AS payout_count, COALESCE(SUM(pp.paid),0) AS total_paid

@@ -18,7 +18,7 @@ import {
   requireMapelCode,
   STATUSES
 } from './validate.js';
-import { authenticate, authorize } from './authMiddleware.js';
+import { authenticate, authorize, authorizeAny } from './authMiddleware.js';
 import { roleRouter } from './roleRoutes.js';
 import { tryoutReportRouter } from './tryoutReportRoutes.js';
 import { tryoutRouter } from './tryoutRoutes.js';
@@ -257,7 +257,7 @@ router.get('/questions', authorize('questions.read'), asyncHandler(async (req, r
   });
 }));
 
-router.post('/questions', authorize('questions.write'), imageUpload.single('image'), asyncHandler(async (req, res) => {
+router.post('/questions', authorizeAny('questions.create', 'questions.write'), imageUpload.single('image'), asyncHandler(async (req, res) => {
   const data = validateQuestionCreate(parseQuestionBody(req), Boolean(req.file));
   const image = req.file ? await storeQuestionImage(req.file) : null;
   try {
@@ -302,7 +302,7 @@ router.get('/questions/:id', authorize('questions.read'), asyncHandler(async (re
   });
 }));
 
-router.put('/questions/:id', authorize('questions.write'), imageUpload.single('image'), asyncHandler(async (req, res) => {
+router.put('/questions/:id', authorizeAny('questions.update', 'questions.write'), imageUpload.single('image'), asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const currentResult = await query('SELECT question_type, image_url, mapel_id FROM questions WHERE id = $1', [id]);
   if (!currentResult.rows[0]) throw new ApiError('NOT_FOUND', 'Soal tidak ditemukan', 404);
@@ -472,7 +472,7 @@ router.put('/questions/:id', authorize('questions.write'), imageUpload.single('i
   }
 }));
 
-router.delete('/questions/:id', authorize('questions.write'), asyncHandler(async (req, res) => {
+router.delete('/questions/:id', authorizeAny('questions.delete', 'questions.write'), asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const { rows } = await query(
     `UPDATE questions SET status = 'archived' WHERE id = $1 RETURNING id, status`, [id]
@@ -544,7 +544,7 @@ router.get('/sources', authorize('questions.read'), asyncHandler(async (req, res
   res.json({ ok: true, data: { sources: rows }, meta: nowMeta() });
 }));
 
-router.post('/import', authorize('questions.write'), importUpload.single('file'), asyncHandler(async (req, res) => {
+router.post('/import', authorizeAny('questions.create', 'questions.write'), importUpload.single('file'), asyncHandler(async (req, res) => {
   if (!req.file) {
     throw new ApiError('VALIDATION_ERROR', 'Impor soal wajib berupa file CSV atau XLSX');
   }

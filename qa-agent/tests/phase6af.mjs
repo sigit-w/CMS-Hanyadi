@@ -16,6 +16,7 @@ let siswaId, siswaId2, programId, tutorId, roomId, enrollmentId, sessionId, invo
 let jenjangId;
 let upfrontInvoices = [];
 let originalBranding = [];
+let originalBillingModel = null;
 const uploadedLogoUrls = [];
 
 function pngBuffer(width = 300, height = 300) {
@@ -87,6 +88,13 @@ before(async () => {
   originalBranding = (await query(
     "SELECT key, value FROM app_settings WHERE key IN ('branding_cms','branding_tryout')"
   )).rows;
+  originalBillingModel = (await query(
+    "SELECT value FROM app_settings WHERE key = 'bimbel_billing_model'"
+  )).rows[0]?.value ?? null;
+  await query(
+    `INSERT INTO app_settings (key, value, updated_at) VALUES ('bimbel_billing_model', '{"model":"paket"}'::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`
+  );
   const ins = `INSERT INTO siswa (nama, sekolah, kelas, jenjang_id, jenis, email, password_hash)
     VALUES ($1, 'QA', 1, $2, 'siswa', $3, 'x') RETURNING id`;
   siswaId = (await query(ins, [`QA6AF-A-${suffix}`, jenjangId, `qa6af-a-${suffix}@example.com`])).rows[0].id;
@@ -123,6 +131,13 @@ after(async () => {
         `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now())
          ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
         [row.key, JSON.stringify(row.value)]
+      );
+    }
+    if (originalBillingModel) {
+      await query(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES ('bimbel_billing_model', $1::jsonb, now())
+         ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+        [JSON.stringify(originalBillingModel)]
       );
     }
     for (const url of uploadedLogoUrls) {

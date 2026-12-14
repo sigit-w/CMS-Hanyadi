@@ -1,14 +1,17 @@
 import { Router } from 'express';
 import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId, requireCalendarDate, requireJenjangCode, requireText } from './validate.js';
 import { resolveJenjangId } from './questions.js';
 
 export const programBelajarRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
-const managePrograms = authorize('program_belajar.manage');
+const readPrograms = authorizeAny('program_belajar.read', 'program_belajar.manage');
+const createPrograms = authorizeAny('program_belajar.create', 'program_belajar.manage');
+const updatePrograms = authorizeAny('program_belajar.update', 'program_belajar.manage');
+const deletePrograms = authorizeAny('program_belajar.delete', 'program_belajar.manage');
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_SCHEDULES = 30;
@@ -226,18 +229,18 @@ async function replaceSessions(client, programId, sessions) {
   }
 }
 
-programBelajarRouter.get('/program-belajar', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.get('/program-belajar', readPrograms, asyncHandler(async (req, res) => {
   const { rows } = await query(`${PROGRAM_SELECT} ORDER BY p.id DESC`);
   res.json({ ok: true, data: { programs: rows }, meta: nowMeta() });
 }));
 
-programBelajarRouter.get('/program-belajar/:id', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.get('/program-belajar/:id', readPrograms, asyncHandler(async (req, res) => {
   const program = await loadProgram(null, parseId(req.params.id));
   if (!program) throw new ApiError('NOT_FOUND', 'Program belajar tidak ditemukan', 404);
   res.json({ ok: true, data: { program }, meta: nowMeta() });
 }));
 
-programBelajarRouter.post('/program-belajar', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.post('/program-belajar', createPrograms, asyncHandler(async (req, res) => {
   const payload = validatePayload(req.body);
   const program = await withTransaction(async (client) => {
     const jenjangId = await resolveJenjangId(client, payload.jenjang);
@@ -254,7 +257,7 @@ programBelajarRouter.post('/program-belajar', managePrograms, asyncHandler(async
   res.status(201).json({ ok: true, data: { program }, meta: nowMeta() });
 }));
 
-programBelajarRouter.put('/program-belajar/:id', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.put('/program-belajar/:id', updatePrograms, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const payload = validatePayload(req.body);
   const program = await withTransaction(async (client) => {
@@ -275,7 +278,7 @@ programBelajarRouter.put('/program-belajar/:id', managePrograms, asyncHandler(as
   res.json({ ok: true, data: { program }, meta: nowMeta() });
 }));
 
-programBelajarRouter.delete('/program-belajar/:id', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.delete('/program-belajar/:id', deletePrograms, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const program = await withTransaction(async (client) => {
     const found = await loadProgram(client, id);
@@ -287,7 +290,7 @@ programBelajarRouter.delete('/program-belajar/:id', managePrograms, asyncHandler
 }));
 
 // ---- Program multi-mapel (many-to-many program_belajar_mapel) ----
-programBelajarRouter.get('/program-belajar/:id/mapels', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.get('/program-belajar/:id/mapels', readPrograms, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const program = await loadProgram(null, id);
   if (!program) throw new ApiError('NOT_FOUND', 'Program belajar tidak ditemukan', 404);
@@ -298,7 +301,7 @@ programBelajarRouter.get('/program-belajar/:id/mapels', managePrograms, asyncHan
   res.json({ ok: true, data: { mapels: rows }, meta: nowMeta() });
 }));
 
-programBelajarRouter.put('/program-belajar/:id/mapels', managePrograms, asyncHandler(async (req, res) => {
+programBelajarRouter.put('/program-belajar/:id/mapels', updatePrograms, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const raw = req.body?.mapel_ids ?? req.body?.mapels ?? [];
   if (!Array.isArray(raw)) throw new ApiError('VALIDATION_ERROR', 'mapel_ids harus array');

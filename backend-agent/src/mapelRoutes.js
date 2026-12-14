@@ -7,8 +7,10 @@ import { parseId, requireMapelCode, requireText } from './validate.js';
 export const mapelRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
-const manageMapels = authorize('mapels.manage');
-const readMapels = authorizeAny('questions.read', 'mapels.manage');
+const readMapels = authorizeAny('questions.read', 'mapels.read', 'mapels.manage');
+const createMapels = authorizeAny('mapels.create', 'mapels.manage');
+const updateMapels = authorizeAny('mapels.update', 'mapels.manage');
+const deleteMapels = authorizeAny('mapels.delete', 'mapels.manage');
 
 const MAPEL_SELECT = `
   SELECT m.id, m.code, m.name, m.description, m.is_active, m.created_at,
@@ -69,7 +71,7 @@ mapelRouter.get('/mapels', readMapels, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { mapels: rows }, meta: nowMeta() });
 }));
 
-mapelRouter.post('/mapels', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.post('/mapels', createMapels, asyncHandler(async (req, res) => {
   const code = requireMapelCode(req.body?.code);
   const name = requireText(req.body?.name, 'nama mapel', 64);
   const description = requireDescription(req.body?.description);
@@ -94,7 +96,7 @@ mapelRouter.post('/mapels', manageMapels, asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, data: { mapel }, meta: nowMeta() });
 }));
 
-mapelRouter.put('/mapels/:id', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.put('/mapels/:id', updateMapels, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const code = requireMapelCode(req.body?.code);
   const name = requireText(req.body?.name, 'nama mapel', 64);
@@ -121,7 +123,7 @@ mapelRouter.put('/mapels/:id', manageMapels, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { mapel }, meta: nowMeta() });
 }));
 
-mapelRouter.delete('/mapels/:id', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.delete('/mapels/:id', deleteMapels, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const mapel = await withTransaction(async (client) => {
     const found = await loadMapel(client, id);
@@ -146,7 +148,7 @@ mapelRouter.get('/jenjangs', readMapels, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { jenjangs: rows }, meta: nowMeta() });
 }));
 
-mapelRouter.post('/jenjangs', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.post('/jenjangs', createMapels, asyncHandler(async (req, res) => {
   const kode = requireJenjangKode(req.body?.kode);
   const nama = requireText(req.body?.nama, 'nama jenjang', 64);
   const deskripsi = requireDescription(req.body?.deskripsi);
@@ -171,7 +173,7 @@ mapelRouter.post('/jenjangs', manageMapels, asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, data: { jenjang }, meta: nowMeta() });
 }));
 
-mapelRouter.put('/jenjangs/:id', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.put('/jenjangs/:id', updateMapels, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const kode = requireJenjangKode(req.body?.kode);
   const nama = requireText(req.body?.nama, 'nama jenjang', 64);
@@ -198,7 +200,7 @@ mapelRouter.put('/jenjangs/:id', manageMapels, asyncHandler(async (req, res) => 
   res.json({ ok: true, data: { jenjang }, meta: nowMeta() });
 }));
 
-mapelRouter.delete('/jenjangs/:id', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.delete('/jenjangs/:id', deleteMapels, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const jenjang = await withTransaction(async (client) => {
     const found = await loadJenjang(client, id);
@@ -222,7 +224,7 @@ mapelRouter.get('/mapel-biaya', readMapels, asyncHandler(async (req, res) => {
   res.json({ ok: true, data: { mapel_biaya: rows }, meta: nowMeta() });
 }));
 
-mapelRouter.put('/mapel-biaya', manageMapels, asyncHandler(async (req, res) => {
+mapelRouter.put('/mapel-biaya', updateMapels, asyncHandler(async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : null;
   if (!items) throw new ApiError('VALIDATION_ERROR', 'items wajib berupa array', 422);
   const normalized = items.map((item, index) => {

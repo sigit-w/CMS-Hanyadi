@@ -245,7 +245,12 @@ test('A-12 daftar permission hanya untuk admin', async () => {
   const admin = await call('/api/v1/permissions', { headers: await adminHeaders() });
   assert.equal(admin.status, 200);
   assert.deepEqual(admin.body.data.permissions.map((item) => item.code).sort(), [
-    'bimbel_billing.manage', 'bimbel_payout.manage', 'bimbel_room.manage', 'bimbel_schedule.manage', 'bimbel_tutor.manage',
+    'bimbel_billing.create', 'bimbel_billing.delete', 'bimbel_billing.manage', 'bimbel_billing.read', 'bimbel_billing.update',
+    'bimbel_billing_model.manage', 'bimbel_billing_model.read',
+    'bimbel_payout.create', 'bimbel_payout.delete', 'bimbel_payout.manage', 'bimbel_payout.read', 'bimbel_payout.update',
+    'bimbel_room.create', 'bimbel_room.delete', 'bimbel_room.manage', 'bimbel_room.read', 'bimbel_room.update',
+    'bimbel_schedule.create', 'bimbel_schedule.delete', 'bimbel_schedule.manage', 'bimbel_schedule.read', 'bimbel_schedule.update',
+    'bimbel_tutor.create', 'bimbel_tutor.delete', 'bimbel_tutor.manage', 'bimbel_tutor.read', 'bimbel_tutor.update',
     'cms.access',
     'mapels.create', 'mapels.delete', 'mapels.manage', 'mapels.read', 'mapels.update',
     'participants.create', 'participants.delete', 'participants.read', 'participants.update',
@@ -253,7 +258,7 @@ test('A-12 daftar permission hanya untuk admin', async () => {
     'program_belajar.create', 'program_belajar.delete', 'program_belajar.manage', 'program_belajar.read', 'program_belajar.update',
     'question_sheets.create', 'question_sheets.delete', 'question_sheets.manage', 'question_sheets.read', 'question_sheets.update',
     'questions.create', 'questions.delete', 'questions.read', 'questions.review', 'questions.update', 'questions.write',
-    'readiness.write', 'research_queries.manage', 'research_queries.read',
+    'readiness.write', 'research_queries.manage', 'research_queries.read', 'research_queries.update', 'settings.read', 'settings.update',
     'research_submissions.create', 'reports.read',
     'roles.create', 'roles.delete', 'roles.manage', 'roles.read', 'roles.update',
     'tryout.access', 'tryout_questions.key_export', 'tryout_reports.read',

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId, QUESTION_TYPES, requireJenjangCode, requireMapelCode, requireText } from './validate.js';
 import { resolveJenjangId, QUESTION_SELECT } from './questions.js';
 import { buildQuestionSheetPdf, groupByQuestionId, questionSheetPdfResponse } from './tryoutExport.js';
@@ -9,7 +9,10 @@ import { buildQuestionSheetPdf, groupByQuestionId, questionSheetPdfResponse } fr
 export const questionSheetRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
-const manageSheets = authorize('question_sheets.manage');
+const readSheets = authorizeAny('question_sheets.read', 'question_sheets.manage');
+const createSheets = authorizeAny('question_sheets.create', 'question_sheets.manage');
+const updateSheets = authorizeAny('question_sheets.update', 'question_sheets.manage');
+const deleteSheets = authorizeAny('question_sheets.delete', 'question_sheets.manage');
 const CODE_PATTERN = /^LS-([A-Z0-9]{4})-(SD|SMP|SMA)-([0-9]{4})$/;
 
 const SHEET_SELECT = `
@@ -213,13 +216,13 @@ export async function attachQuestionSheets(rows) {
   });
 }
 
-questionSheetRouter.get('/question-sheets/generate-code', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.get('/question-sheets/generate-code', readSheets, asyncHandler(async (req, res) => {
   const jenjang = requireJenjangCode(req.query.jenjang ?? req.query.jenjang_kode);
   const mapel = await resolveMapelByCode(query, req.query.mapel ?? req.query.mapel_code ?? req.query.mapel_id);
   res.json({ ok: true, data: { code: generateCode(mapel.code, jenjang) }, meta: nowMeta() });
 }));
 
-questionSheetRouter.get('/question-sheets/question-picker', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.get('/question-sheets/question-picker', readSheets, asyncHandler(async (req, res) => {
   const jenjang = requireJenjangCode(req.query.jenjang ?? req.query.jenjang_kode);
   const mapel = req.query.mapel ? requireMapelCode(req.query.mapel) : null;
   const search = req.query.search || null;
@@ -255,7 +258,7 @@ questionSheetRouter.get('/question-sheets/question-picker', manageSheets, asyncH
   });
 }));
 
-questionSheetRouter.get('/question-sheets', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.get('/question-sheets', readSheets, asyncHandler(async (req, res) => {
   const status = req.query.status || 'active';
   if (!['active', 'archived'].includes(status)) {
     throw new ApiError('VALIDATION_ERROR', `status tidak valid: ${status}`);
@@ -292,7 +295,7 @@ questionSheetRouter.get('/question-sheets', manageSheets, asyncHandler(async (re
   });
 }));
 
-questionSheetRouter.get('/question-sheets/:id/questions.pdf', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.get('/question-sheets/:id/questions.pdf', readSheets, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const sheet = await loadSheet(query, id);
   if (!sheet) throw new ApiError('NOT_FOUND', 'Lembar soal tidak ditemukan', 404);
@@ -338,7 +341,7 @@ questionSheetRouter.get('/question-sheets/:id/questions.pdf', manageSheets, asyn
   return questionSheetPdfResponse(res, buffer, sheet);
 }));
 
-questionSheetRouter.get('/question-sheets/:id', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.get('/question-sheets/:id', readSheets, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const sheet = await loadSheet(query, id);
   if (!sheet) throw new ApiError('NOT_FOUND', 'Lembar soal tidak ditemukan', 404);
@@ -349,7 +352,7 @@ questionSheetRouter.get('/question-sheets/:id', manageSheets, asyncHandler(async
   });
 }));
 
-questionSheetRouter.post('/question-sheets', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.post('/question-sheets', createSheets, asyncHandler(async (req, res) => {
   const data = validateCreate(req.body);
   const sheet = await withTransaction(async (client) => {
     const jenjangId = await resolveJenjangId(client, data.jenjangCode);
@@ -378,7 +381,7 @@ questionSheetRouter.post('/question-sheets', manageSheets, asyncHandler(async (r
   res.status(201).json({ ok: true, data: { sheet }, meta: nowMeta() });
 }));
 
-questionSheetRouter.put('/question-sheets/:id', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.put('/question-sheets/:id', updateSheets, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const sheet = await withTransaction(async (client) => {
     const current = await loadSheet(client, id);
@@ -432,7 +435,7 @@ questionSheetRouter.put('/question-sheets/:id', manageSheets, asyncHandler(async
   });
 }));
 
-questionSheetRouter.delete('/question-sheets/:id', manageSheets, asyncHandler(async (req, res) => {
+questionSheetRouter.delete('/question-sheets/:id', deleteSheets, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const sheet = await withTransaction(async (client) => {
     const current = await loadSheet(client, id);

@@ -8,6 +8,26 @@ info:
     mengubah slug, serta unduhan satu ZIP berisi PDF per sesi; varian berkunci memakai permission tryout_questions.key_export. Fase 6aa / ADR-023 mewajibkan jenjang pada soal, lembar soal, tryout, dan program
     belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate
     legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama.
+  x-rbac-matrix: |
+    RBAC granular per operasi CRUD sejak migrasi 048 (ADR-028). Guard backend berbentuk
+    authorizeAny('<resource>.<op>', '<resource>.manage') sehingga role lama pemegang
+    kode payung *.manage (atau questions.write untuk soal) tetap berfungsi.
+    Pemetaan operasi: GET -> <resource>.read, POST -> <resource>.create,
+    PUT/PATCH -> <resource>.update, DELETE -> <resource>.delete.
+    Resource dan prefiks kode: questions (routes.js; review tetap questions.review),
+    question_sheets, mapels (+jenjangs dan mapel-biaya mengikuti mapels.*),
+    participants (siswa/prospektus; ubah password memakai users.password.write),
+    program_belajar (+ sub-resource mapels mengikuti program_belajar.*),
+    tryouts (sesi, peserta, dan registrasi mengikuti tryouts.*; ekspor berkunci tetap
+    tryout_questions.key_export dan tidak dianugerahkan ke admin),
+    roles, users, settings (rekening/branding; bimbel_billing_model.read untuk membaca
+    metode tagihan, .manage untuk mengubahnya), research_queries
+    (read/update; pemakaian agent memakai research_submissions.create),
+    bimbel_tutor, bimbel_room, bimbel_schedule (enrollment+sesi+kehadiran),
+    bimbel_billing (tagihan, pembayaran, diskon, generate, laporan),
+    bimbel_payout (generate, bayar, status, rekonsiliasi).
+    Endpoint auth (/auth/*) dan publik (pendaftaran tryout, branding publik) tidak
+    memakai permission dashboard secara desain; laporan tryout memakai tryout_reports.read.
 security:
 - cookieAuth: []
 servers:

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { requireJenjangCode, requireMapelCode } from './validate.js';
 
 export const researchQueryConfigRouter = Router();
@@ -9,6 +9,8 @@ export const researchQueryConfigRouter = Router();
 const nowMeta = () => ({ ts: new Date().toISOString() });
 const canRead = authorize('research_queries.read');
 const canManage = authorize('research_queries.manage');
+const canUpdate = authorizeAny('research_queries.update', 'research_queries.manage');
+const canReadUsage = authorizeAny('research_queries.read', 'research_queries.update', 'research_queries.manage');
 const canAgent = authorize('research_submissions.create');
 const MAX_QUERY_ITEMS = 10;
 const MAX_QUERY_LENGTH = 300;
@@ -183,7 +185,7 @@ researchQueryConfigRouter.get('/research-query-config', canRead, asyncHandler(as
   res.json({ ok: true, data: { config: await shapeConfigWithPlans(rows[0]) }, meta: nowMeta() });
 }));
 
-researchQueryConfigRouter.put('/research-query-config', canManage, asyncHandler(async (req, res) => {
+researchQueryConfigRouter.put('/research-query-config', canUpdate, asyncHandler(async (req, res) => {
   const body = req.body ?? {};
   const queries = normalizeQueries(body.queries);
   const maxQuestions = normalizeMaxQuestions(
@@ -225,7 +227,7 @@ researchQueryConfigRouter.put('/research-query-config', canManage, asyncHandler(
   res.json({ ok: true, data: { config: await shapeConfigWithPlans(rows[0]) }, meta: nowMeta() });
 }));
 
-researchQueryConfigRouter.get('/research-agent-usage', canManage, asyncHandler(async (req, res) => {
+researchQueryConfigRouter.get('/research-agent-usage', canReadUsage, asyncHandler(async (req, res) => {
   const month = currentMonth();
   const [configRows, usageRows] = await Promise.all([
     query('SELECT max_runs_per_month FROM research_query_config WHERE id = 1'),

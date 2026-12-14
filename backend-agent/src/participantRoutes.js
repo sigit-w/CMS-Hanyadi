@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId } from './validate.js';
 import { hashPassword } from './auth.js';
 import { defaultParticipantPassword, generateParticipantUsername, waDigits } from './identity.js';
@@ -9,7 +9,11 @@ import { defaultParticipantPassword, generateParticipantUsername, waDigits } fro
 export const participantRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
-const manageParticipants = authorize('tryouts.manage');
+const readParticipants = authorizeAny('participants.read', 'tryouts.manage');
+const createParticipants = authorizeAny('participants.create', 'tryouts.manage');
+const updateParticipants = authorizeAny('participants.update', 'tryouts.manage');
+const deleteParticipants = authorizeAny('participants.delete', 'tryouts.manage');
+const writeParticipantPassword = authorizeAny('users.password.write', 'tryouts.manage');
 
 const PARTICIPANT_SELECT = `
   SELECT p.id, p.nama, p.jenis, p.email, p.kelas, p.sekolah,
@@ -221,7 +225,7 @@ async function loadJenis(client, id) {
   return rows[0];
 }
 
-participantRouter.get('/siswa', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.get('/siswa', readParticipants, asyncHandler(async (req, res) => {
   const params = [];
   const where = ["s.jenis = 'siswa'"];
   if (req.query.jenjang_id) {
@@ -243,7 +247,7 @@ participantRouter.get('/siswa', manageParticipants, asyncHandler(async (req, res
   res.json({ ok: true, data: { siswa: rows }, meta: nowMeta() });
 }));
 
-participantRouter.get('/participants', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.get('/participants', readParticipants, asyncHandler(async (req, res) => {
   const prospekFilter = req.query.prospek;
   if (prospekFilter !== undefined && prospekFilter !== 'true' && prospekFilter !== 'false') {
     throw new ApiError('VALIDATION_ERROR', 'prospek harus bernilai true atau false');
@@ -264,14 +268,14 @@ participantRouter.get('/participants', manageParticipants, asyncHandler(async (r
   res.json({ ok: true, data: { participants: rows }, meta: nowMeta() });
 }));
 
-participantRouter.get('/participants/:id/detail', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.get('/participants/:id/detail', readParticipants, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const participant = await loadParticipantDetail(null, id);
   if (!participant) throw new ApiError('NOT_FOUND', 'Peserta tidak ditemukan', 404);
   res.json({ ok: true, data: { participant }, meta: nowMeta() });
 }));
 
-participantRouter.get('/prospektus', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.get('/prospektus', readParticipants, asyncHandler(async (req, res) => {
   const params = [];
   const conditions = ["p.jenis = 'umum'"];
   if (req.query.jenjang_id) {
@@ -288,7 +292,7 @@ participantRouter.get('/prospektus', manageParticipants, asyncHandler(async (req
   res.json({ ok: true, data: { prospektus: rows }, meta: nowMeta() });
 }));
 
-participantRouter.get('/prospektus/:id', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.get('/prospektus/:id', readParticipants, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const prospektus = await loadParticipantDetail(null, id);
   if (!prospektus || prospektus.jenis !== 'umum') {
@@ -297,7 +301,7 @@ participantRouter.get('/prospektus/:id', manageParticipants, asyncHandler(async 
   res.json({ ok: true, data: { prospektus }, meta: nowMeta() });
 }));
 
-participantRouter.post('/prospektus/:id/daftar', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.post('/prospektus/:id/daftar', createParticipants, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const email = requireEmail(req.body?.email);
   const kelas = requireKelas(req.body?.kelas);
@@ -349,7 +353,7 @@ participantRouter.post('/prospektus/:id/daftar', manageParticipants, asyncHandle
   res.status(201).json({ ok: true, data: { participant: result, prospektus_id: id }, meta: nowMeta() });
 }));
 
-participantRouter.post('/participants', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.post('/participants', createParticipants, asyncHandler(async (req, res) => {
   const jenis = requireJenis(req.body?.jenis);
   const nama = requireNama(req.body?.nama);
   const sekolah = requireSekolah(req.body?.sekolah);
@@ -433,7 +437,7 @@ participantRouter.post('/participants', manageParticipants, asyncHandler(async (
   res.status(201).json({ ok: true, data: { participant }, meta: nowMeta() });
 }));
 
-participantRouter.put('/participants/:id', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.put('/participants/:id', updateParticipants, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const isActive = req.body?.is_active === undefined ? true : Boolean(req.body.is_active);
 
@@ -497,7 +501,7 @@ participantRouter.put('/participants/:id', manageParticipants, asyncHandler(asyn
   res.json({ ok: true, data: { participant }, meta: nowMeta() });
 }));
 
-participantRouter.delete('/participants/:id', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.delete('/participants/:id', deleteParticipants, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const participant = await withTransaction(async (client) => {
     const current = await loadJenis(client, id);
@@ -517,7 +521,7 @@ participantRouter.delete('/participants/:id', manageParticipants, asyncHandler(a
   res.json({ ok: true, data: { participant, deleted: true }, meta: nowMeta() });
 }));
 
-participantRouter.post('/participants/:id/prospek', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.post('/participants/:id/prospek', updateParticipants, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
 
   const participant = await withTransaction(async (client) => {
@@ -549,7 +553,7 @@ participantRouter.post('/participants/:id/prospek', manageParticipants, asyncHan
   res.json({ ok: true, data: { participant, prospek: true }, meta: nowMeta() });
 }));
 
-participantRouter.put('/participants/:id/password', manageParticipants, asyncHandler(async (req, res) => {
+participantRouter.put('/participants/:id/password', writeParticipantPassword, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const passwordHash = await hashPassword(requirePassword(req.body?.password, req.body?.confirm_password));
 
