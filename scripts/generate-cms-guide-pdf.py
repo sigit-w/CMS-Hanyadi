@@ -3,7 +3,8 @@
 
 Parser Markdown subset: heading (#..####), paragraf, daftar bullet/nomor,
 tabel pipe, **bold**, `code`, dan [teks](url). Memakai reportlab.
-Output: frontend-agent/public/panduan-cms.pdf (tersaji di /panduan-cms.pdf).
+Output: backend-agent/openapi/panduan-cms.pdf (disajikan lewat
+GET /api/v1/docs/panduan-cms.pdf dengan permission docs.read).
 """
 import pathlib
 import re
@@ -27,7 +28,7 @@ from reportlab.platypus import (
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MD_PATH = ROOT / "docs" / "panduan-dashboard-cms.md"
-OUT_PATH = ROOT / "frontend-agent" / "public" / "panduan-cms.pdf"
+OUT_PATH = ROOT / "backend-agent" / "openapi" / "panduan-cms.pdf"
 
 
 def inline(text):

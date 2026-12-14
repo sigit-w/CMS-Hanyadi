@@ -30,6 +30,7 @@ import { researchQueryConfigRouter } from './researchQueryConfigRoutes.js';
 import { programBelajarRouter } from './programBelajarRoutes.js';
 import { settingsRouter, publicBrandingRouter } from './settingsRoutes.js';
 import { bimbelRouter } from './bimbelRoutes.js';
+import { docsRouter } from './docsRoutes.js';
 
 export const router = Router();
 
@@ -47,6 +48,7 @@ router.use('/uploads', express.static(config.uploadDir, {
 }));
 router.use(publicBrandingRouter);
 router.use(authenticate);
+router.use(docsRouter);
 router.use(roleRouter);
 router.use(mapelRouter);
 router.use(settingsRouter);

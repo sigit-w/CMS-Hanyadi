@@ -251,7 +251,7 @@ test('A-12 daftar permission hanya untuk admin', async () => {
     'bimbel_room.create', 'bimbel_room.delete', 'bimbel_room.manage', 'bimbel_room.read', 'bimbel_room.update',
     'bimbel_schedule.create', 'bimbel_schedule.delete', 'bimbel_schedule.manage', 'bimbel_schedule.read', 'bimbel_schedule.update',
     'bimbel_tutor.create', 'bimbel_tutor.delete', 'bimbel_tutor.manage', 'bimbel_tutor.read', 'bimbel_tutor.update',
-    'cms.access',
+    'cms.access', 'docs.read',
     'mapels.create', 'mapels.delete', 'mapels.manage', 'mapels.read', 'mapels.update',
     'participants.create', 'participants.delete', 'participants.read', 'participants.update',
     'presentation.read',
@@ -474,4 +474,25 @@ test('A-17 permission reports.read default hanya admin dan tidak bisa dicabut da
   const me = await call('/api/v1/auth/me', { headers: { Cookie: cookie } });
   assert.equal(me.status, 200);
   assert.ok(!me.body.data.permissions.includes('reports.read'));
+});
+
+test('A-18 dokumen API dan Panduan CMS hanya untuk admin (docs.read)', async () => {
+  const relogin = await login(reportUsername, reportPassword);
+  assert.equal(relogin.status, 200);
+  const cookie = relogin.headers.getSetCookie().map((item) => item.split(';')[0]).join('; ');
+
+  const noAuth = await fetch(`${BASE}/api/v1/docs/openapi.pdf`);
+  assert.equal(noAuth.status, 401);
+
+  const viewer = await fetch(`${BASE}/api/v1/docs/openapi.pdf`, { headers: { Cookie: cookie } });
+  assert.equal(viewer.status, 403, await viewer.text().catch(() => ''));
+
+  for (const file of ['openapi.pdf', 'panduan-cms.pdf']) {
+    const res = await fetch(`${BASE}/api/v1/docs/${file}`, { headers: { Cookie: await adminCookie() } });
+    assert.equal(res.status, 200, file);
+    assert.match(res.headers.get('content-type') ?? '', /application\/pdf/);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    assert.ok(bytes.length > 10000, file);
+  }
 });

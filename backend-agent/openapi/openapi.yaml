@@ -1266,6 +1266,37 @@ paths:
           description: Tidak memiliki permission tryout_reports.read
         '404':
           description: Peserta tidak ditemukan
+  /api/v1/docs/{file}:
+    get:
+      summary: Unduh dokumen PDF (openapi.pdf | panduan-cms.pdf) — khusus admin (permission docs.read)
+      description: 'File disajikan dari backend-agent/openapi/ dan hanya dapat diakses role dengan permission docs.read (saat ini hanya admin). Tanpa login ditolak 401; login tanpa permission ditolak 403.'
+      parameters:
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - openapi.pdf
+          - panduan-cms.pdf
+      responses:
+        '200':
+          description: File PDF dokumen
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Belum login
+        '403':
+          description: Tidak memiliki permission docs.read
+        '404':
+          description: Dokumen tidak ditemukan
   /api/v1/tryout/questions:
     get:
       summary: Daftar soal approved untuk peserta; Fase 6u dibatasi pada satu sesi (tryout.access)
