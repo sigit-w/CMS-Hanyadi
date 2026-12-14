@@ -312,6 +312,19 @@ export default function App() {
             </div>
           </div>
         )}
+        {can('docs.read') && (
+          <div>
+            <div className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Dokumentasi</div>
+            <div className="space-y-1">
+              <a href="/api/v1/docs/openapi.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                <FileText className="h-4 w-4" /> Dokumentasi API
+              </a>
+              <a href="/api/v1/docs/panduan-cms.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                <BookOpen className="h-4 w-4" /> Panduan CMS
+              </a>
+            </div>
+          </div>
+        )}
       </nav>
       <Separator />
       <div className="p-4">
@@ -320,16 +333,6 @@ export default function App() {
           <div className="mb-2 flex flex-wrap gap-1 mt-1">
             {(session.roles ?? []).map((r) => <Badge key={r} variant="secondary" className="text-[10px] px-1.5 py-0">{r}</Badge>)}
           </div>
-          {can('docs.read') && (
-            <div className="mb-2 space-y-1">
-              <a href="/api/v1/docs/openapi.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                <FileText className="h-4 w-4" /> Dokumentasi API
-              </a>
-              <a href="/api/v1/docs/panduan-cms.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                <BookOpen className="h-4 w-4" /> Panduan CMS
-              </a>
-            </div>
-          )}
           <Button variant="outline" size="sm" className="w-full justify-start" onClick={handleLogout}><LogOut className="h-4 w-4" />Keluar</Button>
         </div>
       </div>
