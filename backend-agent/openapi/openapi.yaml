@@ -1563,6 +1563,52 @@ paths:
           description: Jenjang tidak ditemukan
         '409':
           description: Jenjang masih dipakai peserta
+  /api/v1/mapel-biaya:
+    get:
+      summary: Daftar tarif mapel per jenjang
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: mapel_biaya[]
+        '403':
+          description: Memerlukan questions.read atau mapels.manage
+    put:
+      summary: Simpan tarif mapel per jenjang (bulk upsert)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - items
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - mapel_id
+                    - jenjang_id
+                    - amount
+                    properties:
+                      mapel_id:
+                        type: integer
+                      jenjang_id:
+                        type: integer
+                      amount:
+                        type: number
+                        minimum: 0
+      responses:
+        '200':
+          description: mapel_biaya[]
+        '403':
+          description: Memerlukan mapels.manage
+        '422':
+          description: Validasi item
   /api/v1/mapels:
     get:
       summary: Daftar mapel aktif dengan tryout_count dari tryout_session_mapels (questions.read atau mapels.manage)
@@ -2620,6 +2666,27 @@ paths:
                 started_at:
                   type: string
                   format: date
+                payment_type:
+                  type: string
+                  enum:
+                  - upfront
+                  - tenor
+                  - bulanan
+                  description: Mode paket memakai upfront/tenor; mode bulanan memakai bulanan.
+                tenor:
+                  type: integer
+                  minimum: 1
+                  maximum: 360
+                first_amount_override:
+                  type: number
+                  minimum: 0
+                discount_amount:
+                  type: number
+                  minimum: 0
+                discount_note:
+                  type: string
+                  maxLength: 255
+                  description: Wajib bila discount_amount > 0.
       responses:
         '201':
           description: Dibuat
@@ -2666,6 +2733,37 @@ paths:
           description: Validasi status
         '403':
           description: Memerlukan bimbel_schedule.manage
+        '404':
+          description: Tidak ditemukan
+  /api/v1/bimbel/enrollments/{id}/discount:
+    put:
+      summary: Ubah diskon default enrollment (berlaku untuk invoice baru; alasan wajib bila diskon > 0)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                discount_amount:
+                  type: number
+                  minimum: 0
+                discount_note:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Memerlukan bimbel_billing.manage
         '404':
           description: Tidak ditemukan
   /api/v1/bimbel/sessions:
@@ -3001,6 +3099,41 @@ paths:
           description: Memerlukan bimbel_billing.manage
         '404':
           description: Tidak ditemukan
+  /api/v1/bimbel/invoices/{id}/discount:
+    put:
+      summary: Atur diskon tagihan (nominal terpisah dari amount; alasan wajib bila diskon > 0)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                discount_amount:
+                  type: number
+                  minimum: 0
+                discount_note:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: invoice dengan discount_amount, total_amount, remaining, status
+        '403':
+          description: Memerlukan bimbel_billing.manage
+        '404':
+          description: Tidak ditemukan
+        '409':
+          description: Tagihan dibatalkan
+        '422':
+          description: Diskon melebihi nominal atau alasan kosong
   /api/v1/bimbel/invoices/{id}/payments:
     get:
       summary: Riwayat pembayaran siswa tagihan
@@ -3205,6 +3338,41 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/settings/billing-model:
+    get:
+      summary: Baca metode tagihan Bimbel (paket|bulanan)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: billing_model + updated_at
+        '403':
+          description: Memerlukan mapels.manage
+    put:
+      summary: Ubah metode tagihan Bimbel (owner/admin)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - billing_model
+              properties:
+                billing_model:
+                  type: string
+                  enum:
+                  - paket
+                  - bulanan
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Memerlukan mapels.manage + bimbel_billing_model.manage
+        '422':
+          description: Nilai tidak valid
   /api/v1/settings/branding/{scope}:
     get:
       summary: Baca branding (scope cms|tryout; permission mapels.manage)

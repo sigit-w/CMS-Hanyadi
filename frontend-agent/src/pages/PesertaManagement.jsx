@@ -8,7 +8,8 @@ import {
   getProgramsBelajar,
   getSiswa,
   updateParticipant,
-  updateParticipantPassword
+  updateParticipantPassword,
+  getBillingModel
 } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { usePagination } from '../hooks/usePagination.js';
 import { createSiswaBilling, getBimbelInvoices } from '../api.js';
 
-const EMPTY_FORM = { payment_type: 'upfront', tenor: '1', first_amount_override: '', started_at: '',
+const EMPTY_FORM = { payment_type: 'upfront', tenor: '1', first_amount_override: '', started_at: '', discount_amount: '', discount_note: '',
   nama: '', email: '', kelas: '', sekolah: '',
   program_belajar_session_id: '', jenjang_id: '', wa_orang_tua: '', password: ''
 };
@@ -67,6 +68,13 @@ function nominalFor(paymentType, program, tenor = 1) {
   return String(total);
 }
 
+function monthlyTotalFor(program) {
+  const mapels = program?.mapels ?? [];
+  if (!mapels.length) return null;
+  if (mapels.some((m) => m.monthly_amount === null || m.monthly_amount === undefined)) return null;
+  return mapels.reduce((sum, m) => sum + Number(m.monthly_amount ?? 0), 0);
+}
+
 function scheduleSummary(session) {
   return (session.schedules ?? []).map((schedule) => (
     `${schedule.day} ${schedule.start_time}–${schedule.end_time}`
@@ -81,6 +89,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const [participants, setParticipants] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
+  const [billingModel, setBillingModel] = useState('paket');
   const [unpaidStudentIds, setUnpaidStudentIds] = useState(new Set());
   const [invoices, setInvoices] = useState([]);
   const [createBilling, setCreateBilling] = useState(null);
@@ -109,15 +118,18 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const { pagedRows, pagination, setPage } = usePagination(filteredParticipants, 'vobs:page-size:bimbel-siswa');
 
   async function load() {
-    const [participantData, programData, jenjangData, invoiceData] = await Promise.all([
+    const [participantData, programData, jenjangData, invoiceData, billingData] = await Promise.all([
       getSiswa({ jenjang_id: jenjangFilter || null }),
       getProgramsBelajar(),
       getJenjangs(),
-      getBimbelInvoices().catch(() => ({ invoices: [] }))
+      getBimbelInvoices().catch(() => ({ invoices: [] })),
+      getBillingModel()
     ]);
     setParticipants(participantData.siswa ?? []);
     setPrograms(programData.programs ?? []);
     setJenjangs(jenjangData.jenjangs ?? []);
+    setBillingModel(billingData.billing_model ?? 'paket');
+    setInvoices(invoiceData.invoices ?? []);
     setUnpaidStudentIds(new Set((invoiceData.invoices ?? [])
       .filter((i) => i.status === 'unpaid' || i.status === 'partial').map((i) => String(i.siswa_id))));
   }
@@ -169,18 +181,23 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
     event.preventDefault();
     if (!validateWa(form.wa_orang_tua)) return;
     if (!form.program_belajar_session_id) { setError('Pilih program belajar dan sesi'); return; }
-    if (!form.payment_type) { setError('Metode pembayaran wajib dipilih'); return; }
-    if (form.first_amount_override === '' || Number(form.first_amount_override) < 0) { setError('Nominal billing wajib diisi'); return; }
-    if (form.payment_type === 'tenor' && (!Number.isInteger(Number(form.tenor)) || Number(form.tenor) < 1)) { setError('Jumlah tenor minimal 1'); return; }
+    const paymentType = billingModel === 'bulanan' ? 'bulanan' : form.payment_type;
+    if (!paymentType) { setError('Metode pembayaran wajib dipilih'); return; }
+    if (billingModel !== 'bulanan' && (form.first_amount_override === '' || Number(form.first_amount_override) < 0)) { setError('Nominal billing wajib diisi'); return; }
+    if (paymentType === 'tenor' && (!Number.isInteger(Number(form.tenor)) || Number(form.tenor) < 1)) { setError('Jumlah tenor minimal 1'); return; }
+    const discountAmount = Number(form.discount_amount || 0);
+    if (!Number.isFinite(discountAmount) || discountAmount < 0) { setError('Diskon harus angka nonnegative'); return; }
+    if (discountAmount > 0 && !form.discount_note.trim()) { setError('Alasan diskon wajib diisi'); return; }
     await run(async () => {
-      const { payment_type, tenor, first_amount_override, started_at, ...participant } = form;
+      const { payment_type, tenor, first_amount_override, started_at, discount_amount, discount_note, ...participant } = form;
       const created = await createParticipant(participant);
       await createBimbelEnrollment({
         siswa_id: created.participant.id,
         program_id: created.participant.program_belajar_id,
-        payment_type,
-        ...(payment_type === 'tenor' ? { tenor: Number(tenor) } : {}),
-        first_amount_override: Number(first_amount_override),
+        payment_type: paymentType,
+        ...(paymentType === 'tenor' ? { tenor: Number(tenor) } : {}),
+        ...(billingModel === 'bulanan' ? {} : { first_amount_override: Number(first_amount_override) }),
+        ...(discountAmount > 0 ? { discount_amount: discountAmount, discount_note: discount_note.trim() } : {}),
         ...(started_at ? { started_at } : {})
       });
       setForm({ ...EMPTY_FORM });
@@ -339,6 +356,13 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                             <td className="p-2"><input type="checkbox" aria-label={`${program.name} ${session.name}`}
                               checked={checked} onChange={(e) => setForm((current) => {
                                 const program_belajar_session_id = e.target.checked ? session.id : '';
+                                if (billingModel === 'bulanan') {
+                                  return {
+                                    ...current, program_belajar_session_id,
+                                    payment_type: 'bulanan', tenor: '1',
+                                    first_amount_override: e.target.checked ? String(monthlyTotalFor(program) ?? '') : current.first_amount_override
+                                  };
+                                }
                                 return {
                                   ...current, program_belajar_session_id,
                                   first_amount_override: e.target.checked
@@ -348,7 +372,13 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                               })} /></td>
                             <td className="p-2 font-medium">{program.name}</td><td className="p-2">{session.name}</td>
                             <td className="p-2 min-w-72">{scheduleSummary(session)}</td>
-                            <td className="p-2 whitespace-nowrap">{currency.format(Number(program.biaya ?? 0))}</td>
+                            <td className="p-2 whitespace-nowrap">
+                              {billingModel === 'bulanan'
+                                ? (monthlyTotalFor(program) === null
+                                  ? <span className="text-amber-700">Tarif mapel belum lengkap</span>
+                                  : <span>{currency.format(monthlyTotalFor(program))} / bulan</span>)
+                                : currency.format(Number(program.biaya ?? 0))}
+                            </td>
                           </tr>;
                         })}
                       </tbody>
@@ -361,41 +391,62 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
               </div>
               {form.program_belajar_session_id ? (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="siswa-payment">Metode Pembayaran</Label>
-                    <SelectNative id="siswa-payment" required value={form.payment_type}
-                      onChange={(e) => {
-                        const payment_type = e.target.value;
-                        setForm((current) => {
-                          const program = findProgramForSession(programs, current.jenjang_id, current.program_belajar_session_id);
-                          const tenor = current.tenor || String(program?.upfront_installments ?? 1);
-                          return { ...current, payment_type, tenor, first_amount_override: nominalFor(payment_type, program, tenor) };
-                        });
-                      }}>
-                      <option value="upfront">Full upfront</option>
-                      <option value="bulanan">Bulanan</option>
-                      <option value="tenor">Tenor</option>
-                    </SelectNative>
-                  </div>
-                  {form.payment_type === 'tenor' ? (
+                  {billingModel === 'bulanan' ? (
                     <div className="space-y-2">
-                      <Label htmlFor="siswa-tenor">Jumlah Tenor (bulan)</Label>
-                      <Input id="siswa-tenor" type="number" min="1" max="360" value={form.tenor}
-                        onChange={(e) => {
-                          const tenor = e.target.value.replace(/\D/g, '');
-                          setForm((current) => {
-                            const program = findProgramForSession(programs, current.jenjang_id, current.program_belajar_session_id);
-                            return { ...current, tenor, first_amount_override: nominalFor('tenor', program, tenor || 1) };
-                          });
-                        }} />
+                      <Label>Metode Pembayaran</Label>
+                      <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm">Bulanan — tagihan = jumlah tarif mapel paket</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="siswa-payment">Metode Pembayaran</Label>
+                        <SelectNative id="siswa-payment" required value={form.payment_type}
+                          onChange={(e) => {
+                            const payment_type = e.target.value;
+                            setForm((current) => {
+                              const program = findProgramForSession(programs, current.jenjang_id, current.program_belajar_session_id);
+                              const tenor = current.tenor || String(program?.upfront_installments ?? 1);
+                              return { ...current, payment_type, tenor, first_amount_override: nominalFor(payment_type, program, tenor) };
+                            });
+                          }}>
+                          <option value="upfront">Full upfront</option>
+                          <option value="tenor">Tenor</option>
+                        </SelectNative>
+                      </div>
+                      {form.payment_type === 'tenor' ? (
+                        <div className="space-y-2">
+                          <Label htmlFor="siswa-tenor">Jumlah Tenor (bulan)</Label>
+                          <Input id="siswa-tenor" type="number" min="1" max="360" value={form.tenor}
+                            onChange={(e) => {
+                              const tenor = e.target.value.replace(/\D/g, '');
+                              setForm((current) => {
+                                const program = findProgramForSession(programs, current.jenjang_id, current.program_belajar_session_id);
+                                return { ...current, tenor, first_amount_override: nominalFor('tenor', program, tenor || 1) };
+                              });
+                            }} />
+                        </div>
+                      ) : null}
+                      <div className="space-y-2">
+                        <Label htmlFor="siswa-first-amount">Nominal Billing (Rupiah)</Label>
+                        <Input id="siswa-first-amount" type="number" min="0" step="1" required value={form.first_amount_override}
+                          onChange={(e) => setForm({ ...form, first_amount_override: e.target.value })} />
+                        <p className="text-xs text-muted-foreground">Diisi otomatis dari paket; admin kantor boleh mengubah.</p>
+                      </div>
+                    </>
+                  )}
+                  <div className="space-y-2">
+                    <Label htmlFor="siswa-discount">Diskon (Rupiah)</Label>
+                    <Input id="siswa-discount" type="number" min="0" step="1" value={form.discount_amount}
+                      placeholder="0" onChange={(e) => setForm({ ...form, discount_amount: e.target.value })} />
+                    <p className="text-xs text-muted-foreground">Diskon terpisah dari nominal; disalin ke setiap tagihan baru.</p>
+                  </div>
+                  {Number(form.discount_amount || 0) > 0 ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="siswa-discount-note">Alasan Diskon</Label>
+                      <Input id="siswa-discount-note" maxLength={255} value={form.discount_note}
+                        placeholder="Contoh: siswa berprestasi" onChange={(e) => setForm({ ...form, discount_note: e.target.value })} />
                     </div>
                   ) : null}
-                  <div className="space-y-2">
-                    <Label htmlFor="siswa-first-amount">Nominal Billing (Rupiah)</Label>
-                    <Input id="siswa-first-amount" type="number" min="0" step="1" required value={form.first_amount_override}
-                      onChange={(e) => setForm({ ...form, first_amount_override: e.target.value })} />
-                    <p className="text-xs text-muted-foreground">Diisi otomatis dari paket; admin kantor boleh mengubah.</p>
-                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="siswa-start">Tanggal Mulai / Jatuh Tempo</Label>
                     <Input id="siswa-start" type="date" value={form.started_at}

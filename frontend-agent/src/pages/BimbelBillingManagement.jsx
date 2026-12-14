@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { downloadBimbelInvoices, getBimbelInvoices, getProgramsBelajar, getSiswa, payBimbelInvoice } from '../api.js';
+import { downloadBimbelInvoices, getBimbelInvoices, getProgramsBelajar, getSiswa, payBimbelInvoice, setBimbelInvoiceDiscount } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,9 @@ export default function BimbelBillingManagement() {
   const [pageSize, setPageSize] = usePageSize('vobs:page-size:bimbel-billing');
   const [payment, setPayment] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState('');
+  const [discountInvoice, setDiscountInvoice] = useState(null);
+  const [discountAmount, setDiscountAmount] = useState('');
+  const [discountNote, setDiscountNote] = useState('');
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [downloadFilters, setDownloadFilters] = useState({ from: '', to: '', status: 'all' });
   const [saving, setSaving] = useState(false);
@@ -75,6 +78,23 @@ export default function BimbelBillingManagement() {
     }), 'Pembayaran dicatat'); setPayment(null);
   }
 
+  function openDiscount(invoice) {
+    setDiscountInvoice(invoice);
+    setDiscountAmount(String(Number(invoice.discount_amount ?? 0)));
+    setDiscountNote(invoice.discount_note ?? '');
+    setError('');
+  }
+
+  async function submitDiscount(event) {
+    event.preventDefault(); if (!discountInvoice) return;
+    const invoice = discountInvoice;
+    const amount = Number(discountAmount || 0);
+    if (amount > 0 && !discountNote.trim()) { setError('Alasan diskon wajib diisi'); return; }
+    await run(() => setBimbelInvoiceDiscount(invoice.id, {
+      discount_amount: amount, discount_note: amount > 0 ? discountNote.trim() : ''
+    }), 'Diskon tagihan diperbarui'); setDiscountInvoice(null);
+  }
+
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-bold tracking-tight">Keuangan</h1><p className="text-sm text-muted-foreground">Billing siswa, pembayaran, cicilan, dan pemasukan per paket.</p></div>
@@ -90,12 +110,19 @@ export default function BimbelBillingManagement() {
         <div className="space-y-1"><label className="text-xs">Filter nama</label><Input className="w-52" placeholder="Nama siswa" value={nameFilter} onChange={(e) => { setNameFilter(e.target.value); setPage(1); }} /></div>
       </div>
       <Table><TableHeader><TableRow>
-        <TableHead>Nama Siswa</TableHead><TableHead>Jenjang</TableHead><TableHead>Program Belajar / Paket</TableHead><TableHead>Jenis Billing</TableHead><TableHead>Periode</TableHead><TableHead>Cicilan</TableHead><TableHead>Jumlah</TableHead><TableHead>Dibayar</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
+        <TableHead>Nama Siswa</TableHead><TableHead>Jenjang</TableHead><TableHead>Program Belajar / Paket</TableHead><TableHead>Jenis Billing</TableHead><TableHead>Periode</TableHead><TableHead>Cicilan</TableHead><TableHead>Jumlah</TableHead><TableHead>Diskon</TableHead><TableHead>Total</TableHead><TableHead>Dibayar</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
       </TableRow></TableHeader><TableBody>{visible.map((i) => <TableRow key={i.id}>
         <TableCell className="font-medium">{studentName(i.siswa_id)}</TableCell><TableCell>{jenjang(i.siswa_id)}</TableCell><TableCell>{programName(i.program_id)}</TableCell><TableCell>{i.kind}</TableCell>
         <TableCell className="text-xs">{i.period_month ?? ''} {i.due_date ?? ''}</TableCell><TableCell>{i.installment_no ? `${i.installment_no}/${i.installment_total}` : '—'}</TableCell>
-        <TableCell>{currency.format(Number(i.amount))}</TableCell><TableCell>{currency.format(Number(i.paid_total ?? 0))}</TableCell>
-        <TableCell><Badge className={statusClass[i.status] ?? ''}>{i.status}</Badge></TableCell><TableCell>{i.status !== 'cancelled' && Number(i.remaining ?? i.amount) > 0 && <Button size="sm" variant="outline" onClick={() => openPayment(i)}>Edit Billing</Button>}</TableCell>
+        <TableCell>{currency.format(Number(i.amount))}</TableCell>
+        <TableCell>{Number(i.discount_amount ?? 0) > 0 ? currency.format(Number(i.discount_amount)) : '—'}</TableCell>
+        <TableCell>{currency.format(Number(i.total_amount ?? (Number(i.amount) - Number(i.discount_amount ?? 0))))}</TableCell>
+        <TableCell>{currency.format(Number(i.paid_total ?? 0))}</TableCell>
+        <TableCell><Badge className={statusClass[i.status] ?? ''}>{i.status}</Badge></TableCell>
+        <TableCell className="space-x-1 whitespace-nowrap">
+          {i.status !== 'cancelled' && <Button size="sm" variant="outline" onClick={() => openDiscount(i)}>Diskon</Button>}
+          {i.status !== 'cancelled' && Number(i.remaining ?? i.amount) > 0 && <Button size="sm" variant="outline" onClick={() => openPayment(i)}>Edit Billing</Button>}
+        </TableCell>
       </TableRow>)}</TableBody></Table>
       {filtered.length === 0 && <p className="text-sm text-muted-foreground">Belum ada billing.</p>}
       <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} loading={saving} />
@@ -106,6 +133,15 @@ export default function BimbelBillingManagement() {
         <div className="grid gap-2 text-sm sm:grid-cols-3"><div>Jumlah<br /><strong>{currency.format(Number(payment.amount))}</strong></div><div>Dibayar<br /><strong>{currency.format(Number(payment.paid_total ?? 0))}</strong></div><div>Sisa<br /><strong>{currency.format(Number(payment.remaining ?? payment.amount))}</strong></div></div>
         <div className="space-y-1"><label className="text-xs font-medium">Nominal billing yang dibayar</label><Input type="number" min="1" max={Number(payment.remaining ?? payment.amount)} step="1" required value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} /></div>
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPayment(null)}>Batal</Button><Button type="submit" disabled={saving || !paymentAmount}>Bayar</Button></div>
+      </form>}
+    </Dialog>
+
+    <Dialog open={Boolean(discountInvoice)} onClose={() => setDiscountInvoice(null)} title={discountInvoice ? `Diskon Tagihan #${discountInvoice.id}` : 'Diskon Tagihan'}>
+      {discountInvoice && <form className="space-y-4" onSubmit={submitDiscount}>
+        <div className="grid gap-2 text-sm sm:grid-cols-3"><div>Jumlah<br /><strong>{currency.format(Number(discountInvoice.amount))}</strong></div><div>Diskon saat ini<br /><strong>{currency.format(Number(discountInvoice.discount_amount ?? 0))}</strong></div><div>Total<br /><strong>{currency.format(Number(discountInvoice.total_amount ?? (Number(discountInvoice.amount) - Number(discountInvoice.discount_amount ?? 0))))}</strong></div></div>
+        <div className="space-y-1"><label className="text-xs font-medium">Nominal diskon (Rupiah)</label><Input type="number" min="0" max={Number(discountInvoice.amount)} step="1" required value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} /></div>
+        {Number(discountAmount || 0) > 0 && <div className="space-y-1"><label className="text-xs font-medium">Alasan diskon (wajib)</label><Input maxLength={255} value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Contoh: siswa berprestasi" /></div>}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setDiscountInvoice(null)}>Batal</Button><Button type="submit" disabled={saving}>Simpan Diskon</Button></div>
       </form>}
     </Dialog>
 

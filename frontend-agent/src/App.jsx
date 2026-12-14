@@ -22,6 +22,7 @@ import BimbelRoomManagement from './pages/BimbelRoomManagement.jsx';
 import BimbelBillingManagement from './pages/BimbelBillingManagement.jsx';
 import BimbelSessionManagement from './pages/BimbelSessionManagement.jsx';
 import BimbelPayoutManagement from './pages/BimbelPayoutManagement.jsx';
+import BiayaMapelManagement from './pages/BiayaMapelManagement.jsx';
 import { getMe, logout } from './api.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -66,6 +67,7 @@ const NAV_GROUPS = [
     items: [
       { path: '/bimbel/siswa', hash: '#/bimbel/siswa', label: 'Kelola Siswa', permission: 'tryouts.manage', icon: Users },
       { path: '/bimbel/program-belajar', hash: '#/bimbel/program-belajar', label: 'Kelola Program Belajar', permission: 'program_belajar.manage', icon: GraduationCap },
+      { path: '/bimbel/biaya-mapel', hash: '#/bimbel/biaya-mapel', label: 'Biaya Mapel', permission: 'mapels.manage', icon: BookOpen },
       { path: '/bimbel/tutor', hash: '#/bimbel/tutor', label: 'Tutor / Pengajar', permission: 'bimbel_tutor.manage', icon: GraduationCap },
       { path: '/bimbel/ruang-kelas', hash: '#/bimbel/ruang-kelas', label: 'Ruang Kelas', permission: 'bimbel_room.manage', icon: GraduationCap },
       { path: '/bimbel/tagihan-paket', hash: '#/bimbel/tagihan-paket', label: 'Keuangan', permission: 'bimbel_billing.manage', icon: GraduationCap },
@@ -237,6 +239,8 @@ export default function App() {
         onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/bimbel/program-belajar/new' : '#/bimbel/program-belajar'; }}
       />
     );
+  } else if (activePath === '/bimbel/biaya-mapel') {
+    page = <BiayaMapelManagement />;
   } else if (activePath === '/bimbel/tutor') {
     page = <BimbelTutorManagement tab={route === '/bimbel/tutor/new' ? 'create' : 'list'} onTabChange={(tab) => { window.location.hash = tab === 'create' ? '#/bimbel/tutor/new' : '#/bimbel/tutor'; }} />;
   } else if (activePath === '/bimbel/ruang-kelas') {

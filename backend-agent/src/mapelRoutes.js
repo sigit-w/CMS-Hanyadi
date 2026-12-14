@@ -211,3 +211,42 @@ mapelRouter.delete('/jenjangs/:id', manageMapels, asyncHandler(async (req, res) 
   });
   res.json({ ok: true, data: { jenjang, deleted: true }, meta: nowMeta() });
 }));
+
+// ---------------- Tarif mapel per jenjang ----------------
+mapelRouter.get('/mapel-biaya', readMapels, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT mb.id, mb.mapel_id, mb.jenjang_id, mb.amount, mb.updated_at
+       FROM mapel_biaya mb
+      ORDER BY mb.mapel_id, mb.jenjang_id`
+  );
+  res.json({ ok: true, data: { mapel_biaya: rows }, meta: nowMeta() });
+}));
+
+mapelRouter.put('/mapel-biaya', manageMapels, asyncHandler(async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : null;
+  if (!items) throw new ApiError('VALIDATION_ERROR', 'items wajib berupa array', 422);
+  const normalized = items.map((item, index) => {
+    const mapelId = parseId(String(item?.mapel_id ?? ''), `items[${index}].mapel_id`);
+    const jenjangId = parseId(String(item?.jenjang_id ?? ''), `items[${index}].jenjang_id`);
+    const n = Number(item?.amount);
+    if (!Number.isFinite(n) || n < 0 || n > 999999999999.99) {
+      throw new ApiError('VALIDATION_ERROR', `items[${index}].amount harus angka nonnegative`, 422);
+    }
+    return { mapelId, jenjangId, amount: Math.round((n + Number.EPSILON) * 100) / 100 };
+  });
+  await withTransaction(async (client) => {
+    for (const item of normalized) {
+      await client.query(
+        `INSERT INTO mapel_biaya (mapel_id, jenjang_id, amount)
+         VALUES ($1,$2,$3)
+         ON CONFLICT (mapel_id, jenjang_id) DO UPDATE SET amount = EXCLUDED.amount, updated_at = now()`,
+        [item.mapelId, item.jenjangId, item.amount]
+      );
+    }
+  });
+  const { rows } = await query(
+    `SELECT mb.id, mb.mapel_id, mb.jenjang_id, mb.amount, mb.updated_at
+       FROM mapel_biaya mb ORDER BY mb.mapel_id, mb.jenjang_id`
+  );
+  res.json({ ok: true, data: { mapel_biaya: rows }, meta: nowMeta() });
+}));

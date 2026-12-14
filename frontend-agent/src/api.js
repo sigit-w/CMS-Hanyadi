@@ -109,6 +109,12 @@ export const deleteJenjang = (id) => request(`/jenjangs/${id}`, { method: 'DELET
 export const getBankAccountSetting = () => request('/settings/bank-account');
 export const updateBankAccountSetting = (payload) =>
   request('/settings/bank-account', { method: 'PUT', body: JSON.stringify(payload) });
+export const getBillingModel = () => request('/settings/billing-model');
+export const updateBillingModel = (billing_model) =>
+  request('/settings/billing-model', { method: 'PUT', body: JSON.stringify({ billing_model }) });
+export const getMapelBiaya = () => request('/mapel-biaya');
+export const setMapelBiaya = (items) =>
+  request('/mapel-biaya', { method: 'PUT', body: JSON.stringify({ items }) });
 export const getProgramsBelajar = () => request('/program-belajar');
 export const getProgramBelajar = (id) => request(`/program-belajar/${id}`);
 export const createProgramBelajar = (payload) =>
@@ -328,6 +334,10 @@ export const getBimbelInvoices = (params) => request(withQuery('/bimbel/invoices
 export const getBimbelInvoice = (id) => request(`/bimbel/invoices/${id}`);
 export const payBimbelInvoice = (id, payload) =>
   request(`/bimbel/invoices/${id}/payments`, { method: 'POST', body: JSON.stringify(payload) });
+export const setBimbelInvoiceDiscount = (id, payload) =>
+  request(`/bimbel/invoices/${id}/discount`, { method: 'PUT', body: JSON.stringify(payload) });
+export const setBimbelEnrollmentDiscount = (id, payload) =>
+  request(`/bimbel/enrollments/${id}/discount`, { method: 'PUT', body: JSON.stringify(payload) });
 export async function downloadBimbelInvoices(params = {}) {
   const blob = await blobRequest(withQuery('/bimbel/invoices/download', params));
   const url = URL.createObjectURL(blob);

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   createJenjang, createMapel, deleteJenjang, deleteMapel,
-  getBankAccountSetting, getJenjangs, getMapels,
-  updateBankAccountSetting, updateJenjang, updateMapel,
+  getBankAccountSetting, getBillingModel, getJenjangs, getMapels,
+  updateBankAccountSetting, updateBillingModel, updateJenjang, updateMapel,
   getBranding, updateBranding, uploadBrandingLogo
 } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,16 +38,20 @@ export default function MapelManagement() {
   const [error, setError] = useToastedState('error');
   const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
+  const [billingModel, setBillingModel] = useState('paket');
+  const [billingModelSaving, setBillingModelSaving] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
   async function load() {
-    const [data, jenjangData, bankData] = await Promise.all([
+    const [data, jenjangData, bankData, billingData] = await Promise.all([
       getMapels({ include_inactive: true }),
       getJenjangs({ include_inactive: true }),
-      getBankAccountSetting()
+      getBankAccountSetting(),
+      getBillingModel()
     ]);
     setMapels(data.mapels);
     setJenjangs(jenjangData.jenjangs);
+    setBillingModel(billingData.billing_model ?? 'paket');
     setBankAccount({
       bank_name: bankData.bank_account?.bank_name ?? '',
       account_name: bankData.bank_account?.account_name ?? '',
@@ -140,6 +144,29 @@ export default function MapelManagement() {
     }, 'Pengaturan rekening bank disimpan');
   }
 
+  async function handleBillingModelChange(next) {
+    if (next === billingModel) return;
+    const approved = await confirm({
+      title: 'Ubah metode tagihan Bimbel',
+      description: next === 'bulanan'
+        ? 'Mode bulanan menagih siswa berdasarkan jumlah tarif mapel di paket. Pastikan tarif mapel sudah diisi. Data lama tetap berjalan sebagai legacy.'
+        : 'Mode paket menagih dengan tenor atau full upfront memakai harga paket. Data bulanan lama tetap berjalan sebagai legacy.',
+      confirmLabel: 'Ubah metode'
+    });
+    if (!approved) return;
+    setBillingModelSaving(true);
+    setError('');
+    try {
+      const data = await updateBillingModel(next);
+      setBillingModel(data.billing_model);
+      setNotice(next === 'bulanan' ? 'Metode tagihan diubah ke bulanan per mapel' : 'Metode tagihan diubah ke paket (tenor/upfront)');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBillingModelSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -148,6 +175,28 @@ export default function MapelManagement() {
           Kelola pengaturan umum sistem, termasuk rekening pembayaran, mata pelajaran, dan jenjang.
         </p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Metode Tagihan Bimbel</CardTitle>
+          <CardDescription>Pilih satu metode untuk seluruh sistem. Data lama tetap berjalan sebagai legacy.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <button type="button" onClick={() => handleBillingModelChange('paket')} disabled={billingModelSaving}
+              className={`rounded-lg border p-4 text-left transition ${billingModel === 'paket' ? 'border-primary bg-primary/5' : 'hover:bg-muted/40'}`}>
+              <div className="font-medium">Paket — Tenor / Full Upfront</div>
+              <p className="mt-1 text-xs text-muted-foreground">Harga dari paket Program Belajar. Cocok untuk paket dengan harga tetap.</p>
+            </button>
+            <button type="button" onClick={() => handleBillingModelChange('bulanan')} disabled={billingModelSaving}
+              className={`rounded-lg border p-4 text-left transition ${billingModel === 'bulanan' ? 'border-primary bg-primary/5' : 'hover:bg-muted/40'}`}>
+              <div className="font-medium">Bulanan — Tarif per Mapel</div>
+              <p className="mt-1 text-xs text-muted-foreground">Tagihan = jumlah tarif mapel dalam paket. Atur tarif di menu Biaya Mapel.</p>
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">Metode aktif: <strong>{billingModel === 'bulanan' ? 'Bulanan per mapel' : 'Paket (tenor/upfront)'}</strong>. Mengubah metode hanya memengaruhi pendaftaran baru; enrollment lama memakai snapshot masing-masing.</p>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

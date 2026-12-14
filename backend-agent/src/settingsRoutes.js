@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { authorize } from './authMiddleware.js';
+import { getBillingModel, setBillingModel } from './services/billingModel.js';
 
 export const settingsRouter = Router();
 const adminOnly = authorize('mapels.manage');
@@ -52,8 +53,19 @@ settingsRouter.put('/settings/bank-account', adminOnly, asyncHandler(async (req,
   res.json({ ok: true, data: { bank_account: bankAccount }, meta: nowMeta() });
 }));
 
-export async function loadPublicBankAccount() {
-  const account = await getBankAccount();
+// ---------------- Metode tagihan Bimbel ----------------
+settingsRouter.get('/settings/billing-model', adminOnly, asyncHandler(async (req, res) => {
+  const billing = await getBillingModel();
+  res.json({ ok: true, data: { billing_model: billing.model, updated_at: billing.updated_at }, meta: nowMeta() });
+}));
+
+settingsRouter.put('/settings/billing-model', adminOnly, authorize('bimbel_billing_model.manage'), asyncHandler(async (req, res) => {
+  const model = String(req.body?.billing_model ?? req.body?.model ?? '').toLowerCase().trim();
+  const billing = await setBillingModel(query, model, req.auth.user.id);
+  res.json({ ok: true, data: { billing_model: billing.model, updated_at: billing.updated_at }, meta: nowMeta() });
+}));
+
+export async function loadPublicBankAccount() {  const account = await getBankAccount();
   const hasValue = account.bank_name || account.account_name || account.account_number;
   return hasValue ? {
     bank_name: account.bank_name,

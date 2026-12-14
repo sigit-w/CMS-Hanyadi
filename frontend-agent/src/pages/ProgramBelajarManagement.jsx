@@ -7,7 +7,8 @@ import {
   getMapels,
   getProgramMapels,
   setProgramMapels,
-  updateProgramBelajar
+  updateProgramBelajar,
+  getBillingModel
 } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -92,6 +93,7 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
   const { pagedRows, pagination } = usePagination(programs, 'vobs:page-size:program-belajar');
   const [allMapels, setAllMapels] = useState([]);
   const [selectedMapels, setSelectedMapels] = useState([]);
+  const [billingModel, setBillingModel] = useState('paket');
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useToastedState('error');
@@ -106,8 +108,14 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
 
   useEffect(() => {
     let active = true;
-    Promise.all([load(), getJenjangs(), getMapels({ include_inactive: true })])
-      .then(([, jenjangData, mapelData]) => { if (active) { setJenjangs(jenjangData.jenjangs ?? []); setAllMapels(mapelData.mapels ?? []); } })
+    Promise.all([load(), getJenjangs(), getMapels({ include_inactive: true }), getBillingModel()])
+      .then(([, jenjangData, mapelData, billingData]) => {
+        if (active) {
+          setJenjangs(jenjangData.jenjangs ?? []);
+          setAllMapels(mapelData.mapels ?? []);
+          setBillingModel(billingData.billing_model ?? 'paket');
+        }
+      })
       .catch((err) => { if (active) setError(err.message); });
     return () => { active = false; };
   }, []);
@@ -184,15 +192,19 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
     event.preventDefault();
     const validationError = validateForm(form);
     if (validationError) { setError(validationError); return; }
+    if (billingModel === 'bulanan' && selectedMapels.length === 0) {
+      setError('Mode bulanan: pilih minimal satu mata pelajaran untuk paket ini');
+      return;
+    }
     const payload = {
       name: form.name.trim(),
       jenjang: form.jenjang,
       kelas: Number(form.kelas),
       description: form.description.trim(),
-      biaya: Number(form.biaya || 0),
+      biaya: billingModel === 'bulanan' ? 0 : Number(form.biaya || 0),
       sessions: form.sessions.map((session) => ({ ...session, name: session.name.trim() })),
-      billing_mode: form.billing_mode,
-      monthly_amount: form.monthly_amount === '' ? null : Number(form.monthly_amount),
+      billing_mode: billingModel === 'bulanan' ? 'monthly' : 'upfront',
+      monthly_amount: billingModel === 'bulanan' ? null : (form.monthly_amount === '' ? null : Number(form.monthly_amount)),
       monthly_due_day: form.monthly_due_day === '' ? null : Number(form.monthly_due_day),
       billing_start_date: form.billing_start_date || null,
       upfront_installments: Number(form.upfront_installments || 1)
@@ -265,35 +277,45 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
                   onChange={(event) => updateForm({ kelas: event.target.value.replace(/\D/g, '').slice(0, 2) })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="program-biaya">Biaya</Label>
-                <Input id="program-biaya" type="number" min="0" step="0.01" placeholder="Contoh: 150000"
-                  value={form.biaya} onChange={(event) => updateForm({ biaya: event.target.value })} />
+                <Label>Mode tagihan aktif</Label>
+                <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                  {billingModel === 'bulanan'
+                    ? 'Bulanan — tarif per mapel. Tagihan dihitung dari mapel yang dipilih di bawah.'
+                    : 'Paket — tenor / full upfront. Harga memakai Biaya paket.'}
+                </p>
               </div>
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="program-monthly-amount">Nominal bulanan</Label>
-                  <Input id="program-monthly-amount" type="number" min="0" step="0.01" value={form.monthly_amount}
-                    onChange={(event) => updateForm({ monthly_amount: event.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="program-monthly-due-day">Jatuh tempo tanggal (1-28)</Label>
-                  <Input id="program-monthly-due-day" type="number" min="1" max="28" value={form.monthly_due_day}
-                    onChange={(event) => updateForm({ monthly_due_day: event.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="program-billing-start">Mulai tagihan</Label>
-                  <Input id="program-billing-start" type="date" value={form.billing_start_date}
-                    onChange={(event) => updateForm({ billing_start_date: event.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="program-upfront-installments">Tenor default</Label>
-                  <Input id="program-upfront-installments" type="number" min="1" value={form.upfront_installments}
-                    onChange={(event) => updateForm({ upfront_installments: event.target.value })} />
-                  <p className="text-xs text-muted-foreground">Default tenor; pilihan final di Keloma Siswa saat registrasi.</p>
-                </div>
-              </>
+              {billingModel === 'paket' ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="program-biaya">Biaya paket</Label>
+                    <Input id="program-biaya" type="number" min="0" step="0.01" placeholder="Contoh: 150000"
+                      value={form.biaya} onChange={(event) => updateForm({ biaya: event.target.value })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="program-upfront-installments">Tenor default</Label>
+                    <Input id="program-upfront-installments" type="number" min="1" value={form.upfront_installments}
+                      onChange={(event) => updateForm({ upfront_installments: event.target.value })} />
+                    <p className="text-xs text-muted-foreground">Default tenor; pilihan final di Kelola Siswa saat registrasi.</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="program-monthly-due-day">Jatuh tempo tanggal (1-28)</Label>
+                    <Input id="program-monthly-due-day" type="number" min="1" max="28" value={form.monthly_due_day}
+                      onChange={(event) => updateForm({ monthly_due_day: event.target.value })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="program-billing-start">Mulai tagihan</Label>
+                    <Input id="program-billing-start" type="date" value={form.billing_start_date}
+                      onChange={(event) => updateForm({ billing_start_date: event.target.value })} />
+                  </div>
+                </>
+              )}
               <div className="space-y-2 md:col-span-2">
-                <Label>Mata pelajaran paket (multi-mapel)</Label>
+                <Label>
+                  Mata pelajaran paket {billingModel === 'bulanan' ? '(wajib, menentukan tagihan)' : '(informasi paket)'}
+                </Label>
                 <div className="max-h-32 overflow-y-auto rounded-md border p-2 text-sm">
                   {allMapels.map((m) => <label key={m.id} className="flex items-center gap-2">
                     <input type="checkbox" checked={selectedMapels.map(String).includes(String(m.id))}
@@ -302,6 +324,9 @@ export default function ProgramBelajarManagement({ tab = 'create', onTabChange =
                   </label>)}
                   {allMapels.length === 0 && <span className="text-xs text-muted-foreground">Belum ada mapel (#/mapels)</span>}
                 </div>
+                {billingModel === 'bulanan' && (
+                  <p className="text-xs text-muted-foreground">Total bulanan = jumlah tarif mapel terpilih untuk jenjang paket. Atur tarif di menu Biaya Mapel.</p>
+                )}
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="program-description">Deskripsi Program</Label>

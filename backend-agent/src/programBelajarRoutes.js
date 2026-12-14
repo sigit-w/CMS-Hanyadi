@@ -21,6 +21,16 @@ const PROGRAM_SELECT = `
          to_char(p.billing_start_date, 'YYYY-MM-DD') AS billing_start_date, p.upfront_installments,
          COALESCE(
            (SELECT jsonb_agg(jsonb_build_object(
+              'id', m.id, 'code', m.code, 'name', m.name, 'monthly_amount', mb.amount
+            ) ORDER BY m.id)
+            FROM program_belajar_mapel pm
+            JOIN mapels m ON m.id = pm.mapel_id
+            LEFT JOIN mapel_biaya mb ON mb.mapel_id = m.id AND mb.jenjang_id = p.jenjang_id
+            WHERE pm.program_id = p.id),
+           '[]'::jsonb
+         ) AS mapels,
+         COALESCE(
+           (SELECT jsonb_agg(jsonb_build_object(
               'id', ps.id,
               'name', ps.name,
               'position', ps.position,
