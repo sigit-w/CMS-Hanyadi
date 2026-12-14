@@ -247,10 +247,23 @@ export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
     tryout_name: tryoutName,
     jenjang_id: jenjangId
   }));
-export const getStudentProgressStudents = (search) =>
-  request(withQuery('/reports/student-progress/students', { search: search || null }));
+export const getStudentProgressStudents = (search, jenjangId, kelas) =>
+  request(withQuery('/reports/student-progress/students', {
+    search: search || null,
+    jenjang_id: jenjangId || null,
+    kelas: kelas || null
+  }));
 export const getStudentProgress = (participantId) =>
   request(withQuery('/reports/student-progress', { participant_id: participantId }));
+export const getStudentProgressCohort = ({ search, jenjangId, kelas, sort }) =>
+  request(withQuery('/reports/student-progress/cohort', {
+    search: search || null,
+    jenjang_id: jenjangId || null,
+    kelas: kelas || null,
+    sort: sort || null
+  }));
+export const getStudentProgressBenchmark = (participantId) =>
+  request(withQuery('/reports/student-progress/benchmark', { participant_id: participantId }));
 export const downloadStudentProgress = (participantId) =>
   blobRequest(withQuery('/reports/student-progress/export.xlsx', { participant_id: participantId }));
 export const downloadTryoutQuestions = (tryoutId) =>

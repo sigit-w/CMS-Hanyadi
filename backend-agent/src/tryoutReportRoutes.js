@@ -884,6 +884,7 @@ async function loadStudentProgress(participantId) {
 tryoutReportRouter.get('/reports/student-progress/students', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
   const search = optionalText(req.query.search, 'search');
   const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const kelas = optionalKelas(req.query.kelas);
   const { rows } = await query(
     `SELECT p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama,
             count(DISTINCT ts.session_id)::int AS session_count,
@@ -893,10 +894,11 @@ tryoutReportRouter.get('/reports/student-progress/students', authorize('tryout_r
        JOIN tryout_submissions ts ON ts.participant_id = p.id
       WHERE ($1::text IS NULL OR p.nama ILIKE '%' || $1 || '%' OR p.sekolah ILIKE '%' || $1 || '%')
         AND ($2::bigint IS NULL OR p.jenjang_id = $2)
+        AND ($3::int IS NULL OR p.kelas = $3)
       GROUP BY p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama
       ORDER BY p.nama
       LIMIT 100`,
-    [search, jenjangId]
+    [search, jenjangId, kelas]
   );
   res.json({ ok: true, data: { students: rows }, meta: nowMeta() });
 }));
@@ -1021,4 +1023,146 @@ tryoutReportRouter.get('/reports/student-progress/export.xlsx', authorize('tryou
   res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
   await workbook.xlsx.write(res);
   res.end();
+}));
+
+function optionalKelas(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (!/^\d+$/.test(String(value))) {
+    throw new ApiError('VALIDATION_ERROR', 'kelas harus bilangan bulat 1 sampai 12');
+  }
+  const kelas = Number(value);
+  if (kelas < 1 || kelas > 12) {
+    throw new ApiError('VALIDATION_ERROR', 'kelas harus bilangan bulat 1 sampai 12');
+  }
+  return kelas;
+}
+
+async function loadCohortStudents({ search, jenjangId, kelas }) {
+  const { rows: participants } = await query(
+    `SELECT p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama,
+            count(DISTINCT ts.session_id)::int AS total_sessions,
+            count(ts.id)::int AS total_questions,
+            count(*) FILTER (WHERE ts.is_correct)::int AS total_correct,
+            max(ts.updated_at) AS last_activity_at
+       FROM tryout_participants p
+       JOIN tryout_submissions ts ON ts.participant_id = p.id
+      WHERE ($1::text IS NULL OR p.nama ILIKE '%' || $1 || '%' OR p.sekolah ILIKE '%' || $1 || '%')
+        AND ($2::bigint IS NULL OR p.jenjang_id = $2)
+        AND ($3::int IS NULL OR p.kelas = $3)
+      GROUP BY p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama
+      ORDER BY p.nama
+      LIMIT 500`,
+    [search, jenjangId, kelas]
+  );
+  if (!participants.length) return [];
+  const ids = participants.map((p) => p.id);
+
+  const [sessionRows, violationRows] = await Promise.all([
+    query(
+      `SELECT ts.participant_id, ts.session_id, s.session_date,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE ts.is_correct)::int AS correct
+         FROM tryout_submissions ts
+         JOIN tryout_sessions s ON s.id = ts.session_id
+        WHERE ts.participant_id = ANY($1::bigint[])
+        GROUP BY ts.participant_id, ts.session_id, s.session_date
+        ORDER BY ts.participant_id, s.session_date, ts.session_id`,
+      [ids]
+    ),
+    query(
+      `SELECT a.participant_id, count(*)::int AS violation_total
+         FROM tryout_cbt_violations v
+         JOIN tryout_attempts a ON a.id = v.attempt_id
+        WHERE a.participant_id = ANY($1::bigint[])
+        GROUP BY a.participant_id`,
+      [ids]
+    )
+  ]);
+
+  const scoresByParticipant = new Map();
+  for (const row of sessionRows.rows) {
+    const key = String(row.participant_id);
+    if (!scoresByParticipant.has(key)) scoresByParticipant.set(key, []);
+    const total = Number(row.total ?? 0);
+    scoresByParticipant.get(key).push(total > 0 ? round2((Number(row.correct ?? 0) / total) * 100) : 0);
+  }
+  const violationsByParticipant = new Map(
+    violationRows.rows.map((row) => [String(row.participant_id), Number(row.violation_total ?? 0)])
+  );
+
+  return participants.map((p) => {
+    const scores = scoresByParticipant.get(String(p.id)) ?? [];
+    const last = scores.length ? scores[scores.length - 1] : null;
+    const prev = scores.length > 1 ? scores[scores.length - 2] : null;
+    return {
+      ...p,
+      pct_correct: Number(p.total_questions ?? 0) > 0
+        ? round2((Number(p.total_correct ?? 0) / Number(p.total_questions)) * 100)
+        : 0,
+      avg_session_score: scores.length ? round2(scores.reduce((sum, v) => sum + v, 0) / scores.length) : 0,
+      last_session_score: last,
+      score_trend: last !== null && prev !== null ? round2(last - prev) : null,
+      violation_total: violationsByParticipant.get(String(p.id)) ?? 0
+    };
+  });
+}
+
+tryoutReportRouter.get('/reports/student-progress/cohort', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const search = optionalText(req.query.search, 'search');
+  const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const kelas = optionalKelas(req.query.kelas);
+  const sort = String(req.query.sort ?? 'recent');
+  if (!['name', 'avg_desc', 'last_desc', 'recent'].includes(sort)) {
+    throw new ApiError('VALIDATION_ERROR', 'sort harus salah satu dari name, avg_desc, last_desc, recent');
+  }
+  const cohort = await loadCohortStudents({ search, jenjangId, kelas });
+  const byName = (a, b) => a.nama.localeCompare(b.nama, 'id-ID');
+  const sorted = [...cohort].sort((a, b) => {
+    if (sort === 'name') return byName(a, b);
+    if (sort === 'avg_desc') return b.avg_session_score - a.avg_session_score || byName(a, b);
+    if (sort === 'last_desc') return (b.last_session_score ?? -1) - (a.last_session_score ?? -1) || byName(a, b);
+    return String(b.last_activity_at ?? '').localeCompare(String(a.last_activity_at ?? '')) || byName(a, b);
+  });
+  res.json({ ok: true, data: { cohort: sorted }, meta: nowMeta() });
+}));
+
+tryoutReportRouter.get('/reports/student-progress/benchmark', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const participantId = parseId(req.query.participant_id, 'participant_id');
+  const participantRows = await query(
+    'SELECT id, nama, jenjang_id, jenjang_kode, jenjang_nama, kelas FROM tryout_participants WHERE id = $1',
+    [participantId]
+  );
+  const participant = participantRows.rows[0];
+  if (!participant) throw new ApiError('NOT_FOUND', 'Peserta tidak ditemukan', 404);
+
+  const cohort = await loadCohortStudents({
+    search: null,
+    jenjangId: participant.jenjang_id,
+    kelas: participant.kelas
+  });
+  const self = cohort.find((entry) => String(entry.id) === String(participantId));
+  const studentAvg = self ? Number(self.avg_session_score ?? 0) : 0;
+  const cohortAvg = cohort.length
+    ? round2(cohort.reduce((sum, entry) => sum + Number(entry.avg_session_score ?? 0), 0) / cohort.length)
+    : 0;
+  const belowCount = cohort.filter((entry) => Number(entry.avg_session_score ?? 0) < studentAvg).length;
+  const percentile = cohort.length ? Math.round((belowCount / cohort.length) * 100) : 0;
+
+  res.json({
+    ok: true,
+    data: {
+      benchmark: {
+        participant_id: participant.id,
+        cohort_label: [
+          participant.jenjang_nama || participant.jenjang_kode,
+          participant.kelas != null ? `Kelas ${participant.kelas}` : null
+        ].filter(Boolean).join(' • ') || '-',
+        cohort_size: cohort.length,
+        cohort_avg_score: cohortAvg,
+        student_avg_score: studentAvg,
+        percentile
+      }
+    },
+    meta: nowMeta()
+  });
 }));

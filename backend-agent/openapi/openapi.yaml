@@ -1133,6 +1133,13 @@ paths:
         required: false
         schema:
           type: integer
+      - name: kelas
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 12
       responses:
         '200':
           description: students[] berisi id, nama, sekolah, kelas, jenjang, jumlah sesi/soal, aktivitas terakhir
@@ -1179,6 +1186,62 @@ paths:
                 format: binary
         '400':
           description: participant_id tidak valid
+        '403':
+          description: Tidak memiliki permission tryout_reports.read
+        '404':
+          description: Peserta tidak ditemukan
+  /api/v1/reports/student-progress/cohort:
+    get:
+      summary: Daftar kohort siswa yang sudah mengikuti tryout beserta agregat progresnya (tryout_reports.read)
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 128
+      - name: jenjang_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: kelas
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 12
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - name
+          - avg_desc
+          - last_desc
+          - recent
+        default: recent
+      responses:
+        '200':
+          description: cohort[] berisi identitas, total sesi/soal, % benar, rata-rata skor sesi, skor terakhir, tren, pelanggaran, aktivitas terakhir
+        '400':
+          description: Parameter tidak valid
+        '403':
+          description: Tidak memiliki permission tryout_reports.read
+  /api/v1/reports/student-progress/benchmark:
+    get:
+      summary: Benchmark satu siswa terhadap kohort sejenjang-sekelas (tryout_reports.read)
+      parameters:
+      - name: participant_id
+        in: query
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: benchmark berisi label kohort, ukuran kohort, rata-rata kohort, rata-rata siswa, persentil siswa di kohort
         '403':
           description: Tidak memiliki permission tryout_reports.read
         '404':

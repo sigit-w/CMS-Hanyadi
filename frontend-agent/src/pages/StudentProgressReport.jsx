@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   downloadStudentProgress,
+  getJenjangs,
   getStudentProgress,
+  getStudentProgressBenchmark,
+  getStudentProgressCohort,
   getStudentProgressStudents
 } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Combobox } from '@/components/ui/combobox';
+import { SelectNative } from '@/components/ui/select-native';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination } from '@/components/ui/pagination';
 import { useToastedState } from '@/components/ui/toast';
+import { usePagination } from '../hooks/usePagination.js';
 
 function displayDate(value) {
   const text = String(value ?? '');
@@ -108,14 +115,68 @@ function MasteryBars({ rows, labelOf }) {
   );
 }
 
+function trendLabel(delta) {
+  if (delta == null) return '—';
+  const value = Number(delta);
+  if (value > 0) return `▲ ${value.toFixed(1)}`;
+  if (value < 0) return `▼ ${Math.abs(value).toFixed(1)}`;
+  return '➔ 0,0';
+}
+
+function trendClass(delta) {
+  if (delta == null) return 'text-muted-foreground';
+  if (Number(delta) > 0) return 'text-emerald-700';
+  if (Number(delta) < 0) return 'text-rose-700';
+  return 'text-muted-foreground';
+}
+
+function buildAutoNotes(detail) {
+  if (!detail) return [];
+  const notes = [];
+  const { summary, mastery_mapel: masteryMapel, mastery_difficulty: masteryDifficulty } = detail;
+
+  const mapelCandidates = (masteryMapel ?? []).filter((row) => Number(row.total ?? 0) >= 5);
+  if (mapelCandidates.length) {
+    const weakest = [...mapelCandidates].sort((a, b) => Number(a.pct) - Number(b.pct))[0];
+    notes.push(`Mapel terlemah: ${weakest.mapel} (${Number(weakest.pct).toFixed(1)}% dari ${weakest.total} soal) — pertimbangkan latihan tambahan untuk mapel ini.`);
+  }
+
+  const byDifficulty = new Map((masteryDifficulty ?? []).map((row) => [row.difficulty, row]));
+  const easy = byDifficulty.get('easy');
+  const hard = byDifficulty.get('hard');
+  if (easy && hard && Number(easy.pct) - Number(hard.pct) >= 30) {
+    notes.push(`Skor turun jauh di soal sulit (${Number(hard.pct).toFixed(1)}%) dibanding soal mudah (${Number(easy.pct).toFixed(1)}%) — fokuskan latihan soal bertahap (sedang ke sulit).`);
+  }
+
+  if (summary?.score_trend != null && Number(summary.score_trend) <= -5) {
+    notes.push(`Tren menurun ${Math.abs(Number(summary.score_trend)).toFixed(1)} poin dari sesi sebelumnya — cek kembali materi sesi terakhir.`);
+  } else if (summary?.score_trend != null && Number(summary.score_trend) >= 5) {
+    notes.push(`Tren membaik ${Number(summary.score_trend).toFixed(1)} poin dari sesi sebelumnya.`);
+  }
+
+  if (Number(summary?.violation_total ?? 0) >= 3) {
+    notes.push(`Pelanggaran berulang tercatat ${summary.violation_total} kali — perlu perhatian terhadap kedisiplinan ujian.`);
+  }
+
+  return notes.length ? notes : ['Belum ada catatan khusus dari data saat ini.'];
+}
+
 export default function StudentProgressReport() {
+  const [mode, setMode] = useState('detail');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [jenjangId, setJenjangId] = useState('');
+  const [kelas, setKelas] = useState('');
+  const [jenjangs, setJenjangs] = useState([]);
   const [studentOptions, setStudentOptions] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [detail, setDetail] = useState(null);
+  const [benchmark, setBenchmark] = useState(null);
+  const [cohort, setCohort] = useState([]);
+  const [cohortSort, setCohortSort] = useState('recent');
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useToastedState('error');
+  const { pagedRows: pagedCohort, pagination: cohortPagination } = usePagination(cohort, 'vobs:page-size:student-progress-cohort');
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 350);
@@ -123,8 +184,12 @@ export default function StudentProgressReport() {
   }, [search]);
 
   useEffect(() => {
+    getJenjangs().then((data) => setJenjangs(data.jenjangs ?? [])).catch((err) => setError(err.message));
+  }, []);
+
+  useEffect(() => {
     let active = true;
-    getStudentProgressStudents(debouncedSearch || null)
+    getStudentProgressStudents(debouncedSearch || null, jenjangId || null, kelas || null)
       .then((data) => {
         if (!active) return;
         setStudentOptions((data.students ?? []).map((student) => ({
@@ -136,16 +201,34 @@ export default function StudentProgressReport() {
       })
       .catch((err) => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [debouncedSearch]);
+  }, [debouncedSearch, jenjangId, kelas]);
+
+  useEffect(() => {
+    if (mode !== 'cohort') return undefined;
+    let active = true;
+    getStudentProgressCohort({
+      search: debouncedSearch || null,
+      jenjangId: jenjangId || null,
+      kelas: kelas || null,
+      sort: cohortSort
+    })
+      .then((data) => { if (active) setCohort(data.cohort ?? []); })
+      .catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [mode, debouncedSearch, jenjangId, kelas, cohortSort]);
 
   useEffect(() => {
     if (!selectedId) {
       setDetail(null);
+      setBenchmark(null);
       return undefined;
     }
     let active = true;
     getStudentProgress(selectedId)
       .then((data) => { if (active) setDetail(data.progress); })
+      .catch((err) => { if (active) setError(err.message); });
+    getStudentProgressBenchmark(selectedId)
+      .then((data) => { if (active) setBenchmark(data.benchmark); })
       .catch((err) => { if (active) setError(err.message); });
     return () => { active = false; };
   }, [selectedId]);
@@ -173,14 +256,6 @@ export default function StudentProgressReport() {
 
   const participant = detail?.participant;
   const summary = detail?.summary;
-  const trendDelta = summary?.score_trend;
-  const trendText = trendDelta == null
-    ? '—'
-    : `${trendDelta > 0 ? '▲' : trendDelta < 0 ? '▼' : '➔'} ${Math.abs(Number(trendDelta)).toFixed(1)} poin dari sesi sebelumnya`;
-  const trendClass = trendDelta == null
-    ? 'text-muted-foreground'
-    : trendDelta > 0 ? 'text-emerald-700' : trendDelta < 0 ? 'text-rose-700' : 'text-muted-foreground';
-
   const kpis = useMemo(() => (detail ? [
     { label: 'Total tryout diikuti', value: `${summary.total_sessions} sesi` },
     { label: 'Total soal dijawab', value: `${summary.total_questions}` },
@@ -189,6 +264,14 @@ export default function StudentProgressReport() {
     { label: 'Skor terakhir', value: summary.last_session_score == null ? '—' : Number(summary.last_session_score).toFixed(1) },
     { label: 'Total pelanggaran', value: `${summary.violation_total}` }
   ] : []), [detail]);
+
+  const autoNotes = useMemo(() => buildAutoNotes(detail), [detail]);
+
+  function openStudent(id) {
+    setSelectedId(String(id));
+    setMode('detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   return (
     <div className="space-y-6">
@@ -205,154 +288,327 @@ export default function StudentProgressReport() {
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Pilih Siswa</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Filter Siswa</CardTitle></CardHeader>
         <CardContent>
-          <div className="max-w-xl space-y-1.5">
-            <Label htmlFor="student-progress-picker">Siswa (hanya yang sudah mengikuti tryout)</Label>
-            <Combobox
-              id="student-progress-picker"
-              value={selectedId}
-              onChange={setSelectedId}
-              options={studentOptions}
-              placeholder="Cari nama siswa atau sekolah"
-              emptyMessage="Tidak ada siswa yang cocok"
-            />
-            <p className="text-xs text-muted-foreground">
-              Ketik untuk mencari, lalu pilih siswa untuk melihat progresnya.
-            </p>
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="student-progress-search">Nama / sekolah</Label>
+              <Input
+                id="student-progress-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Ketik nama siswa atau sekolah"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="student-progress-jenjang">Jenjang</Label>
+              <SelectNative id="student-progress-jenjang" value={jenjangId}
+                onChange={(event) => setJenjangId(event.target.value)}>
+                <option value="">Semua jenjang</option>
+                {jenjangs.map((jenjang) => (
+                  <option key={jenjang.id} value={jenjang.id}>{jenjang.kode} — {jenjang.nama}</option>
+                ))}
+              </SelectNative>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="student-progress-kelas">Kelas</Label>
+              <SelectNative id="student-progress-kelas" value={kelas}
+                onChange={(event) => setKelas(event.target.value)}>
+                <option value="">Semua kelas</option>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((value) => (
+                  <option key={value} value={value}>Kelas {value}</option>
+                ))}
+              </SelectNative>
+            </div>
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Filter berlaku untuk daftar pilihan siswa dan daftar kohort. Saring berdasarkan jenjang dan kelas agar daftar tetap singkat saat jumlah siswa banyak.
+          </p>
         </CardContent>
       </Card>
 
-      {!detail && (
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Pilih siswa terlebih dahulu untuk melihat progres tryoutnya.</p>
-          </CardContent>
-        </Card>
-      )}
+      <div className="flex gap-2 border-b" role="tablist">
+        <button type="button" role="tab" aria-selected={mode === 'detail'}
+          className={`px-4 py-2 text-sm font-medium ${mode === 'detail' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`}
+          onClick={() => setMode('detail')}>
+          Detail Siswa
+        </button>
+        <button type="button" role="tab" aria-selected={mode === 'cohort'}
+          className={`px-4 py-2 text-sm font-medium ${mode === 'cohort' ? 'border-b-2 border-primary' : 'text-muted-foreground'}`}
+          onClick={() => setMode('cohort')}>
+          Daftar Kohort
+        </button>
+      </div>
 
-      {detail && participant && (
+      {mode === 'detail' && (
         <>
           <Card>
-            <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
-              <div>
-                <CardTitle className="text-base">{participant.nama}</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {[participant.sekolah || '—', participant.kelas != null ? `Kelas ${participant.kelas}` : null, participant.jenjang_nama || participant.jenjang_kode]
-                    .filter(Boolean)
-                    .join(' • ')}
+            <CardContent className="pt-6">
+              <div className="max-w-xl space-y-1.5">
+                <Label htmlFor="student-progress-picker">Pilih siswa (sudah mengikuti tryout)</Label>
+                <Combobox
+                  id="student-progress-picker"
+                  value={selectedId}
+                  onChange={setSelectedId}
+                  options={studentOptions}
+                  placeholder="Cari nama siswa atau sekolah"
+                  emptyMessage="Tidak ada siswa yang cocok dengan filter"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Pilihan siswa mengikuti filter jenjang/kelas di atas. Ubah filter bila siswa yang dicari tidak muncul.
                 </p>
               </div>
-              <Badge variant="secondary">Aktif terakhir: {displayDateTime(summary.last_activity_at)}</Badge>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {kpis.map((kpi) => (
-                  <div key={kpi.label} className="rounded-md border bg-muted/20 px-4 py-3">
-                    <span className="block text-xs text-muted-foreground">{kpi.label}</span>
-                    <span className="mt-0.5 block text-xl font-semibold">{kpi.value}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-sm">
-                <span className="text-muted-foreground">Tren skor: </span>
-                <strong className={trendClass}>{trendText}</strong>
-              </p>
             </CardContent>
           </Card>
 
-          {detail.trend?.length > 0 && (
+          {!detail && (
             <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Tren Skor per Sesi</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <TrendChart trend={detail.trend} />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Setiap titik adalah satu sesi tryout (skor gabungan semua mapel pada sesi itu), diurutkan dari yang paling awal.
-                </p>
+              <CardContent className="pt-6">
+                <p className="text-sm text-muted-foreground">Pilih siswa terlebih dahulu untuk melihat progres tryoutnya.</p>
               </CardContent>
             </Card>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle className="text-base">Penguasaan per Mapel</CardTitle></CardHeader>
-              <CardContent>
-                <MasteryBars rows={detail.mastery_mapel ?? []} labelOf={(row) => row.mapel} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle className="text-base">Penguasaan per Tingkat Kesulitan</CardTitle></CardHeader>
-              <CardContent>
-                <MasteryBars rows={detail.mastery_difficulty ?? []} labelOf={(row) => DIFFICULTY_LABELS[row.difficulty] ?? row.difficulty} />
-              </CardContent>
-            </Card>
-          </div>
+          {detail && participant && (
+            <>
+              <Card>
+                <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
+                  <div>
+                    <CardTitle className="text-base">{participant.nama}</CardTitle>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {[participant.sekolah || '—', participant.kelas != null ? `Kelas ${participant.kelas}` : null, participant.jenjang_nama || participant.jenjang_kode]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </p>
+                  </div>
+                  <Badge variant="secondary">Aktif terakhir: {displayDateTime(summary.last_activity_at)}</Badge>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {kpis.map((kpi) => (
+                      <div key={kpi.label} className="rounded-md border bg-muted/20 px-4 py-3">
+                        <span className="block text-xs text-muted-foreground">{kpi.label}</span>
+                        <span className="mt-0.5 block text-xl font-semibold">{kpi.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm">
+                    <span className="text-muted-foreground">Tren skor: </span>
+                    <strong className={trendClass(summary.score_trend)}>{trendLabel(summary.score_trend)}</strong>
+                    <span className="text-muted-foreground"> poin dari sesi sebelumnya</span>
+                  </p>
+                </CardContent>
+              </Card>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Riwayat per Sesi</CardTitle></CardHeader>
-            <CardContent>
-              {detail.history?.length > 0 ? (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Card>
+                  <CardHeader><CardTitle className="text-base">Benchmark Kohort</CardTitle></CardHeader>
+                  <CardContent>
+                    {benchmark ? (
+                      <div className="space-y-2 text-sm">
+                        <p>
+                          Kohort pembanding: <strong>{benchmark.cohort_label}</strong> ({benchmark.cohort_size} siswa)
+                        </p>
+                        <p>
+                          Rata-rata kohort: <strong>{Number(benchmark.cohort_avg_score).toFixed(1)}</strong>
+                          {' • '}Rata-rata siswa ini: <strong>{Number(benchmark.student_avg_score).toFixed(1)}</strong>
+                        </p>
+                        <p>
+                          Siswa ini berada di atas <strong>{benchmark.percentile}%</strong> siswa dalam kohortnya
+                          (berdasarkan rata-rata skor per sesi).
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Benchmark belum tersedia.</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader><CardTitle className="text-base">Catatan Otomatis</CardTitle></CardHeader>
+                  <CardContent>
+                    <ul className="list-disc space-y-1.5 pl-5 text-sm">
+                      {autoNotes.map((note) => <li key={note}>{note}</li>)}
+                    </ul>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {detail.trend?.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Tren Skor per Sesi</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <TrendChart trend={detail.trend} />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Setiap titik adalah satu sesi tryout (skor gabungan semua mapel pada sesi itu), diurutkan dari yang paling awal.
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Card>
+                  <CardHeader><CardTitle className="text-base">Penguasaan per Mapel</CardTitle></CardHeader>
+                  <CardContent>
+                    <MasteryBars rows={detail.mastery_mapel ?? []} labelOf={(row) => row.mapel} />
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader><CardTitle className="text-base">Penguasaan per Tingkat Kesulitan</CardTitle></CardHeader>
+                  <CardContent>
+                    <MasteryBars rows={detail.mastery_difficulty ?? []} labelOf={(row) => DIFFICULTY_LABELS[row.difficulty] ?? row.difficulty} />
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader><CardTitle className="text-base">Riwayat per Sesi</CardTitle></CardHeader>
+                <CardContent>
+                  {detail.history?.length > 0 ? (
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Tanggal</TableHead>
+                            <TableHead>Sesi</TableHead>
+                            <TableHead>Mapel</TableHead>
+                            <TableHead>Soal</TableHead>
+                            <TableHead>Benar/Salah</TableHead>
+                            <TableHead>Skor</TableHead>
+                            <TableHead>Peringkat</TableHead>
+                            <TableHead>Status CBT</TableHead>
+                            <TableHead>Durasi</TableHead>
+                            <TableHead>Pelanggaran</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {detail.history.map((row) => (
+                            <TableRow key={`${row.session_id}-${row.mapel_id}`}>
+                              <TableCell className="whitespace-nowrap">{displayDate(row.session_date)}</TableCell>
+                              <TableCell>
+                                <div className="font-medium">{row.session_name}</div>
+                                {row.event_name && <div className="text-xs text-muted-foreground">{row.event_name}</div>}
+                              </TableCell>
+                              <TableCell>{row.mapel}</TableCell>
+                              <TableCell>{row.total}</TableCell>
+                              <TableCell className="whitespace-nowrap">{row.correct} benar • {row.wrong} salah</TableCell>
+                              <TableCell>
+                                <strong className={scoreTextClass(Number(row.score ?? 0))}>{Number(row.score ?? 0).toFixed(1)}</strong>
+                                <div className="mt-1 h-1.5 w-16 overflow-hidden rounded bg-muted">
+                                  <div className={`h-full ${scoreBarClass(Number(row.score ?? 0))}`} style={{ width: `${Math.min(100, Math.max(0, Number(row.score ?? 0)))}%` }} />
+                                </div>
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap">{row.rank}/{row.cohort_size}</TableCell>
+                              <TableCell>
+                                {row.attempt_status ? (
+                                  <Badge variant={row.attempt_status === 'submitted' ? 'default' : 'secondary'}>{row.attempt_status}</Badge>
+                                ) : <span className="text-muted-foreground">—</span>}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap">
+                                {row.duration_minutes == null ? '—' : `${Math.round(Number(row.duration_minutes))} mnt`}
+                              </TableCell>
+                              <TableCell>
+                                {Number(row.violation_count ?? 0) > 0 ? (
+                                  <span className="font-semibold text-rose-700">{row.violation_count}</span>
+                                ) : <span className="text-muted-foreground">0</span>}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Siswa ini belum memiliki riwayat jawaban tryout.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </>
+      )}
+
+      {mode === 'cohort' && (
+        <Card>
+          <CardHeader className="flex-row flex-wrap items-end justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle className="text-base">Daftar Kohort</CardTitle>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {cohort.length} siswa mengikuti filter. Klik nama siswa untuk membuka detail progresnya.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="student-progress-cohort-sort">Urutkan</Label>
+              <SelectNative id="student-progress-cohort-sort" className="w-48" value={cohortSort}
+                onChange={(event) => setCohortSort(event.target.value)}>
+                <option value="recent">Terbaru aktif</option>
+                <option value="avg_desc">Rata-rata tertinggi</option>
+                <option value="last_desc">Skor terakhir tertinggi</option>
+                <option value="name">Nama A–Z</option>
+              </SelectNative>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {cohort.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada siswa yang cocok dengan filter.</p>
+            ) : (
+              <>
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Tanggal</TableHead>
+                        <TableHead>Nama</TableHead>
+                        <TableHead>Sekolah</TableHead>
+                        <TableHead>Kelas</TableHead>
+                        <TableHead>Jenjang</TableHead>
                         <TableHead>Sesi</TableHead>
-                        <TableHead>Mapel</TableHead>
                         <TableHead>Soal</TableHead>
-                        <TableHead>Benar/Salah</TableHead>
-                        <TableHead>Skor</TableHead>
-                        <TableHead>Peringkat</TableHead>
-                        <TableHead>Status CBT</TableHead>
-                        <TableHead>Durasi</TableHead>
+                        <TableHead>% Benar</TableHead>
+                        <TableHead>Rata-rata</TableHead>
+                        <TableHead>Skor Terakhir</TableHead>
+                        <TableHead>Tren</TableHead>
                         <TableHead>Pelanggaran</TableHead>
+                        <TableHead>Terakhir Aktif</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {detail.history.map((row) => (
-                        <TableRow key={`${row.session_id}-${row.mapel_id}`}>
-                          <TableCell className="whitespace-nowrap">{displayDate(row.session_date)}</TableCell>
+                      {pagedCohort.map((row) => (
+                        <TableRow key={row.id}>
                           <TableCell>
-                            <div className="font-medium">{row.session_name}</div>
-                            {row.event_name && <div className="text-xs text-muted-foreground">{row.event_name}</div>}
+                            <button type="button" className="font-medium text-primary hover:underline" onClick={() => openStudent(row.id)}>
+                              {row.nama}
+                            </button>
                           </TableCell>
-                          <TableCell>{row.mapel}</TableCell>
-                          <TableCell>{row.total}</TableCell>
-                          <TableCell className="whitespace-nowrap">{row.correct} benar • {row.wrong} salah</TableCell>
+                          <TableCell>{row.sekolah || '—'}</TableCell>
+                          <TableCell>{row.kelas ?? '—'}</TableCell>
+                          <TableCell>{row.jenjang_kode || '—'}</TableCell>
+                          <TableCell>{row.total_sessions}</TableCell>
+                          <TableCell>{row.total_questions}</TableCell>
+                          <TableCell>{Number(row.pct_correct).toFixed(1)}%</TableCell>
                           <TableCell>
-                            <strong className={scoreTextClass(Number(row.score ?? 0))}>{Number(row.score ?? 0).toFixed(1)}</strong>
-                            <div className="mt-1 h-1.5 w-16 overflow-hidden rounded bg-muted">
-                              <div className={`h-full ${scoreBarClass(Number(row.score ?? 0))}`} style={{ width: `${Math.min(100, Math.max(0, Number(row.score ?? 0)))}%` }} />
-                            </div>
+                            <strong className={scoreTextClass(Number(row.avg_session_score ?? 0))}>
+                              {Number(row.avg_session_score ?? 0).toFixed(1)}
+                            </strong>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap">{row.rank}/{row.cohort_size}</TableCell>
+                          <TableCell>{row.last_session_score == null ? '—' : Number(row.last_session_score).toFixed(1)}</TableCell>
+                          <TableCell className={trendClass(row.score_trend)}>{trendLabel(row.score_trend)}</TableCell>
                           <TableCell>
-                            {row.attempt_status ? (
-                              <Badge variant={row.attempt_status === 'submitted' ? 'default' : 'secondary'}>{row.attempt_status}</Badge>
-                            ) : <span className="text-muted-foreground">—</span>}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            {row.duration_minutes == null ? '—' : `${Math.round(Number(row.duration_minutes))} mnt`}
-                          </TableCell>
-                          <TableCell>
-                            {Number(row.violation_count ?? 0) > 0 ? (
-                              <span className="font-semibold text-rose-700">{row.violation_count}</span>
+                            {Number(row.violation_total ?? 0) > 0 ? (
+                              <span className="font-semibold text-rose-700">{row.violation_total}</span>
                             ) : <span className="text-muted-foreground">0</span>}
                           </TableCell>
+                          <TableCell className="whitespace-nowrap">{displayDateTime(row.last_activity_at)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Siswa ini belum memiliki riwayat jawaban tryout.</p>
-              )}
-            </CardContent>
-          </Card>
-        </>
+                <Pagination {...cohortPagination} />
+              </>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );
