@@ -29,6 +29,67 @@ const CONFIG_RETURNING = `
             max_runs_per_month, updated_by, created_at, updated_at
 `;
 
+// Alias umum untuk mapel yang kodenya tidak muncul apa adanya di teks query.
+const MAPEL_ALIASES = {
+  MTKA: ['mtk'],
+  BIND: ['bindo'],
+  IPAS: ['ipa', 'ips']
+};
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizeWords(text) {
+  return ` ${String(text).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+}
+
+function detectMapelCode(text, mapelRows, fallback = null) {
+  const haystack = normalizeWords(text);
+  let best = null;
+  for (const row of mapelRows) {
+    const candidates = new Set([
+      String(row.code).toLowerCase(),
+      String(row.name).toLowerCase()
+    ]);
+    for (const word of String(row.name).toLowerCase().split(/[^a-z0-9]+/)) {
+      if (word.length >= 5) candidates.add(word);
+    }
+    for (const alias of MAPEL_ALIASES[String(row.code).toUpperCase()] ?? []) {
+      candidates.add(alias);
+    }
+    for (const candidate of candidates) {
+      const needle = normalizeWords(candidate).trim();
+      if (!needle) continue;
+      const pattern = new RegExp(`(^| )${escapeRegex(needle)}( |$)`);
+      if (pattern.test(haystack) && (!best || needle.length > best.length)) {
+        best = { code: row.code, length: needle.length };
+      }
+    }
+  }
+  return best?.code ?? fallback;
+}
+
+async function buildQueryPlans(config) {
+  const { rows } = await query('SELECT code, name FROM mapels WHERE is_active = true ORDER BY id');
+  const queries = String(config.queries ?? '').split('|').map((item) => item.trim()).filter(Boolean);
+  return queries.map((item) => {
+    const detected = detectMapelCode(item, rows, null);
+    return {
+      query: item,
+      mapel: detected ?? config.mapel_code,
+      jenjang: config.jenjang_kode,
+      mapel_source: detected ? 'query' : 'default'
+    };
+  });
+}
+
+async function shapeConfigWithPlans(row) {
+  const config = shapeConfig(row);
+  config.query_plans = await buildQueryPlans(row);
+  return config;
+}
+
 function shapeConfig(row) {
   return {
     queries: String(row.queries).split('|').map((item) => item.trim()).filter(Boolean),
@@ -119,7 +180,7 @@ researchQueryConfigRouter.get('/research-query-config', canRead, asyncHandler(as
   if (!rows[0]) {
     throw new ApiError('NOT_FOUND', 'Konfigurasi query research tidak ditemukan', 404);
   }
-  res.json({ ok: true, data: { config: shapeConfig(rows[0]) }, meta: nowMeta() });
+  res.json({ ok: true, data: { config: await shapeConfigWithPlans(rows[0]) }, meta: nowMeta() });
 }));
 
 researchQueryConfigRouter.put('/research-query-config', canManage, asyncHandler(async (req, res) => {
@@ -161,7 +222,7 @@ researchQueryConfigRouter.put('/research-query-config', canManage, asyncHandler(
        maxSearches, maxResults, maxTokens, maxRuns, req.auth.user.id]
    );
 
-  res.json({ ok: true, data: { config: shapeConfig(rows[0]) }, meta: nowMeta() });
+  res.json({ ok: true, data: { config: await shapeConfigWithPlans(rows[0]) }, meta: nowMeta() });
 }));
 
 researchQueryConfigRouter.get('/research-agent-usage', canManage, asyncHandler(async (req, res) => {
@@ -189,7 +250,7 @@ researchQueryConfigRouter.post('/research-agent-usage/start', canAgent, asyncHan
   if (!config.is_enabled) {
     res.json({
       ok: true,
-      data: { allowed: false, reason: 'disabled', remaining: 0, config: shapeConfig(config) },
+      data: { allowed: false, reason: 'disabled', remaining: 0, config: await shapeConfigWithPlans(config) },
       meta: nowMeta()
     });
     return;
@@ -212,7 +273,7 @@ researchQueryConfigRouter.post('/research-agent-usage/start', canAgent, asyncHan
       allowed,
       reason: allowed ? null : 'monthly_cap',
       remaining: Math.max(0, config.max_runs_per_month - runs),
-      config: shapeConfig(config)
+      config: await shapeConfigWithPlans(config)
     },
     meta: nowMeta()
   });

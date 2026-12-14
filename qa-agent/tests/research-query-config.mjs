@@ -192,6 +192,48 @@ test('QC-06 admin bisa mematikan agent tanpa menghapus konfigurasi', async () =>
   assert.equal(started.body.data.reason, 'disabled');
 });
 
+test('QC-08 query_plans mendeteksi mapel dari teks query dan fallback ke mapel default', async () => {
+  const saved = await api('/api/v1/research-query-config', {
+    method: 'PUT',
+    body: JSON.stringify({
+      queries: [
+        'soal kelas 6 Matematika',
+        'soal IPAS kelas 5',
+        'soal Bahasa Indonesia kelas 3',
+        'soal IPA kelas 4',
+        'soal MTK kelas 4',
+        'soal umum tanpa mapel'
+      ],
+      mapel: original.mapel_code,
+      jenjang: original.jenjang_kode,
+      max_questions: original.max_questions,
+      is_enabled: true,
+      max_searches: 5,
+      max_results_per_query: original.max_results_per_query,
+      max_output_tokens: original.max_output_tokens,
+      max_runs_per_month: original.max_runs_per_month
+    })
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const plans = saved.body.data.config.query_plans;
+  assert.equal(plans.length, 6);
+  assert.equal(plans[0].mapel, 'MTKA');
+  assert.equal(plans[0].mapel_source, 'query');
+  assert.equal(plans[1].mapel, 'IPAS');
+  assert.equal(plans[2].mapel, 'BIND');
+  assert.equal(plans[3].mapel, 'IPAS');
+  assert.equal(plans[4].mapel, 'MTKA');
+  assert.equal(plans[5].mapel, original.mapel_code);
+  assert.equal(plans[5].mapel_source, 'default');
+
+  const started = await api('/api/v1/research-agent-usage/start', {
+    method: 'POST', body: JSON.stringify({})
+  });
+  assert.equal(started.status, 200, JSON.stringify(started.body));
+  assert.ok(Array.isArray(started.body.data.config.query_plans));
+  assert.equal(started.body.data.config.query_plans[0].mapel, 'MTKA');
+});
+
 test('QC-07 kuota bulanan menahan siklus berikutnya dan finish mencatat pemakaian', async () => {
   const current = await api('/api/v1/research-agent-usage');
   assert.equal(current.status, 200, JSON.stringify(current.body));

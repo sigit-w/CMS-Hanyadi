@@ -3689,6 +3689,23 @@ components:
           type: integer
         max_runs_per_month:
           type: integer
+        query_plans:
+          type: array
+          description: Rencana per query; mapel dideteksi dari teks query (nama/kode/alias) dan fallback ke mapel default.
+          items:
+            type: object
+            properties:
+              query:
+                type: string
+              mapel:
+                type: string
+              jenjang:
+                type: string
+              mapel_source:
+                type: string
+                enum:
+                - query
+                - default
         updated_by:
           type: integer
           nullable: true

@@ -39,6 +39,7 @@ export default function ResearchQueryConfig() {
   const [mapels, setMapels] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [plans, setPlans] = useState([]);
   const [usage, setUsage] = useState(null);
   const [error, setError] = useToastedState('error');
   const [notice, setNotice] = useToastedState('success');
@@ -53,6 +54,7 @@ export default function ResearchQueryConfig() {
     ]);
     setForm(toForm(configData.config));
     setUpdatedAt(configData.config.updated_at);
+    setPlans(configData.config.query_plans ?? []);
     setUsage(usageData);
     setMapels(mapelData.mapels.filter((item) => item.is_active));
     setJenjangs(jenjangData.jenjangs.filter((item) => item.is_active));
@@ -79,6 +81,7 @@ export default function ResearchQueryConfig() {
       });
       setForm(toForm(saved.config));
       setUpdatedAt(saved.config.updated_at);
+      setPlans(saved.config.query_plans ?? []);
       setUsage(await getResearchAgentUsage());
       setNotice('Konfigurasi query research agent tersimpan. n8n akan memakainya pada siklus berikutnya.');
     } catch (err) {
@@ -135,7 +138,26 @@ export default function ResearchQueryConfig() {
               />
               <p className="text-xs text-muted-foreground">
                 {form.queries.split('\n').filter((item) => item.trim()).length} query terisi.
+                Agent otomatis memakai mapel yang disebut di tiap query (nama, kode, atau alias seperti MTK/IPA/IPS);
+                jika tidak ada, dipakai mapel default.
               </p>
+              {plans.length > 0 && (
+                <div className="rounded-md border bg-muted/30 p-3 text-xs">
+                  <p className="font-medium">Mapel per query (konfigurasi tersimpan)</p>
+                  <ul className="mt-1 space-y-1">
+                    {plans.map((plan, index) => (
+                      <li key={`${plan.query}-${index}`} className="flex flex-wrap items-baseline gap-1">
+                        <code className="rounded bg-background px-1 py-0.5 font-mono text-[11px]">{plan.mapel}</code>
+                        <span className={plan.mapel_source === 'query' ? 'text-emerald-700' : 'text-muted-foreground'}>
+                          {plan.mapel_source === 'query' ? 'terdeteksi dari query' : 'mapel default'}
+                        </span>
+                        <span className="text-muted-foreground">— {plan.query}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[11px] text-muted-foreground">Simpan ulang untuk memperbarui pratinjau setelah mengubah query.</p>
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
