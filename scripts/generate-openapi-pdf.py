@@ -298,6 +298,14 @@ def build():
     doc.build(story, onFirstPage=header_footer, onLaterPages=header_footer)
     print(f"PDF dibuat: {OUT_PATH} ({OUT_PATH.stat().st_size/1024:.0f} KB)")
 
+    # Salin juga ke folder publik frontend agar dapat diunduh dari domain CMS
+    # (https://cms.hanyadi.web.id/openapi.pdf setelah frontend di-build ulang).
+    import shutil
+
+    public_copy = ROOT / "frontend-agent" / "public" / "openapi.pdf"
+    shutil.copy2(OUT_PATH, public_copy)
+    print(f"PDF juga disalin ke: {public_copy}")
+
 
 def styled_table(rows, widths):
     table = Table(rows, colWidths=widths, repeatRows=1)
