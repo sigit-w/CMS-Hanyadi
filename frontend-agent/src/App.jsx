@@ -317,10 +317,10 @@ export default function App() {
             <div className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Dokumentasi</div>
             <div className="space-y-1">
               <a href="/api/v1/docs/openapi.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-                <FileText className="h-4 w-4" /> Dokumentasi API
+                <FileText className="h-4 w-4" /> Download Dok API
               </a>
               <a href="/api/v1/docs/panduan-cms.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-                <BookOpen className="h-4 w-4" /> Panduan CMS
+                <BookOpen className="h-4 w-4" /> Download Panduan CMS
               </a>
             </div>
           </div>
