@@ -580,7 +580,7 @@ test('Q6AE-10 Marker UI pendaftaran, CMS, dan aset produksi', () => {
 
   for (const marker of [
     'registerForm', 'regNama', 'regSekolah', 'regEmail', 'regKelas', 'regWa',
-    'regProof', 'statusToken', 'styles.css?v=19', 'app.js?v=29'
+    'regProof', 'statusToken', 'styles.css?v=20', 'app.js?v=29'
   ]) {
     assert.ok(html.includes(marker), `Marker halaman pendaftaran "${marker}" tidak ditemukan`);
   }
