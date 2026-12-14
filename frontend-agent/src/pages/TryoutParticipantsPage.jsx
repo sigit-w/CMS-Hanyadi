@@ -471,6 +471,13 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                       <TableCell className="font-medium">
                         <div>{reg.nama}</div>
                         <div className="text-xs text-muted-foreground">{reg.sekolah || '—'} · {reg.wa_orang_tua || reg.email || '—'}</div>
+                        {reg.is_bimbel_student && (
+                          <div className={`text-xs ${reg.matched_siswa_id ? 'text-emerald-700' : 'text-amber-700'}`}>
+                            {reg.matched_siswa_id
+                              ? `Siswa bimbel terverifikasi (${reg.bimbel_identifier})`
+                              : `Mengaku siswa bimbel — pengenal tidak cocok (${reg.bimbel_identifier})`}
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell><Badge variant={reg.jenis === 'umum' ? 'secondary' : 'outline'}>{reg.jenis === 'umum' ? 'Umum' : 'Didik'}</Badge></TableCell>
                       <TableCell>

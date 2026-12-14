@@ -22,6 +22,15 @@
           <label>Sekolah <input id="regSekolah" required maxlength="255"></label>
           <label>Email <span class="muted">(opsional)</span> <input id="regEmail" type="email" maxlength="255" placeholder="nama@email.com"></label>
           <label>Kelas <span class="muted">(opsional)</span> <input id="regKelas" type="number" min="1" max="100"></label>
+          <label>Apakah Anda peserta didik aktif di bimbel kami?</label>
+          <div class="radio-row" style="margin-bottom:12px">
+            <label><input type="radio" name="regBimbelStudent" value="true"> Ya, peserta didik bimbel</label>
+            <label><input type="radio" name="regBimbelStudent" value="false" checked> Bukan</label>
+          </div>
+          <div id="regBimbelIdWrap" hidden>
+            <label>Username peserta didik <input id="regBimbelUsername" maxlength="64" placeholder="Contoh: SD00151234"></label>
+            <p class="muted">Username dan nomor WA orang tua di bawah akan dicocokkan dengan akun peserta didik yang terdaftar agar pendaftaran tertaut ke akun yang sudah ada.</p>
+          </div>
           <label>Nomor WA <input id="regWa" required maxlength="20" placeholder="08xxxxxxxxxx"></label>
           <div id="regProofWrap" hidden>
             <label>Bukti Pembayaran <input id="regProof" type="file" accept="image/*,.pdf"></label>
@@ -127,7 +136,7 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=29" defer></script>
-  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=29 -->
+  <script src="/app.js?v=30" defer></script>
+  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=30 -->
 </body>
 </html>

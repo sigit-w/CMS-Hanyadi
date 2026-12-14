@@ -90,6 +90,8 @@
     regDidikPassword: document.getElementById('regDidikPassword'),
     regProofWrap: document.getElementById('regProofWrap'),
     regProof: document.getElementById('regProof'),
+    regBimbelIdWrap: document.getElementById('regBimbelIdWrap'),
+    regBimbelUsername: document.getElementById('regBimbelUsername'),
     statusCheckForm: document.getElementById('statusCheckForm'),
     statusToken: document.getElementById('statusToken'),
     statusResult: document.getElementById('statusResult')
@@ -1027,6 +1029,15 @@
       const kelas = document.getElementById('regKelas').value;
       if (email) form.set('email', email);
       if (kelas) form.set('kelas', kelas);
+      const isBimbelStudent = document.querySelector('input[name="regBimbelStudent"]:checked')?.value === 'true';
+      const bimbelUsername = document.getElementById('regBimbelUsername')?.value.trim() || '';
+      if (isBimbelStudent && !bimbelUsername) {
+        elements.registerError.textContent = 'Username peserta didik wajib diisi.';
+        elements.registerError.hidden = false;
+        return;
+      }
+      form.set('is_bimbel_student', isBimbelStudent ? 'true' : 'false');
+      if (isBimbelStudent) form.set('bimbel_identifier', bimbelUsername);
       if (elements.regProof.files[0]) form.set('payment_proof', elements.regProof.files[0]);
       const data = await publicApi(`/public/tryout-registration/${encodeURIComponent(elements.registerForm.dataset.slug)}`, {
         method: 'POST',
@@ -1061,6 +1072,12 @@
   if (ROUTE.mode === 'register') {
     elements.registerForm?.addEventListener('submit', handleRegister);
     elements.statusCheckForm?.addEventListener('submit', handleStatusCheck);
+    document.querySelectorAll('input[name="regBimbelStudent"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const isBimbel = document.querySelector('input[name="regBimbelStudent"]:checked')?.value === 'true';
+        if (elements.regBimbelIdWrap) elements.regBimbelIdWrap.hidden = !isBimbel;
+      });
+    });
     loadRegistrationPage();
     return;
   }

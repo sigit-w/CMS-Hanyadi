@@ -555,6 +555,9 @@ function registrationPayload(row) {
     username: row.username ?? null,
     password_plain: row.password_plain ?? null,
     pin_plain: row.pin_plain ?? null,
+    is_bimbel_student: row.is_bimbel_student ?? null,
+    bimbel_identifier: row.bimbel_identifier ?? null,
+    matched_siswa_id: row.matched_siswa_id ? Number(row.matched_siswa_id) : null,
     fee_amount: Number(row.fee_amount ?? 0),
     payment_status: row.payment_status,
     payment_proof_url: row.payment_proof_url,
@@ -670,6 +673,10 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnl
     }
 
     let participantId = reg.participant_id ? Number(reg.participant_id) : null;
+    if (!participantId && reg.matched_siswa_id) {
+      const exists = await client.query('SELECT id FROM siswa WHERE id = $1', [reg.matched_siswa_id]);
+      if (exists.rows[0]) participantId = Number(reg.matched_siswa_id);
+    }
     if (!participantId) {
       const waDigitsValue = String(reg.wa_orang_tua ?? '').replace(/\D/g, '');
       const username = await uniqueUsername(run, generateParticipantUsername(reg.jenjang_kode, waDigitsValue));
@@ -694,10 +701,10 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', adminOnl
     } else if (reg.payment_status !== 'confirmed') {
       await client.query(
         `UPDATE tryout_registrations
-         SET payment_status = 'confirmed', confirmed_at = now(), confirmed_by = $2,
+         SET participant_id = $2, payment_status = 'confirmed', confirmed_at = now(), confirmed_by = $3,
              rejected_at = NULL, rejected_by = NULL, rejection_reason = NULL
          WHERE id = $1`,
-        [reg.id, req.auth.user.id]
+        [reg.id, participantId, req.auth.user.id]
       );
     }
 

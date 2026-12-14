@@ -546,6 +546,74 @@ test('Q6AE-08 Tryout gratis tanpa bukti dan akun siswa mendapat password', async
   assert.deepEqual(me.body.data.roles, ['peserta']);
 });
 
+test('Q6AE-11 Pendaftar peserta didik bimbel tertaut ke akun siswa existing lewat username + WA', async () => {
+  const wa = '081377788899';
+  const inserted = await query(
+    `INSERT INTO siswa
+       (nama, jenis, email, password_hash, password_plain, kelas, sekolah, wa_orang_tua, jenjang_id, username, sumber_pendaftaran)
+     VALUES ('QA Siswa Cocok', 'siswa', 'qa-cocok@qa.test', 'dummy-hash', 'rahasia123', 5, 'SD QA', $1,
+             (SELECT id FROM jenjang WHERE kode = $2), 'SDTESTQA11', 'admin')
+     RETURNING id`,
+    [wa, jenjangCode]
+  );
+  const siswaId = inserted.rows[0].id;
+  createdParticipantIds.push(siswaId);
+
+  const submitted = await submitRegistration(freeEvent.slug, {
+    nama: 'QA Siswa Cocok',
+    sekolah: 'SD QA',
+    wa_orang_tua: wa,
+    email: 'qa-cocok@qa.test',
+    kelas: '5',
+    is_bimbel_student: 'true',
+    bimbel_identifier: 'sdtestqa11'
+  });
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+  const regId = submitted.body.data.registration.id;
+  createdRegistrationIds.push(regId);
+
+  const storedReg = (await query(
+    'SELECT is_bimbel_student, bimbel_identifier, matched_siswa_id, participant_id FROM tryout_registrations WHERE id = $1',
+    [regId]
+  )).rows[0];
+  assert.equal(storedReg.is_bimbel_student, true);
+  assert.equal(Number(storedReg.matched_siswa_id), Number(siswaId));
+  assert.equal(storedReg.participant_id, null);
+
+  const confirmed = await adminApi(
+    `/api/v1/tryouts/${freeEvent.id}/registrations/${regId}/confirm`,
+    { method: 'POST', body: {} }
+  );
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+  const registration = confirmed.body.data.registration;
+  assert.equal(Number(registration.participant_id), Number(siswaId));
+  assert.equal(registration.payment_status, 'confirmed');
+  assert.equal(registration.attached, true);
+
+  const inProspektus = await query('SELECT id FROM prospektus WHERE tryout_registration_id = $1', [regId]);
+  assert.equal(inProspektus.rows.length, 0, 'Pendaftar yang tertaut ke siswa existing tidak boleh dibuatkan akun prospektus baru');
+
+  const status = await api(`/api/v1/public/tryout-registration/status/${submitted.body.data.registration.status_token}`);
+  assert.equal(status.status, 200, JSON.stringify(status.body));
+  assert.equal(status.body.data.credentials.secret, 'rahasia123');
+  assert.equal(status.body.data.credentials.label, 'Password');
+
+  const wrongSubmitted = await submitRegistration(freeEvent.slug, {
+    nama: 'QA Siswa Cocok',
+    sekolah: 'SD QA',
+    wa_orang_tua: '081311122233',
+    is_bimbel_student: 'true',
+    bimbel_identifier: 'SDTESTQA11'
+  });
+  assert.equal(wrongSubmitted.status, 201, JSON.stringify(wrongSubmitted.body));
+  createdRegistrationIds.push(wrongSubmitted.body.data.registration.id);
+  const wrongReg = (await query(
+    'SELECT matched_siswa_id FROM tryout_registrations WHERE id = $1',
+    [wrongSubmitted.body.data.registration.id]
+  )).rows[0];
+  assert.equal(wrongReg.matched_siswa_id, null, 'WA tidak cocok tidak boleh menautkan akun siswa');
+});
+
 test('Q6AE-09 Endpoint admin terlindungi dan endpoint publik tidak bocor', async () => {
   const noAuthList = await api(`/api/v1/tryouts/${paidEvent.id}/registrations`);
   assert.equal(noAuthList.status, 401, JSON.stringify(noAuthList.body));
@@ -583,7 +651,7 @@ test('Q6AE-10 Marker UI pendaftaran, CMS, dan aset produksi', () => {
 
   for (const marker of [
     'registerForm', 'regNama', 'regSekolah', 'regEmail', 'regKelas', 'regWa',
-    'regProof', 'statusToken', 'styles.css?v=20', 'app.js?v=29'
+    'regProof', 'statusToken', 'styles.css?v=20', 'app.js?v=30', 'regBimbelStudent', 'regBimbelUsername'
   ]) {
     assert.ok(html.includes(marker), `Marker halaman pendaftaran "${marker}" tidak ditemukan`);
   }

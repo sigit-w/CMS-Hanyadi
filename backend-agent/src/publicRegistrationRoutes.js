@@ -73,6 +73,18 @@ function requireWa(value) {
   }
 }
 
+function optionalBimbelStudent(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (value === true || value === 'true' || value === '1') return true;
+  if (value === false || value === 'false' || value === '0') return false;
+  throw new ApiError('VALIDATION_ERROR', 'is_bimbel_student harus true atau false');
+}
+
+function normalizeWaForMatch(value) {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits.startsWith('62') && digits.length > 10 ? `0${digits.slice(2)}` : digits;
+}
+
 async function loadEventBySlug(rawSlug) {
   const slug = normalizeSlug(rawSlug);
   const { rows } = await query(
@@ -131,7 +143,25 @@ publicRegistrationRouter.post('/tryout-registration/:slug', proofUpload.single('
     const wa = requireWa(req.body?.wa_orang_tua);
     const email = optionalEmail(req.body?.email);
     const kelas = optionalKelas(req.body?.kelas);
-    const jenis = email ? 'siswa' : 'umum'; // tetap kompatibel dengan skema/flow existing
+    const isBimbelStudent = optionalBimbelStudent(req.body?.is_bimbel_student);
+    const bimbelIdentifier = typeof req.body?.bimbel_identifier === 'string'
+      ? req.body.bimbel_identifier.trim()
+      : '';
+    if (isBimbelStudent === true && !bimbelIdentifier) {
+      throw new ApiError('VALIDATION_ERROR', 'Pengenal peserta didik (username) wajib diisi bagi peserta didik bimbel');
+    }
+    let matchedSiswaId = null;
+    if (isBimbelStudent === true && bimbelIdentifier) {
+      const { rows: candidates } = await query(
+        `SELECT id, wa_orang_tua FROM siswa
+          WHERE username IS NOT NULL AND upper(username) = upper($1) LIMIT 5`,
+        [bimbelIdentifier]
+      );
+      const submittedWa = normalizeWaForMatch(wa.digits);
+      const match = candidates.find((row) => normalizeWaForMatch(row.wa_orang_tua) === submittedWa);
+      if (match) matchedSiswaId = match.id;
+    }
+    const jenis = matchedSiswaId ? 'siswa' : (email ? 'siswa' : 'umum'); // tetap kompatibel dengan skema/flow existing
     const feeAmount = Number(event.fee_amount ?? 0);
     if (feeAmount > 0 && !req.file) {
       throw new ApiError('VALIDATION_ERROR', 'Bukti pembayaran wajib diunggah');
@@ -145,12 +175,14 @@ publicRegistrationRouter.post('/tryout-registration/:slug', proofUpload.single('
         `INSERT INTO tryout_registrations
            (event_id, jenis, nama, sekolah, wa_orang_tua, email, kelas,
             password_hash, password_plain, pin_hash, pin_plain, jenjang_id,
-            fee_amount, payment_status, payment_proof_url, payment_proof_filename, status_token)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9,$10,$11,'pending',$12,$13,$14)
+            fee_amount, payment_status, payment_proof_url, payment_proof_filename, status_token,
+            is_bimbel_student, bimbel_identifier, matched_siswa_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9,$10,$11,'pending',$12,$13,$14,$15,$16,$17)
          RETURNING id, payment_status, status_token, fee_amount, payment_proof_url`,
         [event.id, jenis, nama, sekolah, wa.raw, email, kelas,
           pinHash, wa.digits, event.jenjang_id, feeAmount,
-          stored?.url ?? null, stored?.filename ?? null, statusToken]
+          stored?.url ?? null, stored?.filename ?? null, statusToken,
+          isBimbelStudent, bimbelIdentifier || null, matchedSiswaId]
       );
       const reg = rows[0];
       res.status(201).json({
