@@ -50,7 +50,9 @@ const DIFFICULTY_LABELS = {
   unknown: 'Lainnya'
 };
 
-function TrendChart({ trend }) {
+const MAPEL_PALETTE = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#9333ea', '#0891b2', '#db2777', '#65a30d'];
+
+function TrendChart({ trend, series }) {
   const width = 720;
   const height = 220;
   const pad = { top: 18, right: 16, bottom: 30, left: 38 };
@@ -60,35 +62,46 @@ function TrendChart({ trend }) {
     ? pad.left + innerW / 2
     : pad.left + (index / (trend.length - 1)) * innerW);
   const yAt = (score) => pad.top + innerH - (Math.min(100, Math.max(0, score)) / 100) * innerH;
-  const points = trend.map((point, index) => `${xAt(index)},${yAt(point.score)}`).join(' ');
   const labelEvery = Math.max(1, Math.ceil(trend.length / 8));
+  const totalPoints = series.reduce((sum, s) => sum + s.points.length, 0);
+  const showLabels = totalPoints <= 20;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label="Grafik tren skor per sesi">
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label="Grafik tren skor per sesi berdasarkan mapel">
       {[0, 25, 50, 75, 100].map((value) => (
         <g key={value}>
           <line x1={pad.left} x2={width - pad.right} y1={yAt(value)} y2={yAt(value)} stroke="currentColor" strokeOpacity="0.12" />
           <text x={pad.left - 6} y={yAt(value) + 4} textAnchor="end" fontSize="11" fill="currentColor" opacity="0.6">{value}</text>
         </g>
       ))}
-      {trend.length > 1 && (
-        <polyline points={points} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-      )}
-      {trend.map((point, index) => (
-        <g key={`${point.session_id}-${index}`}>
-          <circle cx={xAt(index)} cy={yAt(point.score)} r="4.5" fill="var(--primary)">
-            <title>{`${displayDate(point.session_date)} — ${point.session_name ?? ''}: ${Number(point.score).toFixed(1)}`}</title>
+      {series.map((s) => (s.points.length > 1 ? (
+        <polyline
+          key={s.label}
+          points={s.points.map((point) => `${xAt(point.index)},${yAt(point.score)}`).join(' ')}
+          fill="none"
+          stroke={s.color}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      ) : null))}
+      {series.map((s) => s.points.map((point) => (
+        <g key={`${s.label}-${point.index}`}>
+          <circle cx={xAt(point.index)} cy={yAt(point.score)} r="4.5" fill={s.color}>
+            <title>{`${displayDate(point.session_date)} — ${point.session_name ?? ''} (${s.label}): ${Number(point.score).toFixed(1)}`}</title>
           </circle>
-          <text x={xAt(index)} y={yAt(point.score) - 9} textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor">
-            {Number(point.score).toFixed(1)}
-          </text>
-          {index % labelEvery === 0 && (
-            <text x={xAt(index)} y={height - 8} textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.6">
-              {displayDate(point.session_date).slice(5)}
+          {showLabels && (
+            <text x={xAt(point.index)} y={yAt(point.score) - 9} textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor">
+              {Number(point.score).toFixed(1)}
             </text>
           )}
         </g>
-      ))}
+      )))}
+      {trend.map((point, index) => (index % labelEvery === 0 ? (
+        <text key={point.session_id} x={xAt(index)} y={height - 8} textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.6">
+          {displayDate(point.session_date).slice(5)}
+        </text>
+      ) : null))}
     </svg>
   );
 }
@@ -267,6 +280,30 @@ export default function StudentProgressReport() {
 
   const autoNotes = useMemo(() => buildAutoNotes(detail), [detail]);
 
+  const chartSeries = useMemo(() => {
+    if (!detail?.trend?.length || !detail?.history?.length) return [];
+    const order = new Map(detail.trend.map((point, index) => [String(point.session_id), index]));
+    const byMapel = new Map();
+    for (const row of detail.history) {
+      const index = order.get(String(row.session_id));
+      if (index === undefined) continue;
+      if (!byMapel.has(row.mapel)) byMapel.set(row.mapel, []);
+      byMapel.get(row.mapel).push({
+        index,
+        score: Number(row.score ?? 0),
+        session_name: row.session_name,
+        session_date: row.session_date
+      });
+    }
+    return [...byMapel.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'id-ID'))
+      .map(([label, points], index) => ({
+        label,
+        color: MAPEL_PALETTE[index % MAPEL_PALETTE.length],
+        points: points.sort((a, b) => a.index - b.index)
+      }));
+  }, [detail]);
+
   function openStudent(id) {
     setSelectedId(String(id));
     setMode('detail');
@@ -440,9 +477,19 @@ export default function StudentProgressReport() {
                     <CardTitle className="text-base">Tren Skor per Sesi</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <TrendChart trend={detail.trend} />
+                    <TrendChart trend={detail.trend} series={chartSeries} />
+                    {chartSeries.length > 1 && (
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                        {chartSeries.map((s) => (
+                          <span key={s.label} className="inline-flex items-center gap-1.5">
+                            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                            {s.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Setiap titik adalah satu sesi tryout (skor gabungan semua mapel pada sesi itu), diurutkan dari yang paling awal.
+                      Setiap garis adalah satu mapel; setiap titik adalah satu sesi tryout untuk mapel tersebut, diurutkan dari yang paling awal. Arahkan kursor ke titik untuk detail sesi.
                     </p>
                   </CardContent>
                 </Card>
