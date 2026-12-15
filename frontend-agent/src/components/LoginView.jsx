@@ -40,7 +40,7 @@ export default function LoginView({ onLogin, branding }) {
               ? <img src={logoUrl} alt="" className="h-full w-full object-contain"
                   onError={() => setLogoFailed(true)} />
               : name.slice(0, 2).toUpperCase()}</div>
-          <h1 className="text-2xl font-semibold tracking-tight">CMS {name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
           <p className="text-sm text-muted-foreground">Masuk untuk mengelola soal, tryout, dan pengguna.</p>
         </div>
         <Card>
