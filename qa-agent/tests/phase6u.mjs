@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { pool, query } from '../../backend-agent/src/db.js';
 import ExcelJS from '../../backend-agent/node_modules/exceljs/excel.js';
 
-const CMS_FILE = '/opt/virtual-office-bank-soal/frontend-agent/src/pages/TryoutManagement.jsx';
-const REPORT_FILE = '/opt/virtual-office-bank-soal/frontend-agent/src/pages/TryoutReport.jsx';
-const TRYOUT_JS = '/opt/virtual-office-bank-soal/tryout-agent/app.js';
-const TRYOUT_HTML = '/opt/virtual-office-bank-soal/tryout-agent/index.html';
+const CMS_FILE = '/opt/bo-bimbel/frontend-agent/src/pages/TryoutManagement.jsx';
+const REPORT_FILE = '/opt/bo-bimbel/frontend-agent/src/pages/TryoutReport.jsx';
+const TRYOUT_JS = '/opt/bo-bimbel/tryout-agent/app.js';
+const TRYOUT_HTML = '/opt/bo-bimbel/tryout-agent/index.html';
 const PRESENTATION = PRESENTATION_BASE;
 
 const suffix = crypto.randomBytes(4).toString('hex');

@@ -11,7 +11,7 @@ import {
 } from './auth-helper.mjs';
 import { query, pool } from '../../backend-agent/src/db.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 const DIST = `${ROOT}/frontend-agent/dist/assets`;
 const TEMPLATE_CSV = `${ROOT}/frontend-agent/public/templates/template-soal.csv`;
 const TEMPLATE_XLSX = `${ROOT}/frontend-agent/public/templates/template-soal.xlsx`;

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { adminHeaders, API_BASE } from './auth-helper.mjs';
 import { query, pool } from '../../backend-agent/src/db.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 const FRONTEND_SRC = `${ROOT}/frontend-agent/src`;
 const TRYOUT_DIR = `${ROOT}/tryout-agent`;
 const N8N_WORKFLOW = `${ROOT}/n8n/research-agent.workflow.json`;

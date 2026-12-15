@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from '../../backend-agent/node_modules/exceljs/excel.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 
 function read(relativePath) {
   return readFileSync(`${ROOT}/${relativePath}`, 'utf8');

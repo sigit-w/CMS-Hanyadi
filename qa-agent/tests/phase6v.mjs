@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import ExcelJS from '../../backend-agent/node_modules/exceljs/excel.js';
 import { query } from '../../backend-agent/src/db.js';
 
-const REPORT_FILE = '/opt/virtual-office-bank-soal/frontend-agent/src/pages/TryoutReport.jsx';
+const REPORT_FILE = '/opt/bo-bimbel/frontend-agent/src/pages/TryoutReport.jsx';
 const createdSessionIds = [];
 let tkaEvent;
 const FORBIDDEN_MARKERS = [

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { adminHeaders, API_BASE } from './auth-helper.mjs';
 import { query } from '../../backend-agent/src/db.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 const suffix = crypto.randomBytes(6).toString('hex');
 const approveStem = `QA6AB riset approve ${suffix}`;
 const rejectStem = `QA6AB riset reject ${suffix}`;

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { query, pool } from '../../backend-agent/src/db.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 const DIST = `${ROOT}/frontend-agent/dist/assets`;
 const OPENAPI = `${ROOT}/backend-agent/openapi/openapi.yaml`;
 const DB_DOC = `${ROOT}/db/README.md`;

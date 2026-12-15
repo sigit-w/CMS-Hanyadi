@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const SOURCE = '/opt/virtual-office-bank-soal/frontend-agent/src/App.jsx';
+const SOURCE = '/opt/bo-bimbel/frontend-agent/src/App.jsx';
 const app = readFileSync(SOURCE, 'utf8');
 const groupsSource = app.slice(app.indexOf('const NAV_GROUPS'), app.indexOf('const NAV_STANDALONE'));
 

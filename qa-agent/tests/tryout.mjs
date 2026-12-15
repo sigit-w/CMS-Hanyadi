@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { query, pool } from '../../backend-agent/src/db.js';
 
-const DIR = '/opt/virtual-office-bank-soal/tryout-agent';
+const DIR = '/opt/bo-bimbel/tryout-agent';
 const MAIN = API_BASE;
 const PRESENTATION = PRESENTATION_BASE;
 

@@ -12,7 +12,7 @@ const execFileAsync = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '..');
 const DIST = path.join(APP_ROOT, 'dist');
-const REPO_ROOT = process.env.REPO_ROOT || '/opt/virtual-office-bank-soal';
+const REPO_ROOT = process.env.REPO_ROOT || '/opt/bo-bimbel';
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 8084);
 

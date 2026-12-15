@@ -11,7 +11,7 @@ import { query, pool } from '../../backend-agent/src/db.js';
 import { config } from '../../backend-agent/src/config.js';
 import { questionSheetPdfFilename, exportHelpers } from '../../backend-agent/src/tryoutExport.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 const FRONTEND_SRC = `${ROOT}/frontend-agent/src`;
 const FRONTEND_DIST = `${ROOT}/frontend-agent/dist`;
 const BACKEND_SRC = `${ROOT}/backend-agent/src`;

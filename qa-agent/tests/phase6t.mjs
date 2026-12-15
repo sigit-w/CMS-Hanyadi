@@ -9,9 +9,9 @@ import { pool, query } from '../../backend-agent/src/db.js';
 
 const BACKEND = API_BASE;
 const PRESENTATION = PRESENTATION_BASE;
-const CMS_FILE = '/opt/virtual-office-bank-soal/frontend-agent/src/pages/TryoutManagement.jsx';
-const TRYOUT_JS = '/opt/virtual-office-bank-soal/tryout-agent/app.js';
-const TRYOUT_HTML = '/opt/virtual-office-bank-soal/tryout-agent/index.html';
+const CMS_FILE = '/opt/bo-bimbel/frontend-agent/src/pages/TryoutManagement.jsx';
+const TRYOUT_JS = '/opt/bo-bimbel/tryout-agent/app.js';
+const TRYOUT_HTML = '/opt/bo-bimbel/tryout-agent/index.html';
 
 const suffix = crypto.randomBytes(4).toString('hex');
 const participantEmail = `qa_6t_${suffix}@qa.test`;

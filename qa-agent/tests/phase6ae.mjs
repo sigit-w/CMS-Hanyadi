@@ -13,7 +13,7 @@ import {
 import { query, pool } from '../../backend-agent/src/db.js';
 import { config } from '../../backend-agent/src/config.js';
 
-const ROOT = '/opt/virtual-office-bank-soal';
+const ROOT = '/opt/bo-bimbel';
 const TRYOUT_HTML = `${ROOT}/tryout-agent/index.html`;
 const TRYOUT_JS = `${ROOT}/tryout-agent/app.js`;
 const CMS_TRYOUT = `${ROOT}/frontend-agent/src/pages/TryoutManagement.jsx`;

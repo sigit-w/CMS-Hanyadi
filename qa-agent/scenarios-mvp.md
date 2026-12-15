@@ -28,4 +28,4 @@ Base URL: `http://127.0.0.1:8082`. Kontrak aktif mengikuti ADR-004 / Fase 6j; sk
 | S-21 | Endpoint `/presentation-versions`, `/questions/:id/readiness`, `/questions/:id/variants` | 404 `NOT_FOUND` |
 | S-22 | Payload `version`/`ready_version` | Tidak dipakai; respons tanpa field `readiness`/`is_multi_version_ready` |
 
-Eksekusi: `node --test /opt/virtual-office-bank-soal/qa-agent/tests/mvp-smoke.mjs`
+Eksekusi: `node --test /opt/bo-bimbel/qa-agent/tests/mvp-smoke.mjs`

@@ -6,7 +6,7 @@ import { query, pool } from '../../backend-agent/src/db.js';
 
 const MAIN = API_BASE;
 const PRESENTATION = PRESENTATION_BASE;
-const DIST = '/opt/virtual-office-bank-soal/frontend-agent/dist/assets';
+const DIST = '/opt/bo-bimbel/frontend-agent/dist/assets';
 
 async function call(base, path, options = {}) {
   const headers = await adminHeaders({ 'Content-Type': 'application/json' });
@@ -220,7 +220,7 @@ test('P5-14 halaman/menu CMS tetap terpisah', () => {
   assert.ok(!bundle.includes('Kelola Siswa Tryout'),
     'Label lama Kelola Siswa Tryout tidak boleh tampil lagi');
 
-  const apiSource = readFileSync('/opt/virtual-office-bank-soal/frontend-agent/src/api.js', 'utf8');
+  const apiSource = readFileSync('/opt/bo-bimbel/frontend-agent/src/api.js', 'utf8');
   for (const helper of [
     "export const getSiswa = (params) => request(withQuery('/siswa', params));",
     "export const getParticipants = (params) => request(withQuery('/participants', params));",
@@ -231,7 +231,7 @@ test('P5-14 halaman/menu CMS tetap terpisah', () => {
   assert.ok(apiSource.includes('Object.entries(params ?? {})'),
     'withQuery harus aman saat dipanggil tanpa parameter');
 
-  const comboboxSource = readFileSync('/opt/virtual-office-bank-soal/frontend-agent/src/components/ui/combobox.jsx', 'utf8');
+  const comboboxSource = readFileSync('/opt/bo-bimbel/frontend-agent/src/components/ui/combobox.jsx', 'utf8');
   assert.ok(comboboxSource.includes('setOpen(false)'), 'Combobox harus menutup opsi setelah dipilih');
   assert.ok(comboboxSource.includes('onClick={(event) => {'), 'Combobox harus punya handler klik untuk membuka ulang');
   assert.ok(comboboxSource.includes('setOpen(true)'), 'Combobox harus bisa dibuka ulang setelah dipilih');

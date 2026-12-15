@@ -244,20 +244,20 @@ test('J-07 pagination CMS page1/page2/limit20, total, filter, dan hapus item ter
 });
 
 test('J-08 stem tidak bold di bundle CMS dan CSS/JS tryout', () => {
-  const dashboard = readFileSync('/opt/virtual-office-bank-soal/frontend-agent/src/pages/Dashboard.jsx', 'utf8');
+  const dashboard = readFileSync('/opt/bo-bimbel/frontend-agent/src/pages/Dashboard.jsx', 'utf8');
   const stemLine = dashboard.split('\n').find((line) => line.includes('{question.stem}'));
   assert.ok(stemLine, 'baris stem CMS harus ada');
   assert.match(stemLine, /<p className="text-sm leading-snug line-clamp-2">/);
   assert.doesNotMatch(stemLine, /font-(medium|semibold|bold)/);
 
-  const bundleName = readdirSync('/opt/virtual-office-bank-soal/frontend-agent/dist/assets')
+  const bundleName = readdirSync('/opt/bo-bimbel/frontend-agent/dist/assets')
     .find((file) => file.endsWith('.js'));
-  const bundle = readFileSync(`/opt/virtual-office-bank-soal/frontend-agent/dist/assets/${bundleName}`, 'utf8');
+  const bundle = readFileSync(`/opt/bo-bimbel/frontend-agent/dist/assets/${bundleName}`, 'utf8');
   assert.match(bundle, /Halaman /);
   assert.doesNotMatch(bundle, /Siap versi/);
 
-  const app = readFileSync('/opt/virtual-office-bank-soal/tryout-agent/app.js', 'utf8');
-  const css = readFileSync('/opt/virtual-office-bank-soal/tryout-agent/styles.css', 'utf8');
+  const app = readFileSync('/opt/bo-bimbel/tryout-agent/app.js', 'utf8');
+  const css = readFileSync('/opt/bo-bimbel/tryout-agent/styles.css', 'utf8');
   const stemSection = app.slice(app.indexOf('function renderQuestion('), app.indexOf('function updateTimer('));
   assert.ok(stemSection.length > 0, 'blok renderQuestion harus ditemukan');
   assert.doesNotMatch(stemSection, /<strong>/);

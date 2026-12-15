@@ -10,11 +10,11 @@ import { query, pool } from '../../backend-agent/src/db.js';
 
 const BACKEND = API_BASE;
 const PRESENTATION = PRESENTATION_BASE;
-const CMS_FILE = '/opt/virtual-office-bank-soal/frontend-agent/src/pages/TryoutManagement.jsx';
-const TRYOUT_HTML = '/opt/virtual-office-bank-soal/tryout-agent/index.html';
-const TRYOUT_JS = '/opt/virtual-office-bank-soal/tryout-agent/app.js';
-const OPENAPI = '/opt/virtual-office-bank-soal/backend-agent/openapi/openapi.yaml';
-const DB_DOC = '/opt/virtual-office-bank-soal/db/README.md';
+const CMS_FILE = '/opt/bo-bimbel/frontend-agent/src/pages/TryoutManagement.jsx';
+const TRYOUT_HTML = '/opt/bo-bimbel/tryout-agent/index.html';
+const TRYOUT_JS = '/opt/bo-bimbel/tryout-agent/app.js';
+const OPENAPI = '/opt/bo-bimbel/backend-agent/openapi/openapi.yaml';
+const DB_DOC = '/opt/bo-bimbel/db/README.md';
 
 const suffix = crypto.randomBytes(4).toString('hex');
 const umumNama = `QA Umum ${suffix}`;
