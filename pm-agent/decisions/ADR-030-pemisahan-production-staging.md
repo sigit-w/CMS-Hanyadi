@@ -5,7 +5,7 @@
 | ID | ADR-030 |
 | Tanggal | 2026-12-15 |
 | Pemilik | PM / Pemilik produk |
-| Status | **accepted (rancangan)** — eksekusi menunggu aba-aba; belum ada perubahan infra yang dilakukan |
+| Status | **accepted (rancangan)** — migrasi hostname ke `bo` sudah dieksekusi 2026-12-15 (lihat catatan di bawah); pemisahan database/staging **ditunda** menunggu server instance lain sesuai keputusan pemilik |
 | Terkait | ADR-028 (RBAC), ADR-029 (jadwal sesi), DNS `bo.hanyadi.web.id` (production) vs `cms.hanyadi.web.id` (staging) |
 | Keputusan | Pisahkan production dan staging di level database + proses backend pada server yang sama; hostname saja tidak cukup |
 
@@ -141,6 +141,18 @@ tetap ada (tidak berbahaya) atau dihapus.
   paling kuat, tetapi beban operasional dan migrasi server baru tidak
   sebanding untuk kebutuhan tahap ini. Rancangan dua-database di satu server
   dapat dimutakhirkan ke model ini nanti tanpa mengubah rancangan DNS/nginx.
+
+## Eksekusi sebagian — migrasi hostname (2026-12-15)
+
+Atas keputusan pemilik, hostname production dipindahkan sekarang tanpa pemisahan database (database tunggal dipertahankan; rencana dua-database di atas ditunda sampai tersedia server instance lain):
+
+- Record DNS `bo.hanyadi.web.id` ditambahkan pemilik di Cloudflare (proxied ke origin yang sama); sertifikat origin wildcard `*.hanyadi.web.id` sudah meng-cover nama ini.
+- Vhost nginx CMS kini melayani **kedua** nama (`server_name cms.… bo.…`, root dist yang sama, proxy `/api` yang sama) — `cms` tetap berfungsi sebagai alias agar tidak ada tautan/bookmark yang putus dan rollback selalu mungkin.
+- Workflow n8n research agent dialihkan dari `cms.` ke `bo.` **sebelum** perubahan nama apa pun lebih lanjut (4 URL diganti di `n8n/research-agent.workflow.json`, di-import ulang dan di-publish; terverifikasi aktif di instance live).
+- Cookie sesi tidak berubah (`Domain=.hanyadi.web.id`) sehingga pengguna tetap login di hostname baru.
+- Default `QA_UI_BASE` pada `mvp-smoke.mjs` dialihkan ke `bo.…`.
+
+Sisa rancangan di atas (database staging, service backend kedua, cookie prefix) berstatus **ditunda** dan berlaku kembali saat instance server lain tersedia.
 
 ## Kriteria selesai
 
