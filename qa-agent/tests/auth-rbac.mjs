@@ -476,7 +476,7 @@ test('A-17 permission reports.read default hanya admin dan tidak bisa dicabut da
   assert.ok(!me.body.data.permissions.includes('reports.read'));
 });
 
-test('A-18 dokumen API dan Panduan CMS hanya untuk admin (docs.read)', async () => {
+test('A-18 dokumen API dan Panduan Dashboard hanya untuk admin (docs.read)', async () => {
   const relogin = await login(reportUsername, reportPassword);
   assert.equal(relogin.status, 200);
   const cookie = relogin.headers.getSetCookie().map((item) => item.split(';')[0]).join('; ');

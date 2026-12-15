@@ -1,6 +1,6 @@
-# Panduan Penggunaan Dashboard CMS
+# Panduan Penggunaan Dashboard
 
-**Bank Soal CMS — Hanyadi Virtual Office**
+**Bank Soal — Hanyadi Virtual Office**
 
 Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal, lembar soal, tryout (termasuk CBT dan pendaftar mandiri berbayar), laporan hasil tryout, serta modul Bimbel (siswa, program belajar, tutor, ruangan, jadwal, tagihan, dan fee pengajar). Bagian akhir memuat matriks hak akses dan alur kerja ujung ke ujung.
 

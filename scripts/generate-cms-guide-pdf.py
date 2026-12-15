@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate PDF Panduan Penggunaan Dashboard CMS dari docs/panduan-dashboard-cms.md.
+"""Generate PDF Panduan Penggunaan Dashboard dari docs/panduan-dashboard-cms.md.
 
 Parser Markdown subset: heading (#..####), paragraf, daftar bullet/nomor,
 tabel pipe, **bold**, `code`, dan [teks](url). Memakai reportlab.
@@ -158,8 +158,8 @@ def build():
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(colors.HexColor("#64748b"))
-        canvas.drawString(15 * mm, 282 * mm, "Panduan Penggunaan Dashboard CMS")
-        canvas.drawRightString(195 * mm, 282 * mm, "Bank Soal CMS")
+        canvas.drawString(15 * mm, 282 * mm, "Panduan Penggunaan Dashboard")
+        canvas.drawRightString(195 * mm, 282 * mm, "Bank Soal")
         canvas.drawCentredString(105 * mm, 12 * mm, f"Halaman {doc.page}")
         canvas.restoreState()
 
@@ -170,7 +170,7 @@ def build():
         rightMargin=15 * mm,
         topMargin=20 * mm,
         bottomMargin=16 * mm,
-        title="Panduan Penggunaan Dashboard CMS — Bank Soal",
+        title="Panduan Penggunaan Dashboard — Bank Soal",
         author="Hanyadi Virtual Office & Bank Soal",
     )
     doc.build(story, onFirstPage=header_footer, onLaterPages=header_footer)
