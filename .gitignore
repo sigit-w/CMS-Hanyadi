@@ -7,3 +7,6 @@ dist/
 *.key
 *.log
 .DS_Store
+
+# Berkas referensi sumber soal lokal (PDF materi) — tidak masuk repo
+reff/

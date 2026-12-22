@@ -370,9 +370,7 @@ tryoutReportRouter.post('/tryout-sessions', authorize('tryout_reports.read'), as
   const session = await withTransaction(async (client) => {
     const event = await client.query('SELECT id FROM tryout_events WHERE id = $1', [eventId]);
     if (!event.rows[0]) throw new ApiError('NOT_FOUND', 'Tryout induk tidak ditemukan', 404);
-    if (activate) {
-      await client.query('UPDATE tryout_sessions SET is_active = false WHERE is_active');
-    }
+    // Beberapa sesi boleh aktif bersamaan; sesi lain tidak dinonaktifkan.
     const inserted = await client.query(
       `INSERT INTO tryout_sessions (name, slug, session_date, start_at, end_at, is_active, event_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -397,7 +395,7 @@ tryoutReportRouter.patch('/tryout-sessions/:id/activate', authorize('tryout_repo
   const session = await withTransaction(async (client) => {
     const found = await client.query('SELECT id FROM tryout_sessions WHERE id = $1', [id]);
     if (!found.rows[0]) throw new ApiError('NOT_FOUND', 'Sesi tryout tidak ditemukan', 404);
-    await client.query('UPDATE tryout_sessions SET is_active = false WHERE is_active');
+    // Beberapa sesi boleh aktif bersamaan; sesi lain tidak dinonaktifkan.
     const { rows } = await client.query(
       `UPDATE tryout_sessions SET is_active = true WHERE id = $1
        RETURNING id, name, session_date, is_active`,
@@ -503,9 +501,9 @@ tryoutReportRouter.get('/reports/tryout/export.xlsx', authorize('tryout_reports.
     if (participantIds.length) {
       const { rows: stats } = await query(
         `SELECT ts.participant_id, q.mapel_id,
-                count(*)::int AS total,
-                count(*) FILTER (WHERE ts.is_correct)::int AS correct,
-                count(*) FILTER (WHERE NOT ts.is_correct)::int AS wrong
+                count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS total,
+                count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+                count(*) FILTER (WHERE ts.grading_status <> 'pending' AND NOT ts.is_correct)::int AS wrong
          FROM tryout_submissions ts
          JOIN questions q ON q.id = ts.question_id
          WHERE ts.session_id = ANY($1::bigint[])
@@ -607,6 +605,7 @@ tryoutReportRouter.get('/reports/tryout/export.xlsx', authorize('tryout_reports.
 tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
   const sessionId = req.query.session_id ? parseId(req.query.session_id, 'session_id') : null;
   const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const participantId = req.query.participant_id ? parseId(req.query.participant_id, 'participant_id') : null;
   const sessionsQuery = `
     SELECT s.id, s.name, s.session_date, s.is_active, count(ts.id)::int AS submission_count
     FROM tryout_sessions s
@@ -625,10 +624,12 @@ tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyn
            coalesce(tp.nama, nullif(u.display_name, ''), u.username) AS participant,
            tp.kelas, tp.sekolah,
             m.id AS mapel_id, m.name AS mapel,
-           count(*)::int AS total,
-           count(*) FILTER (WHERE ts.is_correct)::int AS correct,
-           count(*) FILTER (WHERE NOT ts.is_correct)::int AS wrong,
-           round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS score
+           count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS total,
+           count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+           count(*) FILTER (WHERE ts.grading_status <> 'pending' AND NOT ts.is_correct)::int AS wrong,
+           count(*) FILTER (WHERE ts.grading_status = 'pending')::int AS pending,
+           round(100.0 * count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)
+                 / nullif(count(*) FILTER (WHERE ts.grading_status <> 'pending'), 0), 1) AS score
     FROM tryout_submissions ts
     JOIN tryout_sessions s ON s.id = ts.session_id
     LEFT JOIN tryout_participants tp ON tp.id = ts.participant_id
@@ -674,7 +675,7 @@ tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyn
             ) AS statement_details,
             coalesce(ts.explanation, ak.explanation) AS explanation,
 
-           ts.is_correct, ts.updated_at AS graded_at
+           ts.is_correct, ts.grading_status, ts.grade_note, ts.updated_at AS graded_at, tsq.position
     FROM tryout_submissions ts
     JOIN tryout_sessions s ON s.id = ts.session_id
     LEFT JOIN tryout_participants tp ON tp.id = ts.participant_id
@@ -682,9 +683,11 @@ tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyn
     JOIN questions q ON q.id = ts.question_id
     JOIN mapels m ON m.id = q.mapel_id
     LEFT JOIN answer_keys ak ON ak.question_id = q.id
+    LEFT JOIN tryout_session_questions tsq ON tsq.session_id = ts.session_id AND tsq.question_id = q.id
     WHERE ($1::bigint IS NULL OR ts.session_id = $1)
       AND ($2::bigint IS NULL OR tp.jenjang_id = $2)
-    ORDER BY s.session_date DESC, s.id DESC, participant, m.name, q.id
+      AND ($3::bigint IS NULL OR coalesce(tp.id, u.id) = $3)
+    ORDER BY s.session_date DESC, s.id DESC, participant, m.name, tsq.position NULLS LAST, q.id
     LIMIT 500
   `;
 
@@ -709,7 +712,7 @@ tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyn
   const [sessions, summary, details, attempts, violations] = await Promise.all([
     query(sessionsQuery, [jenjangId]),
     query(summaryQuery, [sessionId, jenjangId]),
-    query(detailsQuery, [sessionId, jenjangId]),
+    query(detailsQuery, [sessionId, jenjangId, participantId]),
     query(attemptsQuery, [sessionId]),
     query(violationsQuery, [sessionId, jenjangId])
   ]);
@@ -742,6 +745,8 @@ async function loadStudentProgress(participantId) {
     query(
       `SELECT count(DISTINCT ts.session_id)::int AS total_sessions,
               count(ts.id)::int AS total_questions,
+              count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS graded_questions,
+              count(*) FILTER (WHERE ts.grading_status = 'pending')::int AS pending_questions,
               count(*) FILTER (WHERE ts.is_correct)::int AS total_correct,
               max(ts.updated_at) AS last_activity_at
          FROM tryout_submissions ts
@@ -753,10 +758,12 @@ async function loadStudentProgress(participantId) {
          SELECT ts.session_id, s.name AS session_name, s.session_date, e.name AS event_name,
                 m.id AS mapel_id, m.name AS mapel,
                 ts.participant_id, tp.nama AS participant,
-                count(*)::int AS total,
-                count(*) FILTER (WHERE ts.is_correct)::int AS correct,
-                count(*) FILTER (WHERE NOT ts.is_correct)::int AS wrong,
-                round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS score
+                count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS total,
+                count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+                count(*) FILTER (WHERE ts.grading_status <> 'pending' AND NOT ts.is_correct)::int AS wrong,
+                count(*) FILTER (WHERE ts.grading_status = 'pending')::int AS pending,
+                round(100.0 * count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)
+                      / nullif(count(*) FILTER (WHERE ts.grading_status <> 'pending'), 0), 1) AS score
            FROM tryout_submissions ts
            JOIN tryout_sessions s ON s.id = ts.session_id
            LEFT JOIN tryout_events e ON e.id = s.event_id
@@ -773,7 +780,7 @@ async function loadStudentProgress(participantId) {
            FROM summary
        )
        SELECT r.session_id, r.session_name, r.session_date, r.event_name, r.mapel_id, r.mapel,
-              r.total, r.correct, r.wrong, r.score, r.rank, r.cohort_size,
+              r.total, r.correct, r.wrong, r.pending, r.score, r.rank, r.cohort_size,
               att.status AS attempt_status, att.started_at, att.submitted_at,
               CASE WHEN att.started_at IS NOT NULL AND att.submitted_at IS NOT NULL
                    THEN round((EXTRACT(EPOCH FROM (att.submitted_at - att.started_at)) / 60)::numeric, 1)
@@ -794,9 +801,10 @@ async function loadStudentProgress(participantId) {
     ),
     query(
       `SELECT m.id AS mapel_id, m.name AS mapel, m.code AS mapel_code,
-              count(*)::int AS total,
-              count(*) FILTER (WHERE ts.is_correct)::int AS correct,
-              round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS pct
+              count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS total,
+              count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+              round(100.0 * count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)
+                    / nullif(count(*) FILTER (WHERE ts.grading_status <> 'pending'), 0), 1) AS pct
          FROM tryout_submissions ts
          JOIN questions q ON q.id = ts.question_id
          JOIN mapels m ON m.id = q.mapel_id
@@ -807,9 +815,10 @@ async function loadStudentProgress(participantId) {
     ),
     query(
       `SELECT coalesce(nullif(q.difficulty, ''), 'unknown') AS difficulty,
-              count(*)::int AS total,
-              count(*) FILTER (WHERE ts.is_correct)::int AS correct,
-              round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS pct
+              count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS total,
+              count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+              round(100.0 * count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)
+                    / nullif(count(*) FILTER (WHERE ts.grading_status <> 'pending'), 0), 1) AS pct
          FROM tryout_submissions ts
          JOIN questions q ON q.id = ts.question_id
         WHERE ts.participant_id = $1
@@ -864,8 +873,9 @@ async function loadStudentProgress(participantId) {
       total_sessions: Number(totals.total_sessions ?? 0),
       total_questions: Number(totals.total_questions ?? 0),
       total_correct: Number(totals.total_correct ?? 0),
-      pct_correct: Number(totals.total_questions ?? 0) > 0
-        ? round2((Number(totals.total_correct ?? 0) / Number(totals.total_questions)) * 100)
+      pending_questions: Number(totals.pending_questions ?? 0),
+      pct_correct: Number(totals.graded_questions ?? 0) > 0
+        ? round2((Number(totals.total_correct ?? 0) / Number(totals.graded_questions)) * 100)
         : 0,
       avg_session_score: avgSessionScore,
       last_session_score: lastScore,
@@ -1042,6 +1052,7 @@ async function loadCohortStudents({ search, jenjangId, kelas }) {
     `SELECT p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama,
             count(DISTINCT ts.session_id)::int AS total_sessions,
             count(ts.id)::int AS total_questions,
+            count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS graded_questions,
             count(*) FILTER (WHERE ts.is_correct)::int AS total_correct,
             max(ts.updated_at) AS last_activity_at
        FROM tryout_participants p
@@ -1060,8 +1071,8 @@ async function loadCohortStudents({ search, jenjangId, kelas }) {
   const [sessionRows, violationRows] = await Promise.all([
     query(
       `SELECT ts.participant_id, ts.session_id, s.session_date,
-              count(*)::int AS total,
-              count(*) FILTER (WHERE ts.is_correct)::int AS correct
+              count(*) FILTER (WHERE ts.grading_status <> 'pending')::int AS total,
+              count(*) FILTER (WHERE ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct
          FROM tryout_submissions ts
          JOIN tryout_sessions s ON s.id = ts.session_id
         WHERE ts.participant_id = ANY($1::bigint[])
@@ -1096,8 +1107,8 @@ async function loadCohortStudents({ search, jenjangId, kelas }) {
     const prev = scores.length > 1 ? scores[scores.length - 2] : null;
     return {
       ...p,
-      pct_correct: Number(p.total_questions ?? 0) > 0
-        ? round2((Number(p.total_correct ?? 0) / Number(p.total_questions)) * 100)
+      pct_correct: Number(p.graded_questions ?? 0) > 0
+        ? round2((Number(p.total_correct ?? 0) / Number(p.graded_questions)) * 100)
         : 0,
       avg_session_score: scores.length ? round2(scores.reduce((sum, v) => sum + v, 0) / scores.length) : 0,
       last_session_score: last,

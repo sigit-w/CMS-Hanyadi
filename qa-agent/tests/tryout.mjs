@@ -77,8 +77,10 @@ test('T-02 logika peserta memuat alur jawaban tanpa feedback skor', () => {
   assert.match(js, /presentation\/attempts\/submit-all/);
   assert.doesNotMatch(js, /presentation\/questions\/\$\{[^}]+\}\/submit/);
   assert.doesNotMatch(js, /attempts\/summary/);
-  assert.doesNotMatch(js, /score/);
-  assert.doesNotMatch(js, /benar/);
+  // Fase 6ah/ADR-031: skor ke peserta kini sah hanya melalui endpoint
+  // hasil tergerbang level (renderResult), bukan dari alur pengerjaan.
+  assert.match(js, /presentation\/result/);
+  assert.match(js, /function renderResult\(/);
   assert.doesNotMatch(js, /correct_key/);
   assert.doesNotMatch(js, /Kunci:/);
   const stemSection = js.slice(js.indexOf('function renderQuestion('), js.indexOf('function updateTimer('));

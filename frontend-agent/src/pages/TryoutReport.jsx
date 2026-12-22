@@ -54,6 +54,14 @@ function scoreBarClass(score) {
   return 'bg-rose-500';
 }
 
+function formatAnswerValue(value) {
+  if (value === null || value === undefined || value === '') return '— (tidak dijawab)';
+  if (Array.isArray(value)) return value.length ? value.join(', ') : '— (tidak dijawab)';
+  if (typeof value === 'boolean') return value ? 'Benar' : 'Salah';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
 function formatDuration(startedAt, submittedAt) {
   if (!startedAt || !submittedAt) return '—';
   const minutes = Math.round((new Date(submittedAt) - new Date(startedAt)) / 60000);
@@ -156,7 +164,11 @@ export default function TryoutReport() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [downloadTryout, setDownloadTryout] = useState('');
-  const [report, setReport] = useState({ summary: [], attempts: [], violations: [] });
+  const [report, setReport] = useState({ summary: [], details: [], attempts: [], violations: [] });
+  const [answerDetail, setAnswerDetail] = useState(null);
+  const [answerRows, setAnswerRows] = useState(null);
+  const [answerLoading, setAnswerLoading] = useState(false);
+  const [answerError, setAnswerError] = useState('');
   const [error, setError] = useToastedState('error');
   const [downloading, setDownloading] = useState(false);
   const [openViolations, setOpenViolations] = useState({});
@@ -197,6 +209,7 @@ export default function TryoutReport() {
         if (!active) return;
         setReport({
           summary: data.summary,
+          details: data.details ?? [],
           attempts: data.attempts ?? [],
           violations: data.violations ?? []
         });
@@ -235,6 +248,25 @@ export default function TryoutReport() {
     setOpenViolations((current) => ({ ...current, [id]: !current[id] }));
   }
 
+  async function openAnswers(session, entry) {
+    setAnswerDetail({ session, entry });
+    setAnswerRows(null);
+    setAnswerError('');
+    setAnswerLoading(true);
+    try {
+      const data = await getTryoutReport(session.id, jenjangId || null, entry.key);
+      const rows = (data.details ?? [])
+        .filter((row) => String(row.session_id) === String(session.id) && String(row.user_id) === String(entry.key))
+        .sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER)
+          || Number(a.question_id ?? 0) - Number(b.question_id ?? 0));
+      setAnswerRows(rows);
+    } catch (err) {
+      setAnswerError(err.message);
+    } finally {
+      setAnswerLoading(false);
+    }
+  }
+
   const tryoutOptions = useMemo(() => uniqueTryouts(reportSessions), [reportSessions]);
   const sessionOptions = useMemo(() => {
     const options = filterSessions.map((session) => ({
@@ -252,6 +284,7 @@ export default function TryoutReport() {
   const groupedSessions = reportSessions.map((session) => ({
     ...session,
     rows: report.summary.filter((row) => row.session_id === session.id),
+    details: (report.details ?? []).filter((row) => row.session_id === session.id),
     attempts: report.attempts.filter((row) => row.session_id === session.id),
     violations: report.violations.filter((row) => row.session_id === session.id)
   })).filter((session) => session.rows.length || session.attempts.length || session.is_active);
@@ -405,6 +438,73 @@ export default function TryoutReport() {
         </div>
       </Dialog>
 
+      <Dialog open={Boolean(answerDetail)} onClose={() => setAnswerDetail(null)}
+        title={answerDetail ? `Detail Jawaban — ${answerDetail.entry.participant}` : 'Detail Jawaban'} size="lg">
+        {answerDetail && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Badge variant="outline">{sessionLabel(answerDetail.session)}</Badge>
+              {answerDetail.entry.sekolah && <span className="text-muted-foreground">{answerDetail.entry.sekolah}</span>}
+              {answerDetail.entry.kelas != null && <span className="text-muted-foreground">Kelas {answerDetail.entry.kelas}</span>}
+              <span className="font-medium">Skor {Number(answerDetail.entry.score ?? 0).toFixed(1)}</span>
+              <span className="text-muted-foreground">{answerDetail.entry.correct}/{answerDetail.entry.total} benar</span>
+            </div>
+            {answerLoading && <p className="text-sm text-muted-foreground">Memuat detail jawaban…</p>}
+            {answerError && <p className="text-sm text-rose-700">{answerError}</p>}
+            {!answerLoading && !answerError && (!answerRows?.length ? (
+              <p className="text-sm text-muted-foreground">Belum ada jawaban tersimpan untuk peserta ini pada sesi ini.</p>
+            ) : (
+              <div className="space-y-3">
+                {answerRows.map((row, idx) => (
+                  <div key={`${row.question_id}-${idx}`}
+                    className={`space-y-2 rounded-md border p-3 ${row.is_correct ? 'border-emerald-300 bg-emerald-50/40' : 'border-rose-300 bg-rose-50/40'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">
+                        Soal {idx + 1}{row.position != null ? ` (urutan ${Number(row.position) + 1})` : ''} • {row.mapel}
+                      </span>
+                      <Badge variant={row.is_correct ? 'default' : 'destructive'}>{row.is_correct ? 'Benar' : 'Salah'}</Badge>
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{row.question}</p>
+                    {row.image_url && (
+                      <img src={row.image_url} alt="Gambar soal" className="max-h-64 w-auto rounded-md border object-contain" />
+                    )}
+                    {row.statement_details?.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {row.statement_details.map((st, i) => (
+                          <div key={st.statement_id ?? i} className="rounded border bg-background p-2 text-sm">
+                            <p className="whitespace-pre-wrap">{st.position ?? i + 1}. {st.statement}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Jawaban peserta: <strong className="text-foreground">{st.user_answer ? 'Benar' : 'Salah'}</strong>
+                              {' • '}Kunci: <strong className="text-foreground">{st.correct_answer ? 'Benar' : 'Salah'}</strong>
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded border bg-background p-2 text-sm">
+                          <span className="block text-xs text-muted-foreground">Jawaban Peserta</span>
+                          <span className="font-medium whitespace-pre-wrap">{formatAnswerValue(row.user_answer)}</span>
+                        </div>
+                        <div className="rounded border bg-background p-2 text-sm">
+                          <span className="block text-xs text-muted-foreground">Kunci Jawaban</span>
+                          <span className="font-medium whitespace-pre-wrap">{formatAnswerValue(row.correct_answer)}</span>
+                        </div>
+                      </div>
+                    )}
+                    {row.explanation && (
+                      <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+                        <span className="font-semibold text-foreground">Pembahasan:</span> {row.explanation}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </Dialog>
+
       {groupedSessions.length === 0 && (
         <Card>
           <CardContent className="pt-6">
@@ -500,6 +600,7 @@ export default function TryoutReport() {
                           <TableHead>Status</TableHead>
                           <TableHead>Durasi</TableHead>
                           <TableHead>Pelanggaran</TableHead>
+                          <TableHead>Detail Jawaban</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -541,6 +642,14 @@ export default function TryoutReport() {
                                   {entry.violationCount}
                                 </button>
                               ) : <span className="text-muted-foreground">0</span>}
+                            </TableCell>
+                            <TableCell>
+                              {entry.total > 0 ? (
+                                <Button type="button" variant="link" size="sm" className="whitespace-nowrap px-0"
+                                  onClick={() => openAnswers(session, entry)}>
+                                  Lihat Jawaban
+                                </Button>
+                              ) : <span className="text-muted-foreground">—</span>}
                             </TableCell>
                           </TableRow>
                         ))}

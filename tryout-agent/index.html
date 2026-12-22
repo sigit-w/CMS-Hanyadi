@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tryout Bank Soal — masuk untuk mengerjakan soal tryout yang telah disiapkan administrator, atau daftar mandiri lewat tautan pendaftaran resmi.">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' rx='48' fill='%230f172a'/%3E%3Ctext x='150' y='188' font-family='Arial,sans-serif' font-size='120' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EBS%3C/text%3E%3C/svg%3E">
   <title>Tryout Bank Soal</title>
-  <link rel="stylesheet" href="/styles.css?v=23">
+  <link rel="stylesheet" href="/styles.css?v=25">
 </head>
 <body>
   <div id="registerGate" class="login-gate" hidden>
@@ -88,6 +92,7 @@
     <div class="topbar-actions">
       <span id="timerDisplay" class="timer" hidden>00:00:00</span>
       <span id="cbtStatus" class="badge cbt-status" hidden>CBT</span>
+      <span id="saveStatus" class="badge save-status" hidden role="status" aria-live="polite"></span>
       <span id="userLabel" class="badge"></span>
       <button id="fullscreenButton" type="button" class="small" hidden>Fullscreen</button>
       <button id="finalizeButton" type="button" class="small finalize" hidden>Selesai &amp; Kumpulkan</button>
@@ -96,14 +101,19 @@
   </header>
 
   <main id="appMain" class="layout" hidden>
-    <section class="panel" hidden>
+    <section class="panel question-panel" id="questionPanel">
       <div class="panel-header">
         <h2>Daftar Soal</h2>
         <p id="listStatus" class="muted">Memuat daftar soal…</p>
+        <p class="muted navigator-legend" aria-label="Keterangan status soal">
+          <span><i class="legend-dot is-active"></i>Sedang dikerjakan</span>
+          <span><i class="legend-dot is-answered"></i>Sudah dijawab</span>
+          <span><i class="legend-dot is-flagged"></i>Ragu-ragu</span>
+        </p>
       </div>
       <div class="panel-body">
         <div id="sessionTabs" class="nav" hidden aria-label="Daftar sesi tryout"></div>
-        <ul id="questionList" class="question-list"></ul>
+        <ul id="questionList" class="question-list" aria-label="Nomor soal"></ul>
         <button id="loadMore" type="button" hidden>Muat lebih banyak</button>
       </div>
     </section>
@@ -119,6 +129,10 @@
           <p id="completionMessage" class="muted"></p>
           <button id="nextSessionButton" type="button" hidden>Lanjut sesi berikutnya</button>
           <button id="exitSessionButton" type="button">Keluar</button>
+        </div>
+        <div id="resultPanel" class="result-panel" hidden>
+          <h3 class="result-title">Hasil Tryout</h3>
+          <div id="resultBody" class="result-body"></div>
         </div>
       </div>
     </section>
@@ -136,7 +150,7 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=32" defer></script>
-  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=32 -->
+  <script src="/app.js?v=34" defer></script>
+  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=34 (Fase 6ah/TRY-28) -->
 </body>
 </html>

@@ -21,6 +21,7 @@ import {
 import { authenticate, authorize, authorizeAny } from './authMiddleware.js';
 import { roleRouter } from './roleRoutes.js';
 import { tryoutReportRouter } from './tryoutReportRoutes.js';
+import { tryoutGradingRouter } from './tryoutGradingRoutes.js';
 import { tryoutRouter } from './tryoutRoutes.js';
 import { participantRouter } from './participantRoutes.js';
 import { mapelRouter } from './mapelRoutes.js';
@@ -59,6 +60,7 @@ router.use(programBelajarRouter);
 router.use(bimbelRouter);
 router.use(participantRouter);
 router.use(tryoutReportRouter);
+router.use(tryoutGradingRouter);
 router.use(tryoutRouter);
 
 const IMPORT_MIME_BY_EXTENSION = {

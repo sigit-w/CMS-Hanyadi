@@ -62,6 +62,7 @@ async function resolvePresentationSession(auth, requestedId = null, client = poo
       `SELECT s.id, s.name, s.slug, s.event_id, s.start_at, s.end_at, s.is_active,
               s.cbt_enabled, s.cbt_duration_minutes, s.cbt_shuffle_questions,
               s.cbt_shuffle_options, s.cbt_require_fullscreen, s.cbt_max_violations,
+              s.result_visibility, s.result_release_at,
               e.name AS event_name, e.slug AS event_slug,
               e.starts_at AS event_starts_at, e.ends_at AS event_ends_at,
               public.tryout_event_is_open(e.id) AS event_open,
@@ -86,6 +87,7 @@ async function resolvePresentationSession(auth, requestedId = null, client = poo
     `SELECT s.id, s.name, s.slug, s.event_id, s.start_at, s.end_at, s.is_active,
             s.cbt_enabled, s.cbt_duration_minutes, s.cbt_shuffle_questions,
             s.cbt_shuffle_options, s.cbt_require_fullscreen, s.cbt_max_violations,
+            s.result_visibility, s.result_release_at,
             e.name AS event_name, e.slug AS event_slug,
             e.starts_at AS event_starts_at, e.ends_at AS event_ends_at,
             public.tryout_event_is_open(e.id) AS event_open,
@@ -322,7 +324,8 @@ function gradeDraft(question, draft) {
       correct,
       answerValue: JSON.stringify(details.map((item) => ({ statement_id: item.statement_id, value: item.value }))),
       explanation: explanations.length ? explanations.join(' ') : question.explanation ?? null,
-      statementGrades: details
+      statementGrades: details,
+      gradingStatus: 'auto'
     };
   }
   const answer = Array.isArray(draft?.answer) ? draft.answer : [];
@@ -336,7 +339,8 @@ function gradeDraft(question, draft) {
     ),
     answerValue: answer.length ? answer.join(',') : answerText || null,
     explanation: question.explanation ?? null,
-    statementGrades: null
+    statementGrades: null,
+    gradingStatus: question.question_type === 'essay' ? 'pending' : 'auto'
   };
 }
 
@@ -360,7 +364,8 @@ function gradeSubmissionPayload(question, payload) {
       explanation: wrongExplanations.length
         ? wrongExplanations.join(' ')
         : question.explanation ?? null,
-      statementGrades
+      statementGrades,
+      gradingStatus: 'auto'
     };
   }
   const rawAnswer = payload?.answer;
@@ -378,24 +383,29 @@ function gradeSubmissionPayload(question, payload) {
     ),
     answerValue: answers.length ? answers.join(',') : answerText || null,
     explanation: question.explanation ?? null,
-    statementGrades: null
+    statementGrades: null,
+    gradingStatus: question.question_type === 'essay' ? 'pending' : 'auto'
   };
 }
 
 async function writeSubmission(client, ownerId, isParticipant, sessionId, questionId, graded) {
   const submitted = await client.query(
     `INSERT INTO tryout_submissions (${isParticipant ? 'participant_id' : 'user_id'},
-                                     question_id, session_id, version, answer, is_correct, explanation)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+                                     question_id, session_id, version, answer, is_correct, explanation, grading_status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (${isParticipant ? 'participant_id' : 'user_id'}, question_id, version)
      ${isParticipant ? 'WHERE participant_id IS NOT NULL' : ''} DO UPDATE SET
        session_id = EXCLUDED.session_id,
        answer = EXCLUDED.answer,
        is_correct = EXCLUDED.is_correct,
        explanation = EXCLUDED.explanation,
+       grading_status = EXCLUDED.grading_status,
+       graded_by = NULL,
+       graded_at = NULL,
+       grade_note = NULL,
        updated_at = now()
      RETURNING id, question_id, updated_at`,
-    [ownerId, questionId, sessionId, SUBMISSION_VERSION, graded.answerValue, graded.correct, graded.explanation]
+    [ownerId, questionId, sessionId, SUBMISSION_VERSION, graded.answerValue, graded.correct, graded.explanation, graded.gradingStatus ?? 'auto']
   );
   if (graded.statementGrades) {
     const submissionId = submitted.rows[0].id;
@@ -730,24 +740,28 @@ router.post('/api/v1/presentation/questions/:id/submit', requireTryoutSession(),
   const question = await approvedQuestion(id);
 
   const graded = gradeSubmissionPayload(question, req.body);
-  const { correct, answerValue, explanation, statementGrades } = graded;
+  const { correct, answerValue, explanation, statementGrades, gradingStatus } = graded;
 
   const isParticipant = req.auth.accountType === 'participant';
   const sessionId = session.id;
 
   const submitted = await pool.query(
     `INSERT INTO tryout_submissions (${isParticipant ? 'participant_id' : 'user_id'},
-                                     question_id, session_id, version, answer, is_correct, explanation)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+                                     question_id, session_id, version, answer, is_correct, explanation, grading_status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (${isParticipant ? 'participant_id' : 'user_id'}, question_id, version)
      ${isParticipant ? 'WHERE participant_id IS NOT NULL' : ''} DO UPDATE SET
        session_id = EXCLUDED.session_id,
        answer = EXCLUDED.answer,
        is_correct = EXCLUDED.is_correct,
        explanation = EXCLUDED.explanation,
+       grading_status = EXCLUDED.grading_status,
+       graded_by = NULL,
+       graded_at = NULL,
+       grade_note = NULL,
        updated_at = now()
      RETURNING id, question_id, updated_at`,
-    [assignmentOwnerId(req.auth), id, sessionId, SUBMISSION_VERSION, answerValue, correct, explanation]
+    [assignmentOwnerId(req.auth), id, sessionId, SUBMISSION_VERSION, answerValue, correct, explanation, gradingStatus ?? 'auto']
   );
 
   if (statementGrades) {
@@ -896,6 +910,157 @@ router.get('/api/v1/presentation/attempts/summary', requireTryoutSession(), asyn
     ok: true,
     data: {
       attempted: rows[0].attempted
+    },
+    meta: nowMeta()
+  });
+}));
+
+router.get('/api/v1/presentation/result', requireTryoutSession(), asyncHandler(async (req, res) => {
+  if (req.auth.accountType !== 'participant') {
+    throw new ApiError('FORBIDDEN', 'Hasil hanya dapat dibuka oleh peserta tryout', 403);
+  }
+  const session = await resolvePresentationSession(req.auth, requestedSessionId(req));
+  const visibility = session.result_visibility ?? 'admin';
+  const releaseAt = session.result_release_at ?? null;
+  const released = !releaseAt || Date.parse(releaseAt) <= Date.now();
+  if (visibility === 'admin' || !released) {
+    res.json({
+      ok: true,
+      data: {
+        visible: false,
+        level: visibility,
+        ...(visibility !== 'admin' && releaseAt ? { release_at: releaseAt } : {})
+      },
+      meta: nowMeta()
+    });
+    return;
+  }
+
+  const participantId = req.auth.participantId;
+  const [assigned, subsResult] = await Promise.all([
+    sessionQuestions(session.id),
+    pool.query(
+      `SELECT ts.id, ts.question_id, ts.answer, ts.is_correct, ts.grading_status,
+              ts.grade_note, ts.explanation, ts.updated_at,
+              q.stem, q.image_url, q.question_type, q.difficulty,
+              ak.answer_text, ak.explanation AS key_explanation, tsq.position
+         FROM tryout_submissions ts
+         JOIN questions q ON q.id = ts.question_id
+         LEFT JOIN answer_keys ak ON ak.question_id = q.id
+         LEFT JOIN tryout_session_questions tsq
+           ON tsq.session_id = ts.session_id AND tsq.question_id = q.id
+        WHERE ts.participant_id = $1 AND ts.session_id = $2 AND ts.version = $3
+        ORDER BY tsq.position NULLS LAST, ts.question_id`,
+      [participantId, session.id, SUBMISSION_VERSION]
+    )
+  ]);
+  const subs = subsResult.rows;
+  let isFinal = false;
+  let attemptStatus = null;
+  let submittedAt = null;
+  if (session.cbt_enabled) {
+    const attempt = await findAttempt(req.auth, session.id);
+    attemptStatus = attempt?.status ?? null;
+    submittedAt = attempt?.submitted_at ?? null;
+    isFinal = Boolean(attempt && attempt.status !== 'in_progress');
+  } else {
+    isFinal = subs.length > 0
+      && (subs.length >= assigned.length || session.event_open === false);
+  }
+  if (!isFinal) {
+    res.json({
+      ok: true,
+      data: { visible: false, level: visibility, reason: 'belum_selesai' },
+      meta: nowMeta()
+    });
+    return;
+  }
+
+  const graded = subs.filter((row) => row.grading_status !== 'pending');
+  const pending = subs.filter((row) => row.grading_status === 'pending');
+  const correctCount = graded.filter((row) => row.is_correct).length;
+  const percent = graded.length ? Math.round((correctCount / graded.length) * 1000) / 10 : null;
+  if (!submittedAt && subs.length) {
+    submittedAt = subs.reduce((latest, row) => {
+      const time = row.updated_at ? Date.parse(row.updated_at) : NaN;
+      return Number.isFinite(time) && (!latest || time > Date.parse(latest)) ? row.updated_at : latest;
+    }, null);
+  }
+  const summary = {
+    total_questions: assigned.length,
+    answered: subs.length,
+    graded: graded.length,
+    correct: correctCount,
+    wrong: graded.length - correctCount,
+    pending: pending.length,
+    percent
+  };
+  if (visibility === 'score') {
+    res.json({ ok: true, data: { visible: true, level: 'score', summary, submitted_at: submittedAt }, meta: nowMeta() });
+    return;
+  }
+
+  const submissionIds = subs.map((row) => row.id);
+  const [statementRows, optionRows] = await Promise.all([
+    submissionIds.length ? pool.query(
+      `SELECT ssa.submission_id, s.statement_text, s.is_correct AS correct_value,
+              ssa.answer AS user_value, ssa.is_correct
+         FROM submission_statement_answers ssa
+         JOIN question_statements s ON s.id = ssa.statement_id
+        WHERE ssa.submission_id = ANY($1::bigint[])
+        ORDER BY ssa.submission_id, s.position`,
+      [submissionIds]
+    ) : Promise.resolve({ rows: [] }),
+    subs.length ? pool.query(
+      `SELECT question_id, option_key, content
+         FROM question_options
+        WHERE question_id = ANY($1::bigint[]) AND is_correct = true
+        ORDER BY question_id, position`,
+      [subs.map((row) => row.question_id)]
+    ) : Promise.resolve({ rows: [] })
+  ]);
+  const statementsBySubmission = new Map();
+  for (const row of statementRows.rows) {
+    if (!statementsBySubmission.has(String(row.submission_id))) {
+      statementsBySubmission.set(String(row.submission_id), []);
+    }
+    statementsBySubmission.get(String(row.submission_id)).push({
+      text: row.statement_text,
+      your_answer: row.user_value ? 'Benar' : 'Salah',
+      correct_answer: row.correct_value ? 'Benar' : 'Salah',
+      is_correct: row.is_correct
+    });
+  }
+  const correctByQuestion = new Map();
+  for (const row of optionRows.rows) {
+    if (!correctByQuestion.has(String(row.question_id))) correctByQuestion.set(String(row.question_id), []);
+    correctByQuestion.get(String(row.question_id)).push(`${row.option_key}. ${row.content}`);
+  }
+
+  res.json({
+    ok: true,
+    data: {
+      visible: true,
+      level: 'score_explanation',
+      summary,
+      submitted_at: submittedAt,
+      questions: subs.map((row, index) => ({
+        position: row.position ?? index + 1,
+        question_id: Number(row.question_id),
+        question_type: row.question_type,
+        difficulty: row.difficulty,
+        stem: row.stem,
+        image_url: row.image_url,
+        your_answer: row.answer,
+        is_correct: row.grading_status === 'pending' ? null : row.is_correct,
+        grading_status: row.grading_status,
+        grade_note: row.grade_note,
+        correct_answer: row.question_type === 'essay' || row.question_type === 'short_answer'
+          ? row.answer_text
+          : ((correctByQuestion.get(String(row.question_id)) ?? []).join('; ') || row.answer_text),
+        explanation: row.explanation ?? row.key_explanation,
+        statement_details: statementsBySubmission.get(String(row.id)) ?? []
+      }))
     },
     meta: nowMeta()
   });

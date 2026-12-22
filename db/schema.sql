@@ -116,13 +116,15 @@ CREATE TABLE IF NOT EXISTS tryout_sessions (
     cbt_shuffle_options BOOLEAN NOT NULL DEFAULT false,
     cbt_require_fullscreen BOOLEAN NOT NULL DEFAULT false,
     cbt_max_violations INTEGER NOT NULL DEFAULT 0 CHECK (cbt_max_violations BETWEEN 0 AND 100),
+    result_visibility VARCHAR(20) NOT NULL DEFAULT 'admin'
+        CHECK (result_visibility IN ('admin', 'score', 'score_explanation')),
+    result_release_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT ck_tryout_sessions_cbt_enabled_duration
         CHECK (NOT cbt_enabled OR cbt_duration_minutes IS NOT NULL)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_tryout_sessions_active
-    ON tryout_sessions ((is_active)) WHERE is_active;
+-- Beberapa sesi tryout boleh aktif bersamaan (migrasi 051); tidak ada index unik aktif.
 
 CREATE TABLE IF NOT EXISTS tryout_session_questions (
     session_id BIGINT NOT NULL REFERENCES tryout_sessions(id) ON DELETE CASCADE,
@@ -152,6 +154,11 @@ CREATE TABLE IF NOT EXISTS tryout_submissions (
     answer TEXT,
     is_correct BOOLEAN NOT NULL,
     explanation TEXT,
+    grading_status VARCHAR(20) NOT NULL DEFAULT 'auto'
+        CHECK (grading_status IN ('auto', 'pending', 'manual')),
+    graded_by BIGINT REFERENCES contributors(id) ON DELETE SET NULL,
+    graded_at TIMESTAMPTZ,
+    grade_note TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (user_id, question_id, version)

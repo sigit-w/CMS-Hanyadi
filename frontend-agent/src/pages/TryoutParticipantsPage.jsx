@@ -31,6 +31,11 @@ import CredentialCopy from '@/components/CredentialCopy';
 
 const emptyUmum = () => ({ nama: '', sekolah: '', jenjang_id: '', wa_orang_tua: '' });
 
+function firstSessionUrl(tryout) {
+  const session = (tryout?.sessions ?? []).find((item) => item.slug);
+  return session ? `https://tryout.hanyadi.web.id/${session.slug}` : '';
+}
+
 function waDigits(value) {
   const digits = String(value ?? '').replace(/\D/g, '');
   return digits.length >= 8 && digits.length <= 15 ? digits : '';
@@ -416,7 +421,8 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                         {showCredential ? (
                           <CredentialCopy name={row.nama} username={row.username}
                             secret={row.jenis === 'umum' ? row.pin_plain : row.password_plain}
-                            label={row.jenis === 'umum' ? 'PIN' : 'Password'} />
+                            label={row.jenis === 'umum' ? 'PIN' : 'Password'}
+                            url={firstSessionUrl(tryout)} />
                         ) : (
                           <span className="text-xs text-muted-foreground">Muncul setelah konfirmasi</span>
                         )}
@@ -493,7 +499,8 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                         {confirmed && reg.username ? (
                           <CredentialCopy name={reg.nama} username={reg.username}
                             secret={reg.pin_plain ?? reg.password_plain}
-                            label={reg.pin_plain ? 'PIN' : 'Password'} />
+                            label={reg.pin_plain ? 'PIN' : 'Password'}
+                            url={firstSessionUrl(tryout)} />
                         ) : <span className="text-xs text-muted-foreground">{reg.payment_status === 'rejected' ? 'Ditolak' : 'Belum dikonfirmasi'}</span>}
                       </TableCell>
                       <TableCell>
@@ -620,7 +627,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
         {detail && (
           <div className="space-y-2 text-sm">
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Nama</span><strong>{detail.nama}</strong></div>
-            <div className="flex justify-between gap-4"><span className="text-muted-foreground">Kredensial</span><CredentialCopy name={detail.nama} username={detail.username} secret={detail.pin_plain || detail.password_plain} label="PIN/password" /></div>
+            <div className="flex justify-between gap-4"><span className="text-muted-foreground">Kredensial</span><CredentialCopy name={detail.nama} username={detail.username} secret={detail.pin_plain || detail.password_plain} label="PIN/password" url={firstSessionUrl(tryout)} /></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Jenjang</span><span>{jenjangText(detail)}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Jenis</span><span>{participantType(detail)}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Sekolah</span><span>{detail.sekolah || '—'}</span></div>

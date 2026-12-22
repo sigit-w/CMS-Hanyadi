@@ -276,7 +276,8 @@ publicAuthRouter.post('/refresh', asyncHandler(async (req, res) => {
               coalesce(s.tryout_event_id, ts.event_id) AS tryout_event_id,
               tp.jenis AS participant_jenis,
               e.slug AS tryout_slug, e.name AS tryout_name,
-              ts.slug AS tryout_session_slug, ts.name AS tryout_session_name
+              ts.slug AS tryout_session_slug, ts.name AS tryout_session_name,
+              ts.result_visibility AS tryout_result_visibility
          FROM auth_sessions s
          LEFT JOIN contributors c ON c.id = s.user_id
          LEFT JOIN tryout_participants tp ON tp.id = s.participant_id
@@ -289,7 +290,7 @@ publicAuthRouter.post('/refresh', asyncHandler(async (req, res) => {
            tp.is_active = true
            AND s.tryout_session_id IS NOT NULL
            AND e.id IS NOT NULL
-           AND now() <= e.ends_at
+           AND (now() <= e.ends_at OR coalesce(ts.result_visibility, 'admin') <> 'admin')
            AND EXISTS (
              SELECT 1 FROM tryout_session_participants p
              WHERE p.session_id = s.tryout_session_id AND p.participant_id = s.participant_id

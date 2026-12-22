@@ -55,6 +55,20 @@ function normalizeCbtSettings(body = {}) {
   };
 }
 
+const RESULT_VISIBILITIES = new Set(['admin', 'score', 'score_explanation']);
+
+function normalizeResultSettings(body = {}) {
+  const visibility = body.result_visibility ?? 'admin';
+  if (!RESULT_VISIBILITIES.has(visibility)) {
+    throw new ApiError('VALIDATION_ERROR', 'result_visibility harus admin, score, atau score_explanation');
+  }
+  let releaseAt = null;
+  if (body.result_release_at !== undefined && body.result_release_at !== null && body.result_release_at !== '') {
+    releaseAt = requireTimestamp(body.result_release_at, 'result_release_at');
+  }
+  return { visibility, releaseAt };
+}
+
 function temporarySlug(prefix = 'tmp') {
   return `${prefix}-${crypto.randomBytes(12).toString('hex')}`;
 }
@@ -174,6 +188,7 @@ function normalizeSessionDefinitions(body, name) {
   const startsAt = requireTimestamp(body.starts_at, 'starts_at');
   const endsAt = requireTimestamp(body.ends_at, 'ends_at');
   const tryoutCbt = normalizeCbtSettings(body);
+  const tryoutResult = normalizeResultSettings(body);
   if (Date.parse(endsAt) <= Date.parse(startsAt)) {
     throw new ApiError('VALIDATION_ERROR', 'end_at harus setelah start_at');
   }
@@ -214,6 +229,10 @@ function normalizeSessionDefinitions(body, name) {
         cbt_shuffle_options: session.cbt_shuffle_options ?? tryoutCbt.shuffleOptions,
         cbt_require_fullscreen: session.cbt_require_fullscreen ?? tryoutCbt.requireFullscreen,
         cbt_max_violations: session.cbt_max_violations ?? tryoutCbt.maxViolations
+      }),
+      result: normalizeResultSettings({
+        result_visibility: session.result_visibility ?? tryoutResult.visibility,
+        result_release_at: session.result_release_at ?? tryoutResult.releaseAt
       })
     };
   });
@@ -225,6 +244,7 @@ const SESSION_SELECT = `
   SELECT s.id, s.name, s.slug, s.event_id, s.session_date, s.start_at, s.end_at, s.is_active,
          s.cbt_enabled, s.cbt_duration_minutes, s.cbt_shuffle_questions,
          s.cbt_shuffle_options, s.cbt_require_fullscreen, s.cbt_max_violations,
+         s.result_visibility, s.result_release_at,
          coalesce(jm.id, sm.id) AS mapel_id,
          coalesce(jm.code, sm.code) AS mapel_code,
          coalesce(jm.name, sm.name) AS mapel_name,
@@ -331,6 +351,8 @@ async function loadEvent(client, eventId, responseId) {
     cbt_shuffle_options: first?.cbt_shuffle_options ?? false,
     cbt_require_fullscreen: first?.cbt_require_fullscreen ?? false,
     cbt_max_violations: first?.cbt_max_violations ?? 0,
+    result_visibility: first?.result_visibility ?? 'admin',
+    result_release_at: first?.result_release_at ?? null,
     sessions
   };
 }
@@ -513,6 +535,26 @@ tryoutRouter.patch('/tryouts/:id/cbt', updateTryouts, asyncHandler(async (req, r
           WHERE id = $1`,
         [sessionId, settings.enabled, settings.duration, settings.shuffleQuestions,
           settings.shuffleOptions, settings.requireFullscreen, settings.maxViolations]
+      );
+    }
+    const eventId = await eventIdFor(client.query.bind(client), id);
+    return loadEvent(client, eventId, id);
+  });
+  res.json({ ok: true, data: { tryout: result }, meta: nowMeta() });
+}));
+
+tryoutRouter.patch('/tryouts/:id/result-visibility', updateTryouts, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const settings = normalizeResultSettings(req.body ?? {});
+  const result = await withTransaction(async (client) => {
+    const sessionIds = await sessionIdsFor(client.query.bind(client), id);
+    if (sessionIds.length === 0) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
+    for (const sessionId of sessionIds) {
+      await client.query(
+        `UPDATE tryout_sessions
+            SET result_visibility = $2, result_release_at = $3
+          WHERE id = $1`,
+        [sessionId, settings.visibility, settings.releaseAt]
       );
     }
     const eventId = await eventIdFor(client.query.bind(client), id);
@@ -978,9 +1020,7 @@ tryoutRouter.post('/tryouts', createTryouts, asyncHandler(async (req, res) => {
     }
 
     const participants = await resolveParticipantIds(client, participantIds);
-    if (activate) {
-      await client.query('UPDATE tryout_sessions SET is_active = false WHERE is_active');
-    }
+    // Beberapa sesi boleh aktif bersamaan; pembuatan sesi baru tidak menonaktifkan sesi lain.
 
     const feeAmount = requireFeeAmount(req.body?.fee_amount);
     const insertedEvent = await client.query(
@@ -1015,14 +1055,16 @@ tryoutRouter.post('/tryouts', createTryouts, asyncHandler(async (req, res) => {
         `INSERT INTO tryout_sessions
            (name, slug, session_date, start_at, end_at, mapel_id, is_active,
             cbt_enabled, cbt_duration_minutes, cbt_shuffle_questions,
-            cbt_shuffle_options, cbt_require_fullscreen, cbt_max_violations, event_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            cbt_shuffle_options, cbt_require_fullscreen, cbt_max_violations, event_id,
+            result_visibility, result_release_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING id`,
         [definition.name, temporarySlug(), jakartaDate(startAt), startAt, endAt,
           definition.mapelId, activate && index === 0,
           definition.cbt.enabled, definition.cbt.duration,
           definition.cbt.shuffleQuestions, definition.cbt.shuffleOptions,
-          definition.cbt.requireFullscreen, definition.cbt.maxViolations, eventId]
+          definition.cbt.requireFullscreen, definition.cbt.maxViolations, eventId,
+          definition.result.visibility, definition.result.releaseAt]
       );
       const sessionId = Number(insertedSession.rows[0].id);
       const sessionSlug = generateTryoutSlug(definition.name, sessionId);

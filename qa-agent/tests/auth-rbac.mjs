@@ -261,7 +261,7 @@ test('A-12 daftar permission hanya untuk admin', async () => {
     'readiness.write', 'research_queries.manage', 'research_queries.read', 'research_queries.update', 'settings.read', 'settings.update',
     'research_submissions.create', 'reports.read',
     'roles.create', 'roles.delete', 'roles.manage', 'roles.read', 'roles.update',
-    'tryout.access', 'tryout_questions.key_export', 'tryout_reports.read',
+    'tryout.access', 'tryout_grading.manage', 'tryout_questions.key_export', 'tryout_reports.read',
     'tryouts.create', 'tryouts.delete', 'tryouts.manage', 'tryouts.read', 'tryouts.update',
     'users.create', 'users.delete', 'users.password.write', 'users.read', 'users.update'
   ].sort());

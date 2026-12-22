@@ -165,6 +165,7 @@ Satu worksheet bernama `Laporan Tryout`:
 - `POST /api/v1/research-submissions` memakai permission `research_submissions.create` dan menyimpan draft berstatus `need_review` di `public.research_submissions`. Body mengikuti validasi soal yang sama dengan `POST /questions`, plus `external_ref`, `source_url`, dan `metadata` opsional. `external_ref` unik per `source_system='n8n'` sehingga pengiriman ulang ditolak `409`.
 - `GET /research-submissions`, `GET /research-submissions/{id}`, `POST /{id}/approve`, dan `POST /{id}/reject` memakai permission `questions.review`. `GET /research-submissions` menampilkan satu antrean gabungan draft `n8n` dan `manual` yang dibedakan lewat `source_system`. Approve membuat soal `approved` lewat `insertQuestion()` dalam satu transaksi lalu mengisi `question_id`; reject hanya mencatat keputusan dan tidak membuat soal.
 - Draft tidak pernah ditulis ke `questions` sebelum approve, sehingga picker lembar soal dan presentation-service tidak perlu diubah.
+- `PUT /research-submissions/{id}` memakai permission `questions.update`/`questions.review`/`questions.create` dan hanya mengedit draft berstatus `need_review`. Body mengikuti validasi soal yang sama (JSON, atau `multipart/form-data` dengan field `payload` JSON + file `image` untuk mengganti gambar). `source_system` tidak berubah saat edit; file gambar lama tidak dihapus otomatis.
 
 ## Kontrak Fase 6c — Konfigurasi Query Research Agent
 
@@ -217,3 +218,10 @@ Mode CBT (ADR-013) diaktifkan per tryout lewat `POST /api/v1/tryouts` atau `PATC
 ## Task Fase 3
 
 Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
+
+## Fase 6ah (2026-12-22)
+
+- `PATCH /api/v1/tryouts/:id/result-visibility` mengatur level hasil peserta (`admin` default, `score`, `score_explanation`) + `result_release_at` opsional untuk semua sesi tryout; create tryout menerima field yang sama di level tryout/sesi.
+- `GET /api/v1/tryout-gradings` dan `PUT /api/v1/tryout-gradings/:submissionId` (permission `tryout_grading.manage`) untuk antrean dan penilaian manual esai/jawaban singkat.
+- Presentation: esai berstatus `pending` sampai dinilai manual; `GET /api/v1/presentation/result` mengembalikan hasil sesuai level visibilitas sesi (denominator skor = jawaban yang sudah dinilai).
+- Laporan tryout/progres tidak menghitung submission `pending` sebagai jawaban salah.

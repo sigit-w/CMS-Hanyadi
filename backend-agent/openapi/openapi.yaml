@@ -920,6 +920,92 @@ paths:
           description: Tidak memiliki permission tryouts.manage
         '404':
           description: Tryout tidak ditemukan
+  /api/v1/tryouts/{id}/result-visibility:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    patch:
+      summary: Atur visibilitas hasil peserta untuk semua sesi tryout (Fase 6ah)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                result_visibility:
+                  type: string
+                  enum: [admin, score, score_explanation]
+                result_release_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Kosong/null berarti langsung tampil setelah peserta selesai
+      responses:
+        '200':
+          description: Visibilitas hasil tersimpan; data tryout terbaru dikembalikan
+        '400':
+          description: Validasi gagal
+        '403':
+          description: Tidak memiliki permission tryouts.manage
+        '404':
+          description: Tryout tidak ditemukan
+  /api/v1/tryout-gradings:
+    get:
+      summary: Daftar jawaban esai/jawaban singkat untuk penilaian manual (Fase 6ah)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: pending
+        in: query
+        schema: {type: integer}
+      - name: include_graded
+        in: query
+        schema: {type: string}
+      - name: session_id
+        in: query
+        schema: {type: integer}
+      - name: search
+        in: query
+        schema: {type: string}
+      responses:
+        '200':
+          description: Daftar gradings + pending_count
+        '403':
+          description: Memerlukan tryout_grading.manage
+  /api/v1/tryout-gradings/{submissionId}:
+    parameters:
+    - name: submissionId
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Nilai manual satu jawaban esai/jawaban singkat (Fase 6ah)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_correct]
+              properties:
+                is_correct: {type: boolean}
+                grade_note: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: Penilaian manual tersimpan (grading_status=manual)
+        '400':
+          description: Validasi gagal atau tipe soal tidak dapat dinilai manual
+        '403':
+          description: Memerlukan tryout_grading.manage
+        '404':
+          description: Jawaban tidak ditemukan
   /api/v1/tryouts/{id}/participants:
     parameters:
     - name: id
@@ -2609,6 +2695,17 @@ paths:
           description: attempted tanpa correct atau score
         '401':
           description: Sesi tidak aktif
+  /api/v1/presentation/result:
+    get:
+      summary: Hasil tryout peserta sesuai visibilitas sesi (Fase 6ah)
+      description: Tanpa skor/kunci bila visibilitas admin, belum rilis, atau belum selesai. Level score hanya ringkasan; score_explanation menambah detail per soal. Denominator skor adalah jawaban yang sudah dinilai.
+      responses:
+        '200':
+          description: Objek hasil (visible true/false)
+        '401':
+          description: Sesi tidak aktif
+        '403':
+          description: Sesi tidak tersedia untuk akun ini
   /api/v1/bimbel/tutors:
     get:
       summary: Daftar pengajar/tutor
@@ -4291,6 +4388,14 @@ components:
             format: date-time
           is_active:
             type: boolean
+          result_visibility:
+            type: string
+            enum: [admin, score, score_explanation]
+            description: Level hasil yang boleh dilihat peserta (Fase 6ah)
+          result_release_at:
+            type: string
+            format: date-time
+            nullable: true
           status:
             $ref: '#/components/schemas/TryoutEventStatus'
           mapel_id:

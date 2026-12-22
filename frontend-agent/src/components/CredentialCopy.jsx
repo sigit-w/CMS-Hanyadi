@@ -14,9 +14,11 @@ function fallbackCopy(text) {
   document.body.removeChild(textarea);
 }
 
-export default function CredentialCopy({ name, username, secret, label = 'PIN/password' }) {
+export default function CredentialCopy({ name, username, secret, label = 'PIN/password', url = '' }) {
   const [copied, setCopied] = useState(false);
-  const text = `Nama: ${name || '-'}\nusername: ${username || '-'}\n${label}: ${secret || '-'}`;
+  const text = url
+    ? `Halo ${name || '-'}, berikut akun tryout Anda:\n${url}\nusername: ${username || '-'}\n${label}: ${secret || '-'}\nMohon simpan pesan ini dan jangan bagikan kredensial Anda kepada siapa pun.`
+    : `Nama: ${name || '-'}\nusername: ${username || '-'}\n${label}: ${secret || '-'}`;
 
   async function handleCopy(event) {
     event.stopPropagation();

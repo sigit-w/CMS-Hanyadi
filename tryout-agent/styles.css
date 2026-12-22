@@ -51,9 +51,17 @@ button.flag-button.flagged { background: #fff7ed; color: #9a3412; border-color: 
 .login-card input:focus, textarea:focus { border-color: #94a3b8; box-shadow: 0 0 0 3px rgba(148,163,184,.2); }
 
 .layout {
-  display: grid; grid-template-columns: minmax(0,1fr); gap: 20px;
-  padding: 24px; max-width: 900px; margin: 0 auto;
+  display: grid; grid-template-columns: 300px minmax(0,1fr); gap: 20px; align-items: start;
+  padding: 24px; max-width: 1200px; margin: 0 auto;
 }
+.question-panel { position: sticky; top: 96px; }
+.navigator-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 999px; margin-right: 5px; background: #cbd5e1; }
+.legend-dot.is-active { background: hsl(var(--primary)); }
+.legend-dot.is-answered { background: #166534; }
+.legend-dot.is-flagged { background: #ea580c; }
+.save-status.save-error { background: #fef2f2; color: #991b1b; }
+.question-button .question-number { display: none; font-weight: 700; font-size: 14px; }
 .panel {
   background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius);
   box-shadow: var(--shadow); overflow: hidden;
@@ -80,7 +88,8 @@ button.flag-button.flagged { background: #fff7ed; color: #9a3412; border-color: 
 .question-button.answered.flagged:not(.active) { border-left: 4px solid #7c3aed; }
 
 .question-body h3 { margin: 8px 0 16px; font-size: 20px; line-height: 1.6; font-weight: 400; letter-spacing: -.01em; }
-.question-image { display: block; max-width: 100%; max-height: 420px; object-fit: contain; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius) - 4px); margin-bottom: 18px; background: #fff; }
+.question-image { display: block; max-width: 100%; max-height: 420px; object-fit: contain; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius) - 4px); margin-bottom: 18px; background: #fff; cursor: zoom-in; }
+.question-image.zoomed { max-height: none; width: 100%; cursor: zoom-out; }
 .answer-form { margin-top: 8px; }
 .option {
   display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; margin-bottom: 10px;
@@ -111,6 +120,16 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
 .result.ok, .muted.result { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
 .result.bad { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 .nav { display: flex; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid hsl(var(--border)); }
+.result-panel { margin-top: 20px; padding-top: 16px; border-top: 1px solid hsl(var(--border)); }
+.result-title { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+.result-score { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+.result-item { border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius) - 4px); padding: 12px 14px; margin-top: 10px; background: #fff; }
+.result-item-title { font-weight: 600; line-height: 1.5; margin-bottom: 6px; }
+.result-line { font-size: 13px; line-height: 1.55; margin-top: 4px; white-space: pre-wrap; }
+.result-status-correct { color: #166534; font-weight: 700; font-size: 13px; }
+.result-status-wrong { color: #991b1b; font-weight: 700; font-size: 13px; }
+.result-status-pending { color: #9a3412; font-weight: 700; font-size: 13px; }
+.result-statements { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
 
 .toast {
   position: fixed; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: calc(var(--radius) - 4px);
@@ -152,9 +171,15 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; padding: 16px; }
+  .question-panel { position: static; }
   .topbar { padding: 14px 16px; align-items: flex-start; flex-direction: column; }
   .topbar-actions { width: 100%; justify-content: space-between; }
-  .question-list { max-height: 320px; }
+  .question-list {
+    max-height: 176px; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px;
+  }
+  .question-button { height: 44px; padding: 0; display: grid; place-items: center; text-align: center; }
+  .question-button .question-stem, .question-button small { display: none; }
+  .question-button .question-number { display: block; }
 }
 
 .field { margin-bottom: 12px; }

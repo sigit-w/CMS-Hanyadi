@@ -13,7 +13,8 @@ import {
   getSiswa,
   getTryouts,
   markParticipantProspek,
-  updateTryout
+  updateTryout,
+  updateTryoutResultVisibility
 } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -97,7 +98,9 @@ const emptySession = () => ({
   cbt_shuffle_questions: false,
   cbt_shuffle_options: false,
   cbt_require_fullscreen: true,
-  cbt_max_violations: 3
+  cbt_max_violations: 3,
+  result_visibility: 'admin',
+  result_release_at: ''
 });
 
 const emptyForm = () => ({
@@ -231,6 +234,10 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
   const [editForm, setEditForm] = useState(editFormFromTryout({}));
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useToastedState('error');
+  const [resultTarget, setResultTarget] = useState(null);
+  const [resultForm, setResultForm] = useState({ result_visibility: 'admin', result_release_at: '' });
+  const [savingResult, setSavingResult] = useState(false);
+  const [resultError, setResultError] = useToastedState('error');
   const [downloadingId, setDownloadingId] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
 
@@ -564,6 +571,9 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
       if (!Number.isInteger(maxViolations) || maxViolations < 0 || maxViolations > 100) {
         return 'Batas pelanggaran tiap sesi harus antara 0 dan 100.';
       }
+      if (!['admin', 'score', 'score_explanation'].includes(session.result_visibility)) {
+        return 'Visibilitas hasil tiap sesi harus admin, score, atau score_explanation.';
+      }
     }
     return '';
   }
@@ -596,7 +606,9 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
           cbt_shuffle_questions: session.cbt_shuffle_questions,
           cbt_shuffle_options: session.cbt_shuffle_options,
           cbt_require_fullscreen: session.cbt_require_fullscreen,
-          cbt_max_violations: Number(session.cbt_max_violations)
+          cbt_max_violations: Number(session.cbt_max_violations),
+          result_visibility: session.result_visibility,
+          result_release_at: session.result_release_at || null
         }))
       });
       setNotice(`Tryout "${created.tryout.name}" berhasil dibuat. URL peserta per sesi: ${tryoutSessionUrls(created.tryout).join(' · ') || '—'}`);
@@ -608,6 +620,35 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
       setError(err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  function openResultSettings(tryout) {
+    setResultError('');
+    setResultForm({
+      result_visibility: tryout.result_visibility ?? tryout.sessions?.[0]?.result_visibility ?? 'admin',
+      result_release_at: tryout.result_release_at
+        ? String(tryout.result_release_at).slice(0, 16)
+        : (tryout.sessions?.[0]?.result_release_at ? String(tryout.sessions[0].result_release_at).slice(0, 16) : '')
+    });
+    setResultTarget(tryout);
+  }
+
+  async function handleSaveResult() {
+    if (!resultTarget) return;
+    setSavingResult(true);
+    try {
+      const updated = await updateTryoutResultVisibility(resultTarget.id, {
+        result_visibility: resultForm.result_visibility,
+        result_release_at: resultForm.result_release_at || null
+      });
+      setNotice(`Visibilitas hasil tryout "${updated.tryout.name}" diperbarui untuk semua sesi.`);
+      setResultTarget(null);
+      await refreshTryouts();
+    } catch (err) {
+      setResultError(err.message);
+    } finally {
+      setSavingResult(false);
     }
   }
 
@@ -917,6 +958,28 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
                       </div>
                     </fieldset>
 
+                    <fieldset className="rounded-lg border p-4">
+                      <legend className="px-1 text-sm font-semibold">Hasil untuk Peserta</legend>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label>Peserta melihat</Label>
+                          <SelectNative value={session.result_visibility}
+                            onChange={(event) => updateSession(index, { result_visibility: event.target.value })}>
+                            <option value="admin">Hanya admin (default)</option>
+                            <option value="score">Skor saja</option>
+                            <option value="score_explanation">Skor + kunci &amp; pembahasan</option>
+                          </SelectNative>
+                          <p className="text-xs text-muted-foreground">Esai yang belum dinilai tidak masuk perhitungan skor.</p>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Tampilkan mulai (opsional)</Label>
+                          <Input type="datetime-local" value={session.result_release_at || ''}
+                            onChange={(event) => updateSession(index, { result_release_at: event.target.value })} />
+                          <p className="text-xs text-muted-foreground">Kosongkan untuk langsung tampil setelah peserta selesai.</p>
+                        </div>
+                      </div>
+                    </fieldset>
+
                     {form.sessions.length > 1 && (
                       <div className="flex justify-end">
                         <Button type="button" variant="ghost" size="sm" onClick={() => removeSession(index)}>
@@ -1047,6 +1110,9 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
                         </Button>
                         <Button type="button" variant="outline" size="sm" onClick={() => openEditTryout(tryout)}>
                           Ubah
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" onClick={() => openResultSettings(tryout)}>
+                          Atur Hasil
                         </Button>
                         <Button type="button" variant="outline" size="sm"
                           disabled={downloadingId === `${tryout.id}-soal`}
@@ -1198,6 +1264,38 @@ export default function TryoutManagement({ tab = 'list', onTabChange = () => {} 
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Email</span><span>{detailParticipant.email || '—'}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">WA Orang Tua</span><span>{detailParticipant.wa_orang_tua || '—'}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Submission</span><span>{detailParticipant.submission_count ?? 0}</span></div>
+          </div>
+        )}
+      </Dialog>
+
+      <Dialog open={Boolean(resultTarget)} onClose={() => setResultTarget(null)} title="Atur Hasil untuk Peserta">
+        {resultTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Berlaku untuk semua sesi pada tryout ini. Default hanya admin; peserta tidak melihat skor, kunci, maupun pembahasan.
+            </p>
+            <div className="space-y-1.5">
+              <Label>Peserta melihat</Label>
+              <SelectNative value={resultForm.result_visibility}
+                onChange={(event) => setResultForm({ ...resultForm, result_visibility: event.target.value })}>
+                <option value="admin">Hanya admin (default)</option>
+                <option value="score">Skor saja</option>
+                <option value="score_explanation">Skor + kunci &amp; pembahasan</option>
+              </SelectNative>
+              <p className="text-xs text-muted-foreground">Esai yang belum dinilai tidak masuk perhitungan skor peserta.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tampilkan mulai (opsional)</Label>
+              <Input type="datetime-local" value={resultForm.result_release_at}
+                onChange={(event) => setResultForm({ ...resultForm, result_release_at: event.target.value })} />
+              <p className="text-xs text-muted-foreground">Kosongkan untuk langsung tampil setelah peserta selesai.</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setResultTarget(null)}>Batal</Button>
+              <Button type="button" onClick={handleSaveResult} disabled={savingResult}>
+                {savingResult ? 'Menyimpan…' : 'Simpan'}
+              </Button>
+            </div>
           </div>
         )}
       </Dialog>

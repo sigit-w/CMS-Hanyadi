@@ -185,6 +185,15 @@ export function normalizeStatements(statements, questionType) {
   return result;
 }
 
+export function normalizeImageUrl(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const text = requireText(String(value), 'image_url', 2000);
+  if (!/^\/api\/v1\/uploads\/[A-Za-z0-9._-]+$/.test(text)) {
+    throw new ApiError('VALIDATION_ERROR', 'image_url harus berupa path /api/v1/uploads/<nama-file>');
+  }
+  return text;
+}
+
 export function validateQuestionCreate(body, hasImage = false) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new ApiError('VALIDATION_ERROR', 'Body harus berupa objek');
@@ -221,6 +230,7 @@ export function validateQuestionCreate(body, hasImage = false) {
     : options.filter((option) => option.is_correct).map((option) => option.key);
   const answerText = body.answer_text ?? null;
   const explanation = body.explanation ?? null;
+  const imageUrl = normalizeImageUrl(body.image_url);
 
   for (const key of correctKeys) {
     if (!options.some((option) => option.key === key)) {
@@ -253,7 +263,8 @@ export function validateQuestionCreate(body, hasImage = false) {
     correct_keys: correctKeys,
     correct_key: correctKeys[0] ?? null,
     answer_text: answerText,
-    explanation
+    explanation,
+    image_url: imageUrl
   };
 }
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   approveResearchSubmission, getJenjangs, getMapels, getResearchSubmission,
-  getResearchSubmissions, rejectResearchSubmission
+  getResearchSubmissions, rejectResearchSubmission, updateResearchSubmission
 } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,29 @@ const QUESTION_TYPE_LABELS = {
   short_answer: 'Jawaban singkat',
   essay: 'Esai'
 };
+const DIFFICULTY_LABELS = { easy: 'Mudah', medium: 'Sedang', hard: 'Sulit' };
+const CHOICE_TYPES = ['multiple_choice', 'multiple_answer', 'true_false_single'];
+
+function defaultOptionsForType(type) {
+  if (type === 'true_false_single') {
+    return [
+      { key: 'A', content: 'Benar', is_correct: false },
+      { key: 'B', content: 'Salah', is_correct: false }
+    ];
+  }
+  if (type === 'multiple_choice' || type === 'multiple_answer') {
+    return ['A', 'B', 'C', 'D'].map((key) => ({ key, content: '', is_correct: false }));
+  }
+  return [];
+}
+
+function blankStatements() {
+  return [
+    { text: '', is_correct: true, explanation: '' },
+    { text: '', is_correct: false, explanation: '' }
+  ];
+}
+
 const INITIAL_FILTERS = { status: 'need_review', mapel: '', jenjang: '' };
 const PAGE_SIZE_STORAGE_KEY = 'vobs:page-size:need-review';
 
@@ -35,15 +59,25 @@ function formatDate(value) {
 
 function sourceLabel(source) {
   if (source === 'manual') return 'Manual';
+  if (source === 'fabricated') return 'Fabricated';
+  if (source === 'import') return 'Import';
   if (source === 'n8n') return 'n8n';
   return source ?? 'n8n';
 }
 
 function SourceBadge({ source }) {
   const manual = source === 'manual';
+  const fabricated = source === 'fabricated';
+  const imported = source === 'import';
   return (
-    <Badge variant={manual ? 'secondary' : 'outline'}
-      className={manual ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-sky-200 bg-sky-50 text-sky-800'}>
+    <Badge variant={manual || fabricated || imported ? 'secondary' : 'outline'}
+      className={imported
+        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+        : fabricated
+          ? 'border-violet-300 bg-violet-50 text-violet-800'
+          : manual
+            ? 'border-amber-300 bg-amber-50 text-amber-800'
+            : 'border-sky-200 bg-sky-50 text-sky-800'}>
       {sourceLabel(source)}
     </Badge>
   );
@@ -65,6 +99,11 @@ export default function NeedReview({ refreshKey = 0 }) {
   const [detailError, setDetailError] = useToastedState('error');
   const [decisionNote, setDecisionNote] = useState('');
   const [deciding, setDeciding] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState(null);
+  const [editImageFile, setEditImageFile] = useState(null);
+  const [editRemoveImage, setEditRemoveImage] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const latest = useRef({ filters: INITIAL_FILTERS, page: 1, pageSize });
 
@@ -147,6 +186,158 @@ export default function NeedReview({ refreshKey = 0 }) {
     setDetailError('');
     setDecisionNote('');
     setDeciding(null);
+    setEditing(false);
+    setEditForm(null);
+    setEditImageFile(null);
+    setEditRemoveImage(false);
+  }
+
+  function openEdit() {
+    if (!detail) return;
+    const p = detail.payload ?? {};
+    const questionType = detail.question_type || p.question_type || 'multiple_choice';
+    const options = p.options?.length ? JSON.parse(JSON.stringify(p.options)) : defaultOptionsForType(questionType);
+    const correctKeys = p.correct_keys?.length
+      ? [...p.correct_keys]
+      : options.filter((o) => o.is_correct).map((o) => o.key);
+    setEditForm({
+      stem: detail.stem || p.stem || '',
+      mapel_code: detail.mapel_code || '',
+      jenjang_kode: detail.jenjang_kode || 'SD',
+      question_type: questionType,
+      difficulty: p.difficulty || 'medium',
+      options,
+      statements: p.statements?.length ? JSON.parse(JSON.stringify(p.statements)) : blankStatements(),
+      correct_keys: correctKeys,
+      answer_text: p.answer_text || '',
+      explanation: p.explanation || ''
+    });
+    setEditImageFile(null);
+    setEditRemoveImage(false);
+    setDetailError('');
+    setEditing(true);
+  }
+
+  function updateEditForm(patch) {
+    setEditForm((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
+  function changeEditType(type) {
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      let options = prev.options;
+      let statements = prev.statements;
+      let correctKeys = [...prev.correct_keys];
+      if (type === 'true_false_single') {
+        options = defaultOptionsForType(type);
+        correctKeys = ['A'];
+      } else if (type === 'multiple_choice' || type === 'multiple_answer') {
+        if (!options?.length || options.length < 2) options = defaultOptionsForType(type);
+        options = options.map((o, i) => ({ ...o, key: String.fromCharCode(65 + i) }));
+        if (type === 'multiple_choice' && correctKeys.length > 1) correctKeys = correctKeys.slice(0, 1);
+        if (!correctKeys.length && options.length) correctKeys = [options[0].key];
+      } else if (type === 'true_false') {
+        if (!statements?.length) statements = blankStatements();
+      } else {
+        options = [];
+        statements = [];
+        correctKeys = [];
+      }
+      return { ...prev, question_type: type, options, statements, correct_keys: correctKeys };
+    });
+  }
+
+  function toggleCorrectOption(key) {
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      if (prev.question_type === 'multiple_answer') {
+        const has = prev.correct_keys.includes(key);
+        return { ...prev, correct_keys: has ? prev.correct_keys.filter((k) => k !== key) : [...prev.correct_keys, key] };
+      }
+      return { ...prev, correct_keys: [key] };
+    });
+  }
+
+  function addEditOption() {
+    setEditForm((prev) => {
+      if (!prev || prev.options.length >= 6) return prev;
+      const key = String.fromCharCode(65 + prev.options.length);
+      return { ...prev, options: [...prev.options, { key, content: '', is_correct: false }] };
+    });
+  }
+
+  function removeEditOption(index) {
+    setEditForm((prev) => {
+      if (!prev || prev.options.length <= 2) return prev;
+      const removedKey = prev.options[index].key;
+      const options = prev.options
+        .filter((_, i) => i !== index)
+        .map((o, i) => ({ ...o, key: String.fromCharCode(65 + i) }));
+      const correctKeys = prev.correct_keys
+        .filter((k) => k !== removedKey)
+        .map((k) => {
+          const oldIdx = prev.options.findIndex((o) => o.key === k);
+          return oldIdx > index ? String.fromCharCode(65 + oldIdx - 1) : k;
+        });
+      return { ...prev, options, correct_keys: correctKeys.length ? correctKeys : [options[0].key] };
+    });
+  }
+
+  async function saveEdit() {
+    if (!detail || !editForm || savingEdit) return;
+    const f = editForm;
+    const payload = {
+      stem: f.stem.trim(),
+      jenjang: f.jenjang_kode,
+      mapel: f.mapel_code,
+      question_type: f.question_type,
+      difficulty: f.difficulty,
+      explanation: f.explanation || null
+    };
+    if (f.question_type === 'true_false') {
+      payload.statements = f.statements.map((s) => ({
+        text: s.text.trim(), is_correct: Boolean(s.is_correct), explanation: s.explanation || null
+      }));
+    } else if (CHOICE_TYPES.includes(f.question_type)) {
+      payload.options = f.options.map((o, i) => {
+        const key = String.fromCharCode(65 + i);
+        const isCorrect = f.question_type === 'multiple_answer'
+          ? f.correct_keys.includes(o.key)
+          : f.correct_keys[0] === o.key;
+        return {
+          key,
+          content: f.question_type === 'true_false_single' ? (i === 0 ? 'Benar' : 'Salah') : o.content.trim(),
+          is_correct: isCorrect
+        };
+      });
+      payload.correct_keys = f.question_type === 'multiple_answer'
+        ? f.correct_keys.map((k) => {
+            const idx = f.options.findIndex((o) => o.key === k);
+            return idx >= 0 ? String.fromCharCode(65 + idx) : k;
+          })
+        : f.correct_keys.slice(0, 1);
+    } else {
+      payload.options = [];
+      payload.answer_text = f.answer_text || null;
+    }
+    if (!editImageFile) {
+      payload.image_url = editRemoveImage ? null : (detail.payload?.image_url ?? null);
+    }
+    setSavingEdit(true);
+    setDetailError('');
+    try {
+      const result = await updateResearchSubmission(detail.id, payload, editImageFile);
+      setDetail(result.submission);
+      setEditing(false);
+      setEditImageFile(null);
+      setEditRemoveImage(false);
+      setNotice(`Draft #${detail.id} berhasil diperbarui.`);
+      await load(filters, page, pageSize);
+    } catch (err) {
+      setDetailError(err.message);
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
   async function decide(action) {
@@ -187,7 +378,7 @@ export default function NeedReview({ refreshKey = 0 }) {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Need Review — Antrean Draft Soal</h1>
-        <p className="text-sm text-muted-foreground">Tinjau draft manual dan draft n8n sebelum soal masuk bank soal dan bisa dipakai tryout.</p>
+        <p className="text-sm text-muted-foreground">Tinjau draft manual, draft hasil generate (fabricated), draft impor (import), dan draft n8n sebelum soal masuk bank soal dan bisa dipakai tryout.</p>
       </div>
 
       <Card>
@@ -296,6 +487,12 @@ export default function NeedReview({ refreshKey = 0 }) {
               <div className="mb-1 text-xs font-medium text-muted-foreground">Pertanyaan</div>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{detail.stem}</p>
             </div>
+            {detail.payload?.image_url && (
+              <div>
+                <div className="mb-1 text-xs font-medium text-muted-foreground">Gambar soal</div>
+                <img src={detail.payload.image_url} alt="Gambar soal" className="max-h-96 w-auto rounded-md border object-contain" />
+              </div>
+            )}
             {detail.payload?.options?.length > 0 && (
               <div>
                 <div className="mb-2 text-xs font-medium text-muted-foreground">Pilihan jawaban</div>
@@ -343,7 +540,130 @@ export default function NeedReview({ refreshKey = 0 }) {
               {detail.reviewed_at && <div>Diproses {formatDate(detail.reviewed_at)}{detail.decision_note ? ` · catatan: ${detail.decision_note}` : ''}</div>}
               <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono">{JSON.stringify(detail.metadata ?? {}, null, 2)}</pre>
             </div>
-            {detail.status === 'need_review' && (
+            {editing && editForm && (
+              <div className="space-y-4 rounded-md border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-semibold">Edit Draft Soal</div>
+                  <span className="text-xs text-muted-foreground">Perubahan tersimpan di draft — soal belum masuk bank soal sampai di-approve.</span>
+                </div>
+                {detailError && <p className="text-sm text-red-600">{detailError}</p>}
+                <div className="space-y-2">
+                  <Label>Pertanyaan</Label>
+                  <Textarea rows="4" value={editForm.stem} onChange={(e) => updateEditForm({ stem: e.target.value })} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-2"><Label>Mapel</Label>
+                    <SelectNative value={editForm.mapel_code} onChange={(e) => updateEditForm({ mapel_code: e.target.value })}>
+                      <option value="">Pilih mapel</option>
+                      {mapels.map((m) => <option key={m.id} value={m.code}>{m.name}</option>)}
+                    </SelectNative></div>
+                  <div className="space-y-2"><Label>Jenjang</Label>
+                    <SelectNative value={editForm.jenjang_kode} onChange={(e) => updateEditForm({ jenjang_kode: e.target.value })}>
+                      <option value="">Pilih jenjang</option>
+                      {jenjangs.map((j) => <option key={j.id} value={j.kode}>{j.kode}</option>)}
+                    </SelectNative></div>
+                  <div className="space-y-2"><Label>Tipe Soal</Label>
+                    <SelectNative value={editForm.question_type} onChange={(e) => changeEditType(e.target.value)}>
+                      {Object.entries(QUESTION_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </SelectNative></div>
+                  <div className="space-y-2"><Label>Tingkat Kesulitan</Label>
+                    <SelectNative value={editForm.difficulty} onChange={(e) => updateEditForm({ difficulty: e.target.value })}>
+                      {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </SelectNative></div>
+                </div>
+                {editForm.question_type === 'true_false' && (
+                  <div className="space-y-3 rounded-md border p-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-semibold">Pernyataan Benar/Salah</Label>
+                      <span className="text-xs text-muted-foreground">{editForm.statements.length}/5 pernyataan</span>
+                    </div>
+                    {editForm.statements.map((statement, index) => (
+                      <div className="space-y-2 rounded-md border p-3" key={index}>
+                        <div className="flex items-center justify-between gap-3">
+                          <Label>Pernyataan {index + 1}</Label>
+                          <Button type="button" variant="ghost" size="sm" disabled={editForm.statements.length <= 1}
+                            onClick={() => setEditForm((prev) => ({ ...prev, statements: prev.statements.filter((_, i) => i !== index) }))}>Hapus</Button>
+                        </div>
+                        <Textarea rows="2" value={statement.text} placeholder="Tulis pernyataan…"
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, statements: prev.statements.map((s, i) => i === index ? { ...s, text: e.target.value } : s) }))} />
+                        <Input value={statement.explanation || ''} placeholder="Pembahasan pernyataan (opsional)"
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, statements: prev.statements.map((s, i) => i === index ? { ...s, explanation: e.target.value } : s) }))} />
+                        <div className="flex gap-4">
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="radio" name={`edit-statement-${index}`} className="accent-primary" checked={statement.is_correct}
+                              onChange={() => setEditForm((prev) => ({ ...prev, statements: prev.statements.map((s, i) => i === index ? { ...s, is_correct: true } : s) }))} />Benar
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="radio" name={`edit-statement-${index}`} className="accent-primary" checked={!statement.is_correct}
+                              onChange={() => setEditForm((prev) => ({ ...prev, statements: prev.statements.map((s, i) => i === index ? { ...s, is_correct: false } : s) }))} />Salah
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" disabled={editForm.statements.length >= 5}
+                      onClick={() => setEditForm((prev) => ({ ...prev, statements: [...prev.statements, { text: '', is_correct: false, explanation: '' }] }))}>Tambah Pernyataan</Button>
+                  </div>
+                )}
+                {CHOICE_TYPES.includes(editForm.question_type) && (
+                  <div className="space-y-3 rounded-md border p-3">
+                    <Label className="text-sm font-semibold">Opsi Jawaban</Label>
+                    {editForm.options.map((option, index) => (
+                      <div className="flex items-center gap-3" key={option.key}>
+                        <label className="flex w-14 items-center gap-2 text-sm font-medium">
+                          <input type={editForm.question_type === 'multiple_answer' ? 'checkbox' : 'radio'} name="edit-correct"
+                            className="accent-primary"
+                            checked={editForm.question_type === 'multiple_answer' ? editForm.correct_keys.includes(option.key) : editForm.correct_keys[0] === option.key}
+                            onChange={() => toggleCorrectOption(option.key)} />{option.key}
+                        </label>
+                        {editForm.question_type === 'true_false_single'
+                          ? <span className="flex-1 text-sm">{index === 0 ? 'Benar' : 'Salah'}</span>
+                          : <Input className="flex-1" value={option.content} placeholder={`Isi opsi ${option.key}`}
+                              onChange={(e) => setEditForm((prev) => ({ ...prev, options: prev.options.map((o, i) => i === index ? { ...o, content: e.target.value } : o) }))} />}
+                        {editForm.question_type !== 'true_false_single' && (
+                          <Button type="button" variant="ghost" size="sm" disabled={editForm.options.length <= 2} onClick={() => removeEditOption(index)}>Hapus</Button>
+                        )}
+                      </div>
+                    ))}
+                    {editForm.question_type !== 'true_false_single' && (
+                      <Button type="button" variant="outline" size="sm" disabled={editForm.options.length >= 6} onClick={addEditOption}>Tambah Opsi</Button>
+                    )}
+                    <p className="text-xs text-muted-foreground">{editForm.question_type === 'multiple_answer' ? 'Centang semua opsi yang benar (minimal satu).' : 'Pilih radio untuk menandai kunci jawaban benar.'}</p>
+                  </div>
+                )}
+                {!CHOICE_TYPES.includes(editForm.question_type) && editForm.question_type !== 'true_false' && (
+                  <div className="space-y-2"><Label>Kunci / Jawaban Teks</Label>
+                    <Textarea rows="2" value={editForm.answer_text} onChange={(e) => updateEditForm({ answer_text: e.target.value })} /></div>
+                )}
+                <div className="space-y-2"><Label>Pembahasan (opsional)</Label>
+                  <Textarea rows="2" value={editForm.explanation} onChange={(e) => updateEditForm({ explanation: e.target.value })} /></div>
+                <div className="space-y-2">
+                  <Label>Gambar Soal</Label>
+                  {detail.payload?.image_url && !editRemoveImage && !editImageFile && (
+                    <img src={detail.payload.image_url} alt="Gambar soal saat ini" className="max-h-64 w-auto rounded-md border object-contain" />
+                  )}
+                  {editImageFile && <p className="text-sm">Gambar baru: {editImageFile.name}</p>}
+                  {editRemoveImage && <p className="text-sm text-red-600">Gambar akan dihapus saat perubahan disimpan.</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="draft-image-input" className="inline-flex cursor-pointer items-center rounded-md border bg-background px-3 py-2 text-sm font-medium hover:bg-accent">Ganti / Unggah Gambar</label>
+                    <input id="draft-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only"
+                      onChange={(e) => { const f = e.target.files?.[0] ?? null; setEditImageFile(f); if (f) setEditRemoveImage(false); }} />
+                    {(detail.payload?.image_url || editImageFile) && (
+                      <Button type="button" variant="outline" size="sm"
+                        onClick={() => { if (editRemoveImage) { setEditRemoveImage(false); } else { setEditRemoveImage(true); setEditImageFile(null); } }}>
+                        {editRemoveImage ? 'Urungkan Hapus Gambar' : 'Hapus Gambar'}
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">PNG, JPG, WebP, atau GIF.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" disabled={savingEdit} onClick={saveEdit}>{savingEdit ? 'Menyimpan…' : 'Simpan Perubahan'}</Button>
+                  <Button type="button" variant="outline" disabled={savingEdit}
+                    onClick={() => { setEditing(false); setEditImageFile(null); setEditRemoveImage(false); setDetailError(''); }}>Batal</Button>
+                </div>
+              </div>
+            )}
+            {detail.status === 'need_review' && !editing && (
               <div className="space-y-3 border-t pt-4">
                 <div className="space-y-2">
                   <Label>Catatan keputusan {'(wajib untuk penolakan)'}</Label>
@@ -351,6 +671,7 @@ export default function NeedReview({ refreshKey = 0 }) {
                     placeholder="Opsional untuk persetujuan, wajib untuk penolakan" />
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" disabled={Boolean(deciding)} onClick={openEdit}>Edit Draft</Button>
                   <Button type="button" disabled={Boolean(deciding)} onClick={() => decide('approve')}>
                     {deciding === 'approve' ? 'Memproses…' : 'Setujui & Publish'}
                   </Button>

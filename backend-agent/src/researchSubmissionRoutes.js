@@ -1,7 +1,12 @@
 import { Router } from 'express';
+import multer from 'multer';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { query, withTransaction } from './db.js';
+import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId, requireJenjangCode, requireMapelCode, validateQuestionCreate } from './validate.js';
 import { insertQuestion } from './questions.js';
 
@@ -11,6 +16,37 @@ const nowMeta = () => ({ ts: new Date().toISOString() });
 const canReview = authorize('questions.review');
 const canCreate = authorize('research_submissions.create');
 const canCreateDraft = authorize('questions.create');
+const canEditDraft = authorizeAny('questions.update', 'questions.review', 'questions.create');
+
+const IMAGE_MIME_EXTENSIONS = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
+};
+
+const draftImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: config.maxUploadBytes, files: 1 },
+  fileFilter: (req, file, callback) => {
+    if (!IMAGE_MIME_EXTENSIONS[file.mimetype]) {
+      return callback(new ApiError('VALIDATION_ERROR', 'Gambar harus PNG, JPEG, WebP, atau GIF'));
+    }
+    callback(null, true);
+  }
+});
+
+async function storeDraftImage(file) {
+  const filename = `${Date.now()}-${crypto.randomUUID()}.${IMAGE_MIME_EXTENSIONS[file.mimetype]}`;
+  await fs.mkdir(config.uploadDir, { recursive: true });
+  await fs.writeFile(path.join(config.uploadDir, filename), file.buffer);
+  return { filename, url: `/api/v1/uploads/${filename}` };
+}
+
+async function removeStoredDraftImage(image) {
+  if (!image) return;
+  await fs.unlink(path.join(config.uploadDir, image.filename)).catch(() => {});
+}
 const RESEARCH_STATUSES = ['need_review', 'approved', 'rejected'];
 const IMAGE_FIELD_NAMES = ['image', 'image_url', 'imageUrl', 'file', 'files'];
 
@@ -45,18 +81,31 @@ function optionalObject(value, field) {
   return value;
 }
 
-function rejectImagePayload(req, parsedBody = null) {
+const DRAFT_SOURCE_SYSTEMS = ['manual', 'fabricated', 'import'];
+
+function resolveDraftSourceSystem(body) {
+  const value = body?.source_system ?? 'manual';
+  if (!DRAFT_SOURCE_SYSTEMS.includes(value)) {
+    throw new ApiError('VALIDATION_ERROR', `source_system tidak valid: ${value}; gunakan manual, fabricated, atau import`);
+  }
+  return value;
+}
+
+function rejectImagePayload(req, parsedBody = null, { allowImageUrl = false } = {}) {
   const isMultipart = typeof req.is === 'function' && req.is('multipart/form-data');
   if (isMultipart || req.file || req.files) {
     throw new ApiError(
       'IMAGE_UPLOAD_NOT_SUPPORTED',
-      'Draft manual tidak menerima gambar/file; kirim JSON tanpa payload gambar',
+      'Draft tidak menerima upload file gambar; untuk soal bergambar kirim JSON dengan image_url berupa path /api/v1/uploads/<nama-file>',
       400
     );
   }
+  const blockedFields = allowImageUrl
+    ? IMAGE_FIELD_NAMES.filter((field) => field !== 'image_url')
+    : IMAGE_FIELD_NAMES;
   for (const source of [req.body, parsedBody]) {
     if (source && typeof source === 'object'
-      && IMAGE_FIELD_NAMES.some((field) => source[field] !== undefined)) {
+      && blockedFields.some((field) => source[field] !== undefined)) {
       throw new ApiError(
         'IMAGE_UPLOAD_NOT_SUPPORTED',
         'Draft manual tidak menerima gambar/file; kirim JSON tanpa payload gambar',
@@ -185,15 +234,15 @@ researchSubmissionRouter.post('/research-submissions', canCreate, asyncHandler(a
 }));
 
 researchSubmissionRouter.post('/question-drafts', canCreateDraft, asyncHandler(async (req, res) => {
-  rejectImagePayload(req);
   const body = parseDraftBody(req.body);
-  rejectImagePayload(req, body);
+  const sourceSystem = resolveDraftSourceSystem(body);
+  rejectImagePayload(req, body, { allowImageUrl: sourceSystem === 'fabricated' || sourceSystem === 'import' });
   const data = validateQuestionCreate(body);
   const externalRef = optionalText(body.external_ref, 'external_ref', 255);
   const sourceUrl = optionalText(body.source_url, 'source_url', 2000);
   const metadata = optionalObject(body.metadata, 'metadata');
   const id = await insertDraft({
-    sourceSystem: 'manual', externalRef, sourceUrl, data, metadata, userId: req.auth.user.id
+    sourceSystem, externalRef, sourceUrl, data, metadata, userId: req.auth.user.id
   });
 
   res.status(201).json({
@@ -211,6 +260,53 @@ researchSubmissionRouter.get('/research-submissions/:id', canReview, asyncHandle
   res.json({ ok: true, data: { submission }, meta: nowMeta() });
 }));
 
+researchSubmissionRouter.put('/research-submissions/:id', canEditDraft, draftImageUpload.single('image'), asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const body = parseDraftBody(req.body);
+  const data = validateQuestionCreate(body);
+  let storedImage = null;
+  let submission;
+  try {
+    if (req.file) {
+      storedImage = await storeDraftImage(req.file);
+      data.image_url = storedImage.url;
+    }
+    submission = await withTransaction(async (client) => {
+      const locked = await client.query(
+        `${SUBMISSION_SELECT} WHERE rs.id = $1 FOR UPDATE OF rs`, [id]
+      );
+      requirePending(locked.rows[0]);
+      const refs = await resolveRefs(client, data);
+      const externalRef = body.external_ref !== undefined
+        ? optionalText(body.external_ref, 'external_ref', 255)
+        : locked.rows[0].external_ref;
+      const sourceUrl = body.source_url !== undefined
+        ? optionalText(body.source_url, 'source_url', 2000)
+        : locked.rows[0].source_url;
+      const metadata = body.metadata !== undefined
+        ? optionalObject(body.metadata, 'metadata')
+        : locked.rows[0].metadata;
+      await client.query(
+        `UPDATE research_submissions
+            SET stem = $2, mapel_id = $3, jenjang_id = $4, question_type = $5,
+                payload = $6, metadata = $7, external_ref = $8, source_url = $9,
+                updated_at = now()
+          WHERE id = $1`,
+        [id, data.stem, refs.mapelId, refs.jenjangId, data.question_type,
+          JSON.stringify(data), JSON.stringify(metadata), externalRef, sourceUrl]
+      );
+      return getSubmission(id, client);
+    });
+  } catch (error) {
+    await removeStoredDraftImage(storedImage);
+    if (error.code === '23505') {
+      throw new ApiError('CONFLICT', 'Draft dengan external_ref ini sudah ada', 409);
+    }
+    throw error;
+  }
+  res.json({ ok: true, data: { submission }, meta: nowMeta() });
+}));
+
 researchSubmissionRouter.post('/research-submissions/:id/approve', canReview, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const note = optionalText(req.body?.decision_note, 'decision_note', 2000);
@@ -221,7 +317,7 @@ researchSubmissionRouter.post('/research-submissions/:id/approve', canReview, as
     );
     requirePending(locked.rows[0]);
     const data = validateQuestionCreate(locked.rows[0].payload);
-    const question = await insertQuestion(client, data);
+    const question = await insertQuestion(client, data, null, data.image_url ?? null);
     await client.query(
       `UPDATE research_submissions
           SET status = 'approved', question_id = $2, reviewed_by = $3,

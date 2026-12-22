@@ -46,13 +46,16 @@
     pendingSaves: new Set(),
     lastFocusLossAt: 0,
     suppressFocusViolations: false,
-    suppressViolations: false
+    suppressViolations: false,
+    username: ''
   };
 
   const elements = {
     listStatus: document.getElementById('listStatus'),
     sessionTabs: document.getElementById('sessionTabs'),
     completionPanel: document.getElementById('completionPanel'),
+    resultPanel: document.getElementById('resultPanel'),
+    resultBody: document.getElementById('resultBody'),
     completionMessage: document.getElementById('completionMessage'),
     nextSessionButton: document.getElementById('nextSessionButton'),
     exitSessionButton: document.getElementById('exitSessionButton'),
@@ -78,6 +81,7 @@
     logoutButton: document.getElementById('logoutButton'),
     timerDisplay: document.getElementById('timerDisplay'),
     cbtStatus: document.getElementById('cbtStatus'),
+    saveStatus: document.getElementById('saveStatus'),
     finalizeButton: document.getElementById('finalizeButton'),
     fullscreenButton: document.getElementById('fullscreenButton'),
     registerGate: document.getElementById('registerGate'),
@@ -235,6 +239,7 @@
     elements.appHeader.hidden = false;
     elements.appMain.hidden = false;
     const sessionSlug = session.tryout_session_slug ?? TRYOUT_SLUG;
+    state.username = session.user?.username || '';
     elements.userLabel.textContent = `${session.user.username}${sessionSlug ? ` · ${sessionSlug}` : ''}`;
   }
 
@@ -317,6 +322,7 @@
       elements.nextSessionButton.hidden = true;
       elements.nextSessionButton.disabled = true;
       elements.completionPanel.hidden = false;
+      loadResult();
       return true;
     }
     await activateSession(firstOpen.id);
@@ -357,6 +363,84 @@
     elements.nextSessionButton.hidden = true;
     elements.nextSessionButton.disabled = true;
     elements.completionPanel.hidden = false;
+    loadResult();
+  }
+
+  function resultTextElement(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text ?? '';
+    return node;
+  }
+
+  function renderResult(data) {
+    const panel = elements.resultPanel;
+    const body = elements.resultBody;
+    if (!panel || !body) return;
+    body.replaceChildren();
+    if (!data?.visible) { panel.hidden = true; return; }
+    const summary = data.summary || {};
+    const percentLine = summary.percent === null || summary.percent === undefined
+      ? 'Belum ada jawaban yang dinilai.'
+      : `Skor Anda: ${summary.percent}% — ${summary.correct} tepat dari ${summary.graded} soal yang dinilai.`;
+    body.append(resultTextElement('p', 'result-score', percentLine));
+    const bits = [`${summary.answered ?? 0} soal dijawab`, `${summary.total_questions ?? 0} soal dalam sesi`];
+    if (summary.pending > 0) bits.push(`${summary.pending} esai menunggu penilaian`);
+    if (data.submitted_at) bits.push(`Terkirim ${new Date(data.submitted_at).toLocaleString('id-ID')}`);
+    body.append(resultTextElement('p', 'muted', bits.join(' · ')));
+    if (Array.isArray(data.questions)) {
+      for (const question of data.questions) {
+        const item = document.createElement('div');
+        item.className = 'result-item';
+        item.append(resultTextElement('p', 'result-item-title', `${question.position}. ${question.stem || ''}`));
+        if (question.image_url) {
+          const image = document.createElement('img');
+          image.src = question.image_url;
+          image.alt = 'Gambar soal';
+          image.className = 'question-image';
+          item.append(image);
+        }
+        const status = question.grading_status === 'pending'
+          ? ['result-status-pending', 'Menunggu penilaian']
+          : (question.is_correct
+            ? ['result-status-correct', 'Tepat']
+            : ['result-status-wrong', 'Belum tepat']);
+        item.append(resultTextElement('p', status[0], status[1]));
+        if (Array.isArray(question.statement_details) && question.statement_details.length) {
+          const list = document.createElement('ul');
+          list.className = 'result-statements';
+          for (const statement of question.statement_details) {
+            const li = document.createElement('li');
+            li.textContent = `${statement.text} — Jawaban Anda: ${statement.your_answer}; Kunci: ${statement.correct_answer} (${statement.is_correct ? 'tepat' : 'belum tepat'})`;
+            list.append(li);
+          }
+          item.append(list);
+        } else {
+          item.append(resultTextElement('p', 'result-line', `Jawaban Anda: ${question.your_answer ?? '—'}`));
+        }
+        if (question.correct_answer) {
+          item.append(resultTextElement('p', 'result-line', `Kunci: ${question.correct_answer}`));
+        }
+        if (question.grade_note) {
+          item.append(resultTextElement('p', 'result-line', `Catatan penilai: ${question.grade_note}`));
+        }
+        if (question.explanation) {
+          item.append(resultTextElement('p', 'result-line muted', `Pembahasan: ${question.explanation}`));
+        }
+        body.append(item);
+      }
+    }
+    panel.hidden = false;
+  }
+
+  async function loadResult() {
+    try {
+      const data = await api(`/presentation/result${sessionQuery('?')}`);
+      renderResult(data);
+    } catch (error) {
+      if (error instanceof SessionError) { showLogin(sessionMessage(error)); return; }
+      toast(error.message, true);
+    }
   }
 
   async function continueNextSession() {
@@ -427,9 +511,14 @@
     elements.questionBody.textContent = 'Memuat soal…';
     elements.questionBody.className = 'question-body empty';
     elements.completionPanel.hidden = true;
+    setSaveStatus('');
+    if (elements.resultPanel) elements.resultPanel.hidden = true;
+    if (elements.resultBody) elements.resultBody.replaceChildren();
   }
 
   function resetExamState() {
+    clearLocalDraft();
+    state.username = '';
     resetSessionState();
     state.sessions = [];
     state.activeSessionId = null;
@@ -493,6 +582,9 @@
       if (flagged) button.classList.add('flagged');
       button.addEventListener('click', () => openQuestion(id));
 
+      const number = document.createElement('span');
+      number.className = 'question-number';
+      number.textContent = String(question.position ?? idx + 1);
       const title = document.createElement('span');
       title.className = 'question-stem';
       const stem = question.stem === IMAGE_ONLY_STEM ? 'Soal gambar' : question.stem;
@@ -501,7 +593,8 @@
       const details = [question.question_type, question.difficulty, answered ? 'Terjawab' : 'Belum dijawab'];
       if (flagged) details.push('Ragu-ragu');
       meta.textContent = details.filter(Boolean).join(' · ');
-      button.append(title, meta);
+      button.setAttribute('aria-label', `Soal ${question.position ?? idx + 1}: ${details.filter(Boolean).join(', ')}`);
+      button.append(number, title, meta);
       item.append(button);
       elements.questionList.append(item);
     });
@@ -520,6 +613,7 @@
       state.questions = append ? [...state.questions, ...data.questions] : data.questions;
       state.total = data.pagination.total;
       state.page = page;
+      if (restoreLocalDraft()) setSaveStatus('Draft sebelumnya dipulihkan');
       renderFinalizeButton();
       if (!state.activeId && state.questions.length) {
         await openQuestion(questionId(state.questions[0]));
@@ -607,17 +701,82 @@
     };
   }
 
+  function setSaveStatus(text, isError = false) {
+    if (!elements.saveStatus) return;
+    elements.saveStatus.hidden = !text;
+    elements.saveStatus.textContent = text || '';
+    elements.saveStatus.classList.toggle('save-error', Boolean(isError));
+  }
+
+  function saveStamp() {
+    return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function localDraftKey() {
+    if (!state.username || state.cbtMode) return null;
+    return `tryout-draft:${TRYOUT_SLUG || 'umum'}:${state.username}:${state.activeSessionId ?? 'utama'}`;
+  }
+
+  function persistLocalDraft() {
+    const key = localDraftKey();
+    if (!key) return;
+    try {
+      window.localStorage.setItem(key, JSON.stringify({
+        answers: state.answers,
+        answerPayloads: state.answerPayloads,
+        answerMeta: state.answerMeta,
+        savedAt: Date.now()
+      }));
+    } catch { /* penyimpanan lokal tidak tersedia di perangkat ini */ }
+  }
+
+  function clearLocalDraft() {
+    const key = localDraftKey();
+    if (!key) return;
+    try { window.localStorage.removeItem(key); } catch { /* abaikan */ }
+  }
+
+  function restoreLocalDraft() {
+    const key = localDraftKey();
+    if (!key) return false;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return false;
+      const known = new Set(state.questions.map((q) => String(questionId(q))));
+      let restored = false;
+      for (const [qid, value] of Object.entries(saved.answers || {})) {
+        if (known.has(qid)) { state.answers[qid] = value; restored = true; }
+      }
+      for (const [qid, value] of Object.entries(saved.answerPayloads || {})) {
+        if (known.has(qid)) state.answerPayloads[qid] = value;
+      }
+      for (const [qid, value] of Object.entries(saved.answerMeta || {})) {
+        if (known.has(qid)) state.answerMeta[qid] = value;
+      }
+      return restored;
+    } catch { return false; }
+  }
+
   async function saveDraft(id, payload, savedValue) {
     state.answers[String(id)] = savedValue;
     renderList();
+    setSaveStatus('Menyimpan jawaban…');
+    let failed = false;
     const request = api('/presentation/cbt/attempt/autosave', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(withSession({ question_id: id, ...payload }))
     }).catch((error) => {
+      failed = true;
+      setSaveStatus('Gagal menyimpan jawaban', true);
       toast(error.message, true);
     }).finally(() => {
       state.pendingSaves.delete(request);
+      if (!failed && state.pendingSaves.size === 0 && !state.locked) {
+        setSaveStatus(`Jawaban tersimpan ${saveStamp()}`);
+      }
     });
     state.pendingSaves.add(request);
     return request;
@@ -631,6 +790,8 @@
       statement_count: Array.isArray(detail.statements) ? detail.statements.length : 0
     };
     renderList();
+    persistLocalDraft();
+    setSaveStatus(`Tersimpan di perangkat ini ${saveStamp()}`);
   }
 
   async function flushDrafts() {
@@ -651,7 +812,9 @@
       button.textContent = flagged ? 'Hapus tanda ragu-ragu' : 'Tandai ragu-ragu';
       button.classList.toggle('flagged', flagged);
       renderList();
+      setSaveStatus(`Tersimpan ${saveStamp()}`);
     } catch (error) {
+      setSaveStatus('Gagal menyimpan tanda', true);
       toast(error.message, true);
     }
   }
@@ -679,6 +842,8 @@
       image.src = detail.image_url;
       image.alt = 'Gambar soal';
       image.className = 'question-image';
+      image.title = 'Klik untuk memperbesar gambar';
+      image.addEventListener('click', () => image.classList.toggle('zoomed'));
       body.append(image);
     }
 
@@ -813,7 +978,7 @@
 
   async function finishCbt() {
     if (state.locked) return;
-    if (!(await askConfirmation('Kumpulkan jawaban sekarang? Hasil hanya dapat dilihat oleh administrator.'))) return;
+    if (!(await askConfirmation('Kumpulkan jawaban sekarang?'))) return;
     if (state.locked) return;
     const previousSuppress = state.suppressViolations;
     state.suppressViolations = true;
@@ -826,7 +991,8 @@
       });
       state.attempt.status = result.status ?? 'submitted';
       lockCbt();
-      toast('Jawaban terkirim. Hasil dapat dilihat administrator.');
+      setSaveStatus('Jawaban terkirim');
+      toast('Jawaban terkirim.');
       markSessionComplete();
     } catch (error) {
       if (error instanceof SessionError) {
@@ -869,7 +1035,7 @@
 
   async function submitAllAnswers() {
     if (state.locked || isCbt()) return;
-    if (!(await askConfirmation('Kirim semua jawaban sekarang? Hasil hanya dapat dilihat oleh administrator.'))) return;
+    if (!(await askConfirmation('Kirim semua jawaban sekarang?'))) return;
     captureActiveAnswer();
     const answers = collectAllAnswers();
     elements.finalizeButton.disabled = true;
@@ -880,7 +1046,9 @@
         body: JSON.stringify(withSession({ answers }))
       });
       lockAnswers();
-      toast('Jawaban terkirim. Hasil dapat dilihat administrator.');
+      clearLocalDraft();
+      setSaveStatus('Jawaban terkirim');
+      toast('Jawaban terkirim.');
       markSessionComplete();
     } catch (error) {
       if (error instanceof SessionError) showLogin(sessionMessage(error));

@@ -156,6 +156,15 @@ export const deleteQuestion = (id) =>
 export const getResearchSubmissions = (params) =>
   request(withQuery('/research-submissions', params ?? {}));
 export const getResearchSubmission = (id) => request(`/research-submissions/${id}`);
+export function updateResearchSubmission(id, payload, imageFile = null) {
+  if (!imageFile) {
+    return request(`/research-submissions/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  }
+  const form = new FormData();
+  form.append('payload', JSON.stringify(payload));
+  form.append('image', imageFile);
+  return request(`/research-submissions/${id}`, { method: 'PUT', body: form });
+}
 export const approveResearchSubmission = (id, decisionNote = '') =>
   request(`/research-submissions/${id}/approve`, {
     method: 'POST',
@@ -207,6 +216,12 @@ export const updateTryout = (id, payload) =>
   request(`/tryouts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
 export const updateTryoutCbt = (id, payload) =>
   request(`/tryouts/${id}/cbt`, { method: 'PATCH', body: JSON.stringify(payload) });
+export const updateTryoutResultVisibility = (id, payload) =>
+  request(`/tryouts/${id}/result-visibility`, { method: 'PATCH', body: JSON.stringify(payload) });
+export const getTryoutGradings = (params = {}) =>
+  request(withQuery('/tryout-gradings', params));
+export const gradeTryoutSubmission = (submissionId, payload) =>
+  request(`/tryout-gradings/${submissionId}`, { method: 'PUT', body: JSON.stringify(payload) });
 export const deleteTryout = (id) => request(`/tryouts/${id}`, { method: 'DELETE' });
 export const getTryoutParticipants = (tryoutId) => request(`/tryouts/${tryoutId}/participants`);
 export const addTryoutParticipants = (tryoutId, participantIds) =>
@@ -239,8 +254,8 @@ export const createTryoutSession = (payload) =>
   request('/tryout-sessions', { method: 'POST', body: JSON.stringify(payload) });
 export const activateTryoutSession = (id) =>
   request(`/tryout-sessions/${id}/activate`, { method: 'PATCH' });
-export const getTryoutReport = (sessionId, jenjangId) =>
-  request(withQuery('/reports/tryout', { session_id: sessionId, jenjang_id: jenjangId }));
+export const getTryoutReport = (sessionId, jenjangId, participantId = null) =>
+  request(withQuery('/reports/tryout', { session_id: sessionId, jenjang_id: jenjangId, participant_id: participantId }));
 export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
   blobRequest(withQuery('/reports/tryout/export.xlsx', {
     session_id: sessionId,
