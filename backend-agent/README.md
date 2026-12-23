@@ -230,3 +230,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Router baru `parentRoutes.js` terpasang di `/api/v1/parent`: `POST /login` (akun `siswa` jenis `siswa`, lockout sama seperti login peserta; sesi portal `tryout_session_id IS NULL` + klaim `parent.read`), `POST /refresh` dan `POST /logout` khusus sesi portal, serta `GET /me` (profil + program), `GET /invoices` (tagihan + info rekening), `GET /schedules` (jadwal + kehadiran siswa), `GET /results` (ringkasan mengikuti visibilitas hasil ADR-031). JWT tryout biasa ditolak (403) di semua endpoint portal.
 - Frontend statis di `parent-agent/` dilayani nginx sebagai `portal.hanyadi.web.id` (read-only).
+
+## Fase 6aj (2026-12-23) — Topik & Analisis Soal
+
+- `questions.topic` dapat diisi lewat buat soal manual/edit soal (`topic`/`topik`) dan kolom opsional `topik` pada impor CSV/XLSX (template diperbarui, file lama tetap diterima).
+- `GET /api/v1/reports/question-analysis` dan `GET /api/v1/reports/question-analysis/:id`: akurasi hanya dari submission dinilai, pemakaian lembar aktif, daya beda sederhana (selisih skor total kelompok benar vs salah), distribusi pilihan pengecoh PG dan akurasi per pernyataan TF. Guard `questions.read`/`questions.write`/`tryout_reports.read`.

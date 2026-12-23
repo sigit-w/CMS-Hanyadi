@@ -262,6 +262,10 @@ export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
     tryout_name: tryoutName,
     jenjang_id: jenjangId
   }));
+export const getQuestionAnalysis = (params = {}) =>
+  request(withQuery('/reports/question-analysis', params));
+export const getQuestionAnalysisDetail = (id) =>
+  request(`/reports/question-analysis/${id}`);
 export const getStudentProgressStudents = (search, jenjangId, kelas) =>
   request(withQuery('/reports/student-progress/students', {
     search: search || null,

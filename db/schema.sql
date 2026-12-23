@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS questions (
         CHECK (question_type IN ('multiple_choice', 'true_false', 'short_answer', 'essay')),
     difficulty VARCHAR(12) NOT NULL DEFAULT 'medium'
         CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    topic VARCHAR(128),
     status VARCHAR(16) NOT NULL DEFAULT 'approved'
         CHECK (status IN ('approved', 'rejected', 'archived')),
     is_multi_version_ready BOOLEAN NOT NULL DEFAULT false,

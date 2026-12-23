@@ -735,3 +735,20 @@ Pemilik meminta Fase 6ag–6ah di-commit dahulu (selesai di `9d8dbee`, ter-push 
 | REL-40 | Release | P0 | done / GO | QA-51, DOC-21 | Deploy 2026-12-22/23: backup DB pre-`053`, migrasi `053`, restart `bank-soal-api`, portal live; rollback = nonaktifkan vhost portal + revert commit (constraint `053` dapat dibiarkan) |
 
 Catatan PM 2026-12-23: pencatatan kehadiran siswa per sesi ternyata sudah tersedia di BO (menu Sesi & Jadwal, terverifikasi saat portal dibangun) — AUD-06 pada backlog 6ag tinggal diturunkan sebatas rekap agregat bila dibutuhkan. `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6aj — Metadata Topik & Analisis Soal — 2026-12-23
+
+Pemilik meminta task pending audit dilanjutkan; setelah klarifikasi login portal (akun siswa saja yang bisa masuk portal — terverifikasi berfungsi, penolakan kemarin karena DNS portal belum terarah dan/atau password yang dimasukkan bukan password akun), batch ini mengerjakan AUD-05. Keputusan di `ADR-033`; backlog di `pm-agent/tasks/phase6aj-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-40 | PM | P1 | done | - | ADR-033, backlog 6aj, status board & README |
+| BE-56 | Backend | P0 | done | PM-40 | Migrasi `054` (`questions.topic`) setelah backup `/tmp/opencode/bank_soal_db-pre054-20261223.dump`; validasi create/update, insert/`QUESTION_SELECT`/UPDATE CASE, impor kolom opsional `topik`, template CSV/XLSX berkolom topik |
+| BE-57 | Backend | P0 | done | BE-56 | `GET /reports/question-analysis` + `/:id`: akurasi dari yang dinilai, pemakaian lembar aktif, daya beda sederhana, distribusi pengecoh, akurasi pernyataan TF, sesi terakhir |
+| FE-52 | Frontend | P0 | done | BE-56 | Input Topik pada form soal manual & edit soal; badge topik di daftar/detail soal |
+| FE-53 | Frontend | P0 | done | BE-57 | Halaman Analisis Soal (filter, ringkasan, tabel, dialog detail pengecoh) + menu Manajemen Soal |
+| QA-52 | QA | P0 | done | BE-57, FE-53 | `phase6aj.mjs` 4/4 termasuk integrasi (topik tersimpan, analitik 2 percobaan/50%/daya beda 100, pengecoh A=1 B=1) dengan admin QA sementara lalu dibersihkan; regresi 6ah+6ai terkait lulus |
+| DOC-22 | Dokumentasi | P1 | done | QA-52 | OpenAPI 132 path, `db/schema.sql`, README backend/db, ADR-033, status board |
+| REL-41 | Release | P0 | done / GO | QA-52, DOC-22 | Deploy 2026-12-23: backup DB pre-`054`, migrasi `054`, restart `bank-soal-api`, build FE; rollback = revert commit (kolom `topic` aditif dibiarkan) |
+
+Catatan PM 2026-12-23: login portal orang tua terverifikasi berfungsi untuk satu-satunya akun siswa di DB (sesi uji dibersihkan); peserta umum/prospektus tetap belum didukung di portal v1 per ADR-032 (tidak ada baris prospektus saat ini). `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

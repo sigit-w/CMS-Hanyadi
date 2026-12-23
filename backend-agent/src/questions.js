@@ -19,10 +19,10 @@ export async function insertQuestion(client, data, sourceId = null, imageUrl = n
   }
   const jenjangId = await resolveJenjangId(client, data.jenjang);
   const { rows } = await client.query(
-    `INSERT INTO questions (jenjang_id, mapel_id, source_id, stem, image_url, question_type, difficulty, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, 'approved')
+    `INSERT INTO questions (jenjang_id, mapel_id, source_id, stem, image_url, question_type, difficulty, status, topic)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 'approved', $8)
      RETURNING id`,
-    [jenjangId, mapel.rows[0].id, sourceId, data.stem, imageUrl, data.question_type, data.difficulty]
+    [jenjangId, mapel.rows[0].id, sourceId, data.stem, imageUrl, data.question_type, data.difficulty, data.topic ?? null]
   );
   const questionId = rows[0].id;
 
@@ -100,7 +100,7 @@ export async function fetchStatements(client, questionId, includeCorrect = false
 }
 
 export const QUESTION_SELECT = `
-  SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.status,
+  SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.status, q.topic,
           m.code AS mapel_code, m.name AS mapel_name,
           j.kode AS jenjang_kode, j.nama AS jenjang_nama,
           st.code AS source_type, qs.label AS source_label,

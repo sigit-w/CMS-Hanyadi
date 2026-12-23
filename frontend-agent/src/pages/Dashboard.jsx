@@ -64,7 +64,8 @@ function toEditForm(question) {
     correct_keys: correctKeys,
     correct_key: correctKeys[0] ?? 'A',
     answer_text: question.answer_key?.answer_text ?? '',
-    explanation: question.answer_key?.explanation ?? ''
+    explanation: question.answer_key?.explanation ?? '',
+    topic: question.topic ?? ''
   };
 }
 
@@ -290,7 +291,8 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
         jenjang: editForm.jenjang,
         mapel: editForm.mapel,
         question_type: editForm.question_type,
-        difficulty: editForm.difficulty
+        difficulty: editForm.difficulty,
+        topic: editForm.topic?.trim() ? editForm.topic.trim() : null
       };
       if (isChoice) {
         payload.options = options.map((option) => ({
@@ -442,7 +444,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
                         </div>
                         <p className="text-sm leading-snug line-clamp-2">{question.stem}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type} · {question.difficulty} · kunci: {question.has_answer_key ? 'ada' : 'belum'} · sumber: {question.source_type ?? 'manual'} · pemakaian: {question.usage_count ?? 0} lembar aktif
+                          {QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type} · {question.difficulty} · kunci: {question.has_answer_key ? 'ada' : 'belum'} · sumber: {question.source_type ?? 'manual'} · pemakaian: {question.usage_count ?? 0} lembar aktif{question.topic ? ` · topik: ${question.topic}` : ''}
                         </p>
                         {(question.sheets ?? []).length > 0 && (
                           <p className="mt-1 text-xs text-muted-foreground">
@@ -496,7 +498,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
               <Badge variant="outline">{jenjangLabel(detail)}</Badge>
               <Badge variant="outline">{detail.mapel_name ?? detail.mapel_code ?? '—'}</Badge>
               <Badge variant="secondary">{STATUS_LABELS[detail.status] ?? detail.status}</Badge>
-              <span className="text-xs text-muted-foreground">{QUESTION_TYPE_LABELS[detail.question_type] ?? detail.question_type} · {detail.difficulty}</span>
+              <span className="text-xs text-muted-foreground">{QUESTION_TYPE_LABELS[detail.question_type] ?? detail.question_type} · {detail.difficulty}{detail.topic ? ` · topik: ${detail.topic}` : ''}</span>
             </div>
             <div>
               <div className="mb-1 text-xs font-medium text-muted-foreground">Pertanyaan</div>
@@ -587,6 +589,11 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
                   <option value="medium">Sedang</option>
                   <option value="hard">Sulit</option>
                 </SelectNative>
+              </div>
+              <div className="space-y-2"><Label>Topik (opsional)</Label>
+                <Input value={editForm.topic ?? ''} maxLength={128} placeholder="cth: Operasi hitung campuran"
+                  onChange={(event) => updateEditForm({ topic: event.target.value })} />
+                <p className="text-xs text-muted-foreground">Kosongkan untuk menghapus topik.</p>
               </div>
             </div>
             {editIsChoice && !editIsTrueFalseSingle && (

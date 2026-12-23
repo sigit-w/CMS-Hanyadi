@@ -13,6 +13,7 @@ import ProgramBelajarManagement from './pages/ProgramBelajarManagement.jsx';
 import SystemReport from './pages/SystemReport.jsx';
 import TryoutReport from './pages/TryoutReport.jsx';
 import EssayGrading from './pages/EssayGrading.jsx';
+import QuestionAnalysis from './pages/QuestionAnalysis.jsx';
 import StudentProgressReport from './pages/StudentProgressReport.jsx';
 import UserManagement from './pages/UserManagement.jsx';
 import TryoutManagement from './pages/TryoutManagement.jsx';
@@ -51,7 +52,8 @@ const NAV_GROUPS = [
     items: [
       { path: '/questions', hash: '#/questions', label: 'Daftar & Buat Soal', permission: 'questions.read', icon: LayoutDashboard },
       { path: '/questions/need-review', hash: '#/questions/need-review', label: 'Need Review', permission: 'questions.review', icon: ClipboardList },
-      { path: '/question-sheets', hash: '#/question-sheets', label: 'Lembar Soal', permission: 'question_sheets.read', icon: FileText }
+      { path: '/question-sheets', hash: '#/question-sheets', label: 'Lembar Soal', permission: 'question_sheets.read', icon: FileText },
+      { path: '/reports/question-analysis', hash: '#/reports/question-analysis', label: 'Analisis Soal', permission: 'questions.read', icon: BarChart3 }
     ]
   },
   {
@@ -215,6 +217,8 @@ export default function App() {
     );
   } else if (activePath === '/questions/need-review') {
     page = <NeedReview refreshKey={questionsRefresh} />;
+  } else if (activePath === '/reports/question-analysis') {
+    page = <QuestionAnalysis />;
   } else if (activePath === '/question-sheets') {
     page = (
       <QuestionSheets

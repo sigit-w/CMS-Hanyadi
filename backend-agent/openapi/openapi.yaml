@@ -2706,6 +2706,55 @@ paths:
           description: Sesi tidak aktif
         '403':
           description: Sesi tidak tersedia untuk akun ini
+  /api/v1/reports/question-analysis:
+    get:
+      summary: Analitik kualitas butir soal lintas sesi (Fase 6aj)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: search
+        in: query
+        schema: {type: string}
+      - name: mapel_id
+        in: query
+        schema: {type: integer}
+      - name: jenjang_id
+        in: query
+        schema: {type: integer}
+      - name: topic
+        in: query
+        schema: {type: string}
+      - name: status
+        in: query
+        schema: {type: string, enum: [approved, archived, all], default: approved}
+      - name: min_attempts
+        in: query
+        schema: {type: integer, minimum: 0}
+      - name: sort
+        in: query
+        schema: {type: string, enum: [attempts_desc, accuracy_asc, accuracy_desc, recent_desc, unused_first]}
+      responses:
+        '200':
+          description: Daftar soal dengan percobaan dinilai, akurasi, pemakaian lembar, daya beda sederhana, ringkasan, dan daftar topik
+        '403':
+          description: Memerlukan questions.read/questions.write/tryout_reports.read
+  /api/v1/reports/question-analysis/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: integer}
+    get:
+      summary: Detail analitik satu soal (distribusi pengecoh / akurasi pernyataan)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Detail soal + statistik + opsi terpilih + pernyataan + sesi terakhir
+        '403':
+          description: Memerlukan questions.read/questions.write/tryout_reports.read
+        '404':
+          description: Soal tidak ditemukan
   /api/v1/parent/login:
     post:
       summary: Login portal orang tua dengan kredensial peserta didik (Fase 6ai)

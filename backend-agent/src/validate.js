@@ -194,6 +194,16 @@ export function normalizeImageUrl(value) {
   return text;
 }
 
+export function normalizeTopic(value) {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (text.length > 128) {
+    throw new ApiError('VALIDATION_ERROR', 'topic maksimal 128 karakter');
+  }
+  return text;
+}
+
 export function validateQuestionCreate(body, hasImage = false) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new ApiError('VALIDATION_ERROR', 'Body harus berupa objek');
@@ -264,7 +274,8 @@ export function validateQuestionCreate(body, hasImage = false) {
     correct_key: correctKeys[0] ?? null,
     answer_text: answerText,
     explanation,
-    image_url: imageUrl
+    image_url: imageUrl,
+    topic: normalizeTopic(body.topic ?? body.topik)
   };
 }
 
@@ -285,6 +296,9 @@ export function validateQuestionUpdate(body, currentQuestionType = 'multiple_cho
   }
   if (body.status !== undefined) {
     result.status = requireEnum(body.status, STATUSES, 'status');
+  }
+  if (body.topic !== undefined || body.topik !== undefined) {
+    result.topic = normalizeTopic(body.topic ?? body.topik);
   }
 
   const questionType = result.question_type ?? currentQuestionType;

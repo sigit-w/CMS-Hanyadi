@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { parseId } from './validate.js';
-import { authorize } from './authMiddleware.js';
+import { authorize, authorizeAny } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
 import { formatJakartaDateTime } from './identity.js';
 
@@ -1173,6 +1173,266 @@ tryoutReportRouter.get('/reports/student-progress/benchmark', authorize('tryout_
         student_avg_score: studentAvg,
         percentile
       }
+    },
+    meta: nowMeta()
+  });
+}));
+
+// ---------------- Analisis soal (Fase 6aj) ----------------
+const readQuestionAnalysis = authorizeAny('questions.read', 'questions.write', 'tryout_reports.read');
+
+async function computeDiscriminations(questionIds) {
+  const result = new Map();
+  if (!questionIds.length) return { byQuestion: result, truncated: false };
+  const subs = await query(
+    `SELECT question_id, participant_id, session_id, is_correct
+       FROM tryout_submissions
+      WHERE question_id = ANY($1::bigint[]) AND version = 'v1'
+        AND grading_status <> 'pending' AND participant_id IS NOT NULL
+      LIMIT 100001`,
+    [questionIds]
+  );
+  if (subs.rows.length > 100000) return { byQuestion: result, truncated: true };
+  const participantIds = [...new Set(subs.rows.map((row) => row.participant_id))];
+  if (!participantIds.length) return { byQuestion: result, truncated: false };
+  const totals = await query(
+    `SELECT participant_id, session_id, count(*)::int AS total,
+            count(*) FILTER (WHERE is_correct)::int AS correct
+       FROM tryout_submissions
+      WHERE participant_id = ANY($1::bigint[]) AND version = 'v1'
+        AND grading_status <> 'pending'
+      GROUP BY participant_id, session_id`,
+    [participantIds]
+  );
+  const scoreByKey = new Map(totals.rows.map((row) => [
+    `${row.participant_id}:${row.session_id}`,
+    Number(row.total) > 0 ? (Number(row.correct) / Number(row.total)) * 100 : 0
+  ]));
+  const groups = new Map();
+  for (const row of subs.rows) {
+    const key = String(row.question_id);
+    if (!groups.has(key)) groups.set(key, { correctScores: [], wrongScores: [] });
+    const group = groups.get(key);
+    const score = scoreByKey.get(`${row.participant_id}:${row.session_id}`);
+    if (score === undefined) continue;
+    if (row.is_correct) group.correctScores.push(score);
+    else group.wrongScores.push(score);
+  }
+  for (const [questionId, group] of groups) {
+    if (!group.correctScores.length || !group.wrongScores.length) continue;
+    const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+    result.set(questionId, Math.round((mean(group.correctScores) - mean(group.wrongScores)) * 10) / 10);
+  }
+  return { byQuestion: result, truncated: false };
+}
+
+const QUESTION_ANALYSIS_SORTS = {
+  attempts_desc: 'attempts DESC, q.id DESC',
+  accuracy_asc: 'accuracy_pct ASC NULLS LAST, attempts DESC',
+  accuracy_desc: 'accuracy_pct DESC NULLS LAST, attempts DESC',
+  recent_desc: 'last_used_at DESC NULLS LAST',
+  unused_first: 'attempts ASC, last_used_at ASC NULLS FIRST, q.id DESC'
+};
+
+tryoutReportRouter.get('/reports/question-analysis', readQuestionAnalysis, asyncHandler(async (req, res) => {
+  const search = optionalText(req.query.search, 'search');
+  const topic = optionalText(req.query.topic, 'topic');
+  const mapelId = req.query.mapel_id ? parseId(req.query.mapel_id, 'mapel_id') : null;
+  const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const status = req.query.status ?? 'approved';
+  if (!['approved', 'archived', 'all'].includes(status)) {
+    throw new ApiError('VALIDATION_ERROR', 'status harus approved, archived, atau all');
+  }
+  const rawMinAttempts = Number(req.query.min_attempts ?? 0);
+  if (!Number.isInteger(rawMinAttempts) || rawMinAttempts < 0) {
+    throw new ApiError('VALIDATION_ERROR', 'min_attempts harus bilangan bulat >= 0');
+  }
+  const sort = req.query.sort ?? 'attempts_desc';
+  if (!QUESTION_ANALYSIS_SORTS[sort]) {
+    throw new ApiError('VALIDATION_ERROR', 'sort tidak dikenal');
+  }
+  const { rows } = await query(
+    `SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.topic, q.status,
+            q.created_at, q.updated_at,
+            m.id AS mapel_id, m.name AS mapel_name, m.code AS mapel_code,
+            j.kode AS jenjang_kode, j.nama AS jenjang_nama,
+            count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending')::int AS attempts,
+            count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+            count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending' AND NOT ts.is_correct)::int AS wrong,
+            count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status = 'pending')::int AS pending_count,
+            max(ts.updated_at) AS last_used_at,
+            (SELECT count(DISTINCT qsq.sheet_id)::int
+               FROM question_sheet_questions qsq
+               JOIN question_sheets sh ON sh.id = qsq.sheet_id AND sh.archived = false
+              WHERE qsq.question_id = q.id) AS usage_sheets,
+            CASE WHEN count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending') > 0
+                 THEN round(100.0 * count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending' AND ts.is_correct)
+                      / count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending'), 1)
+            END AS accuracy_pct
+       FROM questions q
+       JOIN mapels m ON m.id = q.mapel_id
+       JOIN jenjang j ON j.id = q.jenjang_id
+       LEFT JOIN tryout_submissions ts
+         ON ts.question_id = q.id AND ts.version = 'v1'
+      WHERE ($1::text = 'all' OR q.status = $1)
+        AND ($2::bigint IS NULL OR q.mapel_id = $2)
+        AND ($3::bigint IS NULL OR q.jenjang_id = $3)
+        AND ($4::text IS NULL OR q.topic ILIKE '%' || $4 || '%' ESCAPE '\\')
+        AND ($5::text IS NULL OR q.stem ILIKE '%' || $5 || '%' ESCAPE '\\')
+      GROUP BY q.id, m.id, m.name, m.code, j.kode, j.nama
+     HAVING count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending') >= $6
+      ORDER BY ${QUESTION_ANALYSIS_SORTS[sort]}
+      LIMIT 200`,
+    [status, mapelId, jenjangId, topic, search, rawMinAttempts]
+  );
+  const { byQuestion, truncated } = await computeDiscriminations(rows.map((row) => row.id));
+  const staleBefore = Date.now() - 180 * 24 * 60 * 60 * 1000;
+  const questions = rows.map((row) => ({
+    ...row,
+    id: Number(row.id),
+    mapel_id: row.mapel_id === null ? null : Number(row.mapel_id),
+    accuracy_pct: row.accuracy_pct === null ? null : Number(row.accuracy_pct),
+    discrimination: byQuestion.get(String(row.id)) ?? null,
+    flags: {
+      unused: Number(row.attempts ?? 0) === 0,
+      stale: Boolean(row.last_used_at && Date.parse(row.last_used_at) < staleBefore),
+      pending_grading: Number(row.pending_count ?? 0) > 0
+    }
+  }));
+  const totalAttempts = questions.reduce((sum, row) => sum + Number(row.attempts ?? 0), 0);
+  const totalCorrect = questions.reduce((sum, row) => sum + Number(row.correct ?? 0), 0);
+  const topics = await query(
+    `SELECT DISTINCT topic FROM questions WHERE topic IS NOT NULL ORDER BY topic LIMIT 200`
+  );
+  res.json({
+    ok: true,
+    data: {
+      questions,
+      summary: {
+        shown: questions.length,
+        unused: questions.filter((row) => row.flags.unused).length,
+        pending_grading: questions.filter((row) => row.flags.pending_grading).length,
+        weighted_accuracy: totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 1000) / 10 : null
+      },
+      topics: topics.rows.map((row) => row.topic),
+      discrimination_truncated: truncated
+    },
+    meta: nowMeta()
+  });
+}));
+
+tryoutReportRouter.get('/reports/question-analysis/:id', readQuestionAnalysis, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id, 'id');
+  const { rows } = await query(
+    `SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.topic, q.status,
+            m.name AS mapel_name, m.code AS mapel_code, j.kode AS jenjang_kode, j.nama AS jenjang_nama,
+            ak.answer_text, ak.explanation,
+            (SELECT count(DISTINCT qsq.sheet_id)::int
+               FROM question_sheet_questions qsq
+               JOIN question_sheets sh ON sh.id = qsq.sheet_id AND sh.archived = false
+              WHERE qsq.question_id = q.id) AS usage_sheets
+       FROM questions q
+       JOIN mapels m ON m.id = q.mapel_id
+       JOIN jenjang j ON j.id = q.jenjang_id
+       LEFT JOIN answer_keys ak ON ak.question_id = q.id
+      WHERE q.id = $1`,
+    [id]
+  );
+  if (!rows[0]) throw new ApiError('NOT_FOUND', 'Soal tidak ditemukan', 404);
+  const question = { ...rows[0], id: Number(rows[0].id) };
+
+  const statsResult = await query(
+    `SELECT count(*) FILTER (WHERE grading_status <> 'pending')::int AS attempts,
+            count(*) FILTER (WHERE grading_status <> 'pending' AND is_correct)::int AS correct,
+            count(*) FILTER (WHERE grading_status <> 'pending' AND NOT is_correct)::int AS wrong,
+            count(*) FILTER (WHERE grading_status = 'pending')::int AS pending_count,
+            max(updated_at) AS last_used_at
+       FROM tryout_submissions
+      WHERE question_id = $1 AND version = 'v1'`,
+    [id]
+  );
+  const stats = statsResult.rows[0];
+  const { byQuestion } = await computeDiscriminations([id]);
+
+  const optionsResult = await query(
+    `SELECT option_key, content, is_correct, position
+       FROM question_options WHERE question_id = $1 ORDER BY position`,
+    [id]
+  );
+  const answersResult = await query(
+    `SELECT answer FROM tryout_submissions
+      WHERE question_id = $1 AND version = 'v1' AND grading_status <> 'pending'
+      LIMIT 100001`,
+    [id]
+  );
+  const chosenCounts = new Map();
+  for (const row of answersResult.rows) {
+    for (const key of String(row.answer ?? '').split(',').map((item) => item.trim().toUpperCase()).filter(Boolean)) {
+      chosenCounts.set(key, (chosenCounts.get(key) ?? 0) + 1);
+    }
+  }
+  const options = optionsResult.rows.map((option) => ({
+    ...option,
+    chosen_count: chosenCounts.get(option.option_key) ?? 0,
+    chosen_pct: Number(stats.attempts ?? 0) > 0
+      ? Math.round(((chosenCounts.get(option.option_key) ?? 0) / Number(stats.attempts)) * 1000) / 10
+      : 0
+  }));
+
+  const statementsResult = await query(
+    `SELECT s.id, s.position, s.statement_text, s.is_correct,
+            count(ssa.id)::int AS answers,
+            count(ssa.id) FILTER (WHERE ssa.is_correct)::int AS correct_answers
+       FROM question_statements s
+       LEFT JOIN submission_statement_answers ssa
+         ON ssa.statement_id = s.id
+         AND ssa.submission_id IN (
+           SELECT id FROM tryout_submissions
+            WHERE question_id = $1 AND version = 'v1' AND grading_status <> 'pending')
+      WHERE s.question_id = $1
+      GROUP BY s.id
+      ORDER BY s.position`,
+    [id]
+  );
+
+  const sessionsResult = await query(
+    `SELECT s.id AS session_id, s.name AS session_name, e.name AS event_name,
+            s.session_date::text AS session_date, count(ts.id)::int AS attempts,
+            max(ts.updated_at) AS last_used_at
+       FROM tryout_submissions ts
+       JOIN tryout_sessions s ON s.id = ts.session_id
+       JOIN tryout_events e ON e.id = s.event_id
+      WHERE ts.question_id = $1 AND ts.version = 'v1'
+      GROUP BY s.id, e.id
+      ORDER BY last_used_at DESC
+      LIMIT 10`,
+    [id]
+  );
+
+  res.json({
+    ok: true,
+    data: {
+      question,
+      stats: {
+        attempts: Number(stats.attempts ?? 0),
+        correct: Number(stats.correct ?? 0),
+        wrong: Number(stats.wrong ?? 0),
+        pending_count: Number(stats.pending_count ?? 0),
+        accuracy_pct: Number(stats.attempts ?? 0) > 0
+          ? Math.round((Number(stats.correct ?? 0) / Number(stats.attempts)) * 1000) / 10
+          : null,
+        last_used_at: stats.last_used_at,
+        discrimination: byQuestion.get(String(id)) ?? null
+      },
+      options,
+      statements: statementsResult.rows.map((row) => ({
+        ...row,
+        id: Number(row.id),
+        accuracy_pct: Number(row.answers ?? 0) > 0
+          ? Math.round((Number(row.correct_answers ?? 0) / Number(row.answers)) * 1000) / 10
+          : null
+      })),
+      recent_sessions: sessionsResult.rows.map((row) => ({ ...row, session_id: Number(row.session_id) }))
     },
     meta: nowMeta()
   });

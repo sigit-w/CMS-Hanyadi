@@ -141,7 +141,8 @@ function normalizeImportedRow(row) {
     question_type: questionType,
     difficulty: cellText(row.difficulty) || 'medium',
     answer_text: cellText(row.answer_text) || null,
-    explanation: cellText(row.explanation) || null
+    explanation: cellText(row.explanation) || null,
+    topic: cellText(row.topik ?? row.topic) || null
   };
 
   if (questionType === 'true_false') {

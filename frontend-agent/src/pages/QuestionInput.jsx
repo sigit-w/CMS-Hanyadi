@@ -22,7 +22,7 @@ const EMPTY_FORM = {
   stem: '', jenjang: '', mapel: '', question_type: 'multiple_choice', difficulty: 'medium',
   options: [{ key: 'A', content: '' }, { key: 'B', content: '' }, { key: 'C', content: '' }, { key: 'D', content: '' }],
   statements: DEFAULT_STATEMENTS.map((statement) => ({ ...statement })),
-  correct_keys: ['A'], correct_key: 'A', answer_text: '', explanation: ''
+  correct_keys: ['A'], correct_key: 'A', answer_text: '', explanation: '', topic: ''
 };
 
 export default function QuestionInput({ onCreated }) {
@@ -135,7 +135,8 @@ export default function QuestionInput({ onCreated }) {
         jenjang: form.jenjang,
         mapel: form.mapel,
         question_type: form.question_type,
-        difficulty: form.difficulty
+        difficulty: form.difficulty,
+        topic: form.topic.trim() || null
       };
       if (withOptions) {
         payload.options = options.map((o) => ({ key: o.key, content: o.content, is_correct: correctKeys.includes(o.key) }));
@@ -213,7 +214,7 @@ export default function QuestionInput({ onCreated }) {
                 )}
               </div>
               <Separator />
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="space-y-2"><Label>Jenjang</Label>
                   <SelectNative value={form.jenjang} onChange={(e) => updateForm({ jenjang: e.target.value })}>
                     <option value="">Pilih jenjang</option>
@@ -239,6 +240,9 @@ export default function QuestionInput({ onCreated }) {
                   <SelectNative value={form.difficulty} onChange={(e) => updateForm({ difficulty: e.target.value })}>
                     <option value="easy">Mudah</option><option value="medium">Sedang</option><option value="hard">Sulit</option>
                   </SelectNative></div>
+                <div className="space-y-2"><Label>Topik (opsional)</Label>
+                  <Input value={form.topic} maxLength={128} placeholder="cth: Operasi hitung campuran"
+                    onChange={(e) => updateForm({ topic: e.target.value })} /></div>
               </div>
 
               {withOptions && !isTrueFalseSingle && (
