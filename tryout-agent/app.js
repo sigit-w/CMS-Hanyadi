@@ -236,12 +236,16 @@
     elements.completionPanel.hidden = true;
     const passwordGate = document.getElementById('passwordGate');
     if (passwordGate) passwordGate.hidden = true;
+    const hubPanel = document.getElementById('hubPanel');
+    if (hubPanel) hubPanel.hidden = true;
   }
 
   function showApp(session) {
     elements.loginGate.hidden = true;
     elements.appHeader.hidden = false;
     elements.appMain.hidden = false;
+    const hubPanel = document.getElementById('hubPanel');
+    if (hubPanel) hubPanel.hidden = true;
     const sessionSlug = session.tryout_session_slug ?? TRYOUT_SLUG;
     state.username = session.user?.username || '';
     elements.userLabel.textContent = `${session.user.username}${sessionSlug ? ` · ${sessionSlug}` : ''}`;
@@ -252,6 +256,8 @@
     elements.loginGate.hidden = true;
     elements.appHeader.hidden = true;
     elements.appMain.hidden = true;
+    const hubPanel = document.getElementById('hubPanel');
+    if (hubPanel) hubPanel.hidden = true;
     const gate = document.getElementById('passwordGate');
     if (gate) gate.hidden = false;
     document.getElementById('currentPassword')?.focus();
@@ -285,7 +291,75 @@
     }
   }
 
+  function showHub(sessions) {
+    elements.registerGate.hidden = true;
+    elements.loginGate.hidden = true;
+    elements.appHeader.hidden = true;
+    elements.appMain.hidden = true;
+    const passwordGate = document.getElementById('passwordGate');
+    if (passwordGate) passwordGate.hidden = true;
+    const panel = document.getElementById('hubPanel');
+    const list = document.getElementById('hubSessionList');
+    const status = document.getElementById('hubStatus');
+    if (!panel || !list) return;
+    panel.hidden = false;
+    if (status) {
+      status.textContent = sessions.length
+        ? `${sessions.length} sesi terikat akun Anda — pilih sesi untuk membuka halaman pengerjaannya.`
+        : 'Belum ada sesi yang ditetapkan untuk akun Anda. Minta tautan sesi kepada administrator.';
+    }
+    list.replaceChildren();
+    for (const session of sessions) {
+      const row = document.createElement('div');
+      row.className = 'result-item';
+      const title = resultTextElement('p', 'result-item-title', `${session.event_name || 'Tryout'} — ${session.session_name || 'Sesi'}`);
+      const metaBits = [session.status || '', session.completed ? 'Sudah selesai' : ''].filter(Boolean);
+      if (session.summary?.percent !== null && session.summary?.percent !== undefined) {
+        metaBits.push(`Skor ${session.summary.percent}%`);
+      }
+      const meta = resultTextElement('p', 'muted', metaBits.join(' · '));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'small';
+      button.textContent = session.completed ? 'Buka Sesi (lihat hasil)' : 'Kerjakan Sesi';
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          const data = await api('/participant-account/bind-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug: session.slug })
+          });
+          window.location.href = data.url;
+        } catch (error) {
+          button.disabled = false;
+          if (String(error?.message ?? '').includes('Password harus diganti')) showPasswordGate();
+          else toast(error.message, true);
+        }
+      });
+      row.append(title, meta, button);
+      list.append(row);
+    }
+  }
+
+  async function checkHubSession() {
+    try {
+      const data = await api('/participant-account/sessions');
+      showHub(data.sessions || []);
+      return true;
+    } catch (error) {
+      const message = String(error?.message ?? '');
+      if (message.includes('Password harus diganti')) {
+        showPasswordGate();
+        return false;
+      }
+      showLogin(error instanceof SessionError ? '' : message);
+      return false;
+    }
+  }
+
   async function checkSession() {
+    if (!TRYOUT_SLUG) return checkHubSession();
     try {
       const session = await api('/auth/me');
       const sessionSlug = session.tryout_session_slug;
@@ -498,6 +572,23 @@
     elements.loginButton.disabled = true;
     elements.loginError.hidden = true;
     try {
+      if (!TRYOUT_SLUG) {
+        const data = await api('/participant-account/login-hub', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: elements.loginUsername.value,
+            password: elements.loginPassword.value,
+            cf_turnstile_token: state.turnstileTokens.login || undefined
+          })
+        });
+        if (data.user?.must_change_password) {
+          showPasswordGate();
+          return;
+        }
+        await checkSession();
+        return;
+      }
       await api('/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1323,6 +1414,13 @@
 
   elements.loadMore.addEventListener('click', () => loadQuestions(state.page + 1, true));
   elements.loginForm.addEventListener('submit', handleLogin);
+
+  document.getElementById('hubLogoutButton')?.addEventListener('click', async () => {
+    try {
+      await api('/participant-account/logout', { method: 'POST' });
+    } catch { /* tampilkan login apa pun hasilnya */ }
+    showLogin();
+  });
 
   document.getElementById('passwordForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();

@@ -821,3 +821,18 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-19 (
 | REL-45 | Release | P0 | done / GO | QA-56, DOC-26 | Deploy 2026-12-23: build FE, build aset tryout/portal, restart `bank-soal-api`, reload nginx; rollback = revert commit + kembalikan root nginx |
 
 Catatan PM 2026-12-23: perubahan source Tryout/Portal sekarang **wajib** diikuti `npm run build` di foldernya agar ter-deploy (nginx menyajikan `dist/`). `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6ao — Hub Sesi Peserta (AUD-14) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-14: peserta dapat login dari halaman utama Tryout tanpa slug, melihat tepat sesi yang terikat padanya, dan membuka sesi lewat bind yang menerbitkan sesi terikat slug tujuan. Keputusan di `ADR-038`; backlog di `pm-agent/tasks/phase6ao-backlog.md`. Sesi hub ditolak oleh presentation service dan portal (klaim tanpa `parent.read`, tanpa ikatan sesi), dan daftar/bind tertutup selama flag wajib ganti password aktif.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-45 | PM | P1 | done | - | ADR-038, backlog 6ao, status board & README |
+| BE-65 | Backend | P0 | done | PM-45 | Login hub, daftar sesi, bind-session, logout di `participantAccountRoutes.js`; ekspor helper login dari authRoutes; tanpa migrasi skema |
+| TRY-30 | Tryout | P0 | done | BE-65 | Mode hub tanpa slug (login hub → daftar sesi → bind & buka sesi); alur slug tidak berubah; aset `app.js?v=36` ber-hash live |
+| QA-57 | QA | P0 | done | BE-65, TRY-30 | `phase6ao.mjs` 3/3 termasuk integrasi (login hub, gerbang wajib ganti di daftar sesi, JWT hub ditolak presentation 401, bind membuka presentation 200) dengan admin QA sementara lalu dibersihkan |
+| DOC-27 | Dokumentasi | P1 | done | QA-57 | OpenAPI 141 path, README backend, ADR-038, status board |
+| REL-46 | Release | P0 | done / GO | QA-57, DOC-27 | Deploy 2026-12-23: restart `bank-soal-api`, build aset tryout ber-hash; rollback = revert commit |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Sisa pending besar: AUD-17 stimulus, AUD-04 editor matematika, AUD-10 WA API (butuh provider), AUD-20 kalender/video (butuh kredensial), lanjutan AUD-16 (tutor/wali), AUD-18 multi-cabang (keputusan pemilik), regresi penuh di staging.

@@ -110,7 +110,7 @@ function accountTable(type, account) {
 async function findLoginAccount(identity) {
   const umum = await query(
     `SELECT id, coalesce(username, nama) AS username, nama AS display_name,
-            pin_hash AS password_hash, failed_login_count, locked_until
+            pin_hash AS password_hash, failed_login_count, locked_until, must_change_password
      FROM prospektus
      WHERE is_active = true AND jenis = 'umum'
        AND (lower(username) = lower($1) OR lower(nama) = lower($1))
@@ -123,7 +123,7 @@ async function findLoginAccount(identity) {
   }
   const siswa = await query(
     `SELECT id, coalesce(username, email) AS username, nama AS display_name, password_hash,
-            failed_login_count, locked_until
+            failed_login_count, locked_until, must_change_password
      FROM siswa
      WHERE is_active = true AND jenis = 'siswa'
        AND (lower(username) = lower($1) OR lower(email) = lower($1))
@@ -374,4 +374,4 @@ publicAuthRouter.get('/me', authenticate, asyncHandler(async (req, res) => {
   });
 }));
 
-export { hashPassword };
+export { hashPassword, findLoginAccount, registerFailedLogin, accountTable };

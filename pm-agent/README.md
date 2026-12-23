@@ -114,6 +114,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `decisions/ADR-035-remedial-adaptif.md` | Keputusan accepted topik lemah, rekomendasi soal belum dikerjakan, paket event remedial |
 | `tasks/phase6am-backlog.md` | Backlog Fase 6am: audit log aksi sensitif/AUD-12 (ADR-036, migrasi 056) |
 | `tasks/phase6an-backlog.md` | Backlog Fase 6an: code-split & rekap kehadiran/AUD-19+06 (ADR-037) |
+| `tasks/phase6ao-backlog.md` | Backlog Fase 6ao: hub sesi peserta/AUD-14 (ADR-038) |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
 
@@ -150,6 +151,8 @@ Fase 6al dikerjakan dan ter-deploy 2026-12-23 (AUD-15): service `remedial.js` me
 Fase 6am dikerjakan dan ter-deploy 2026-12-23 (AUD-12): tabel append-only `audit_logs` (migrasi `056`) dengan helper `logAudit` pada diskon/pembayaran/payout, registrasi tryout, approve draft, reset & ganti password, dan update permission role; `GET /audit-logs` tergerbang `reports.read` plus halaman Log Aktivitas. QA-55 lulus termasuk integrasi; `REL-44` GO. Masih pending: AUD-04 editor matematika, AUD-10 WA API (butuh provider), AUD-14 hub sesi, AUD-17 stimulus, AUD-19 code-split, AUD-20 kalender/video (butuh kredensial), portal tutor/wali multi-anak, multi-cabang (keputusan bila >1), smoke `REL-38`, regresi penuh di staging, `REL-34` lama.
 
 Fase 6an dikerjakan dan ter-deploy 2026-12-23 (AUD-19 + AUD-06 residual): BO di-code-split per halaman (entry 59 KB + vendor + chunk halaman), aset Tryout/Portal kini dibangun ber-hash ke `dist/` dan disajikan nginx dengan cache immutable (perubahan source wajib `npm run build` — lihat README `tryout-agent/`/`parent-agent/`), dan endpoint rekap kehadiran siswa dengan kartu di Sesi & Jadwal BO. QA-56 lulus termasuk integrasi rekap; `REL-45` GO.
+
+Fase 6ao dikerjakan dan ter-deploy 2026-12-23 (AUD-14): login hub sesi-netral peserta, daftar sesi terikat, bind sesi yang menerbitkan sesi terikat slug, dan halaman utama Tryout tanpa slug menjadi hub sesi — alur tautan slug per sesi tidak berubah. QA-57 lulus termasuk integrasi hub→bind→presentation; `REL-46` GO.
 
 ## Ritme Kerja
 

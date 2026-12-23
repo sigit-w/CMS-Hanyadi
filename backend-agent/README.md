@@ -257,3 +257,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - `GET /api/v1/bimbel/reports/student-attendance?siswa_id=` (guard jadwal bimbel): total kehadiran siswa per status, persentase, rincian per program, dan sesi terakhir. Kartu rekap tampil di halaman Sesi & Jadwal BO.
 - BO memakai code-split per halaman (lazy) + chunk vendor; aset Tryout/Portal dibangun ber-hash ke `dist/` oleh `npm run build` di folder masing-masing (nginx menyajikan `dist/` dengan cache immutable) — lihat README di `tryout-agent/` dan `parent-agent/`.
+
+## Fase 6ao (2026-12-23) — Hub Sesi Peserta
+
+- `POST /api/v1/participant-account/login-hub` membuat sesi peserta sesi-netral (tanpa klaim portal), `GET /participant-account/sessions` mendaftar sesi terikat peserta, `POST /participant-account/bind-session` mencabut sesi hub dan menerbitkan sesi terikat slug tujuan, `POST /participant-account/logout` mencabut sesi yang dipakai.
+- Halaman utama Tryout tanpa slug kini menjadi hub: login → daftar sesi → klik sesi membuka tautan sesi seperti biasa. Gerbang wajib ganti password berlaku juga di hub (daftar/bind tertutup 403 `PASSWORD_CHANGE_REQUIRED` sampai diganti).
