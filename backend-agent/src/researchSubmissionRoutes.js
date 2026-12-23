@@ -9,6 +9,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId, requireJenjangCode, requireMapelCode, validateQuestionCreate } from './validate.js';
 import { insertQuestion } from './questions.js';
+import { logAudit } from './audit.js';
 
 export const researchSubmissionRouter = Router();
 
@@ -328,6 +329,7 @@ researchSubmissionRouter.post('/research-submissions/:id/approve', canReview, as
     return { submission: await getSubmission(id, client), question };
   });
 
+  await logAudit(req, 'question.approve', 'research_submission', id, { question_id: result.question?.id ?? null });
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
@@ -350,5 +352,6 @@ researchSubmissionRouter.post('/research-submissions/:id/reject', canReview, asy
     return getSubmission(id, client);
   });
 
+  await logAudit(req, 'question.reject', 'research_submission', id, { decision_note: note || null });
   res.json({ ok: true, data: { submission }, meta: nowMeta() });
 }));

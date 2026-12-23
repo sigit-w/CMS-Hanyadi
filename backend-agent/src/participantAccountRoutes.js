@@ -5,6 +5,7 @@ import {
   hashPassword, verifyPassword, verifyAccessToken, parseCookies, ACCOUNT_TYPE_PARTICIPANT
 } from './auth.js';
 import { createRemedialForParticipant } from './remedial.js';
+import { logAudit } from './audit.js';
 
 export const participantAccountRouter = Router();
 
@@ -95,6 +96,7 @@ participantAccountRouter.post('/change-password', requireParticipantAccount, asy
       [participantId, newHash]
     );
   }
+  await logAudit(req, 'participant.password.change', 'participant', participantId, { source: matched.source });
   res.json({
     ok: true,
     data: { changed: true, must_change_password: false },

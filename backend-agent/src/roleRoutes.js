@@ -4,6 +4,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId } from './validate.js';
 import { hashPassword } from './auth.js';
+import { logAudit } from './audit.js';
 
 export const roleRouter = Router();
 
@@ -139,6 +140,9 @@ roleRouter.put('/roles/:id/permissions', updateRoles, asyncHandler(async (req, r
     return { role: role.rows[0], permissions: permissions.rows.map((item) => item.code) };
   });
 
+  await logAudit(req, 'role.permissions.update', 'role', id, {
+    role_code: result.role.code, permissions: result.permissions
+  });
   res.json({
     ok: true,
     data: { role: result.role, permissions: result.permissions },

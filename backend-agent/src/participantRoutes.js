@@ -5,6 +5,7 @@ import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId } from './validate.js';
 import { hashPassword } from './auth.js';
 import { generateParticipantUsername, generateRandomParticipantSecret, generateRandomPin, waDigits } from './identity.js';
+import { logAudit } from './audit.js';
 
 export const participantRouter = Router();
 
@@ -579,6 +580,7 @@ participantRouter.put('/participants/:id/password', writeParticipantPassword, as
     return rows[0];
   });
 
+  await logAudit(req, 'participant.password.reset', 'participant', id, { sessions_revoked: true });
   res.json({
     ok: true,
     data: { participant, password_changed: true, sessions_revoked: true },

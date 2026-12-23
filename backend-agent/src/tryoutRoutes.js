@@ -4,6 +4,7 @@ import { query, withTransaction } from './db.js';
 import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { generateParticipantUsername } from './identity.js';
+import { logAudit } from './audit.js';
 import { parseId, requireJenjangCode, requireMapelCode, requireMapelCodes } from './validate.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
@@ -765,6 +766,9 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', updateTr
     );
     return { registration: registrationPayload(updated.rows[0]) };
   });
+  await logAudit(req, 'tryout.registration.confirm', 'tryout_registration', registrationId, {
+    participant_id: result.registration.participant_id ?? null
+  });
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 
@@ -798,6 +802,7 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/reject', updateTry
     );
     return { registration: registrationPayload(updated.rows[0]) };
   });
+  await logAudit(req, 'tryout.registration.reject', 'tryout_registration', registrationId, { reason: reason || null });
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 

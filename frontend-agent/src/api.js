@@ -262,6 +262,8 @@ export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
     tryout_name: tryoutName,
     jenjang_id: jenjangId
   }));
+export const getAuditLogs = (params = {}) =>
+  request(withQuery('/audit-logs', params));
 export const getRemedialRecommendations = (participantId) =>
   request(withQuery('/reports/student-progress/remedial', { participant_id: participantId }));
 export const assignRemedial = (participantId) =>

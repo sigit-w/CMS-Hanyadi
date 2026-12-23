@@ -5,6 +5,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId, requireCalendarDate } from './validate.js';
 import { getBillingModel } from './services/billingModel.js';
+import { logAudit } from './audit.js';
 
 export const bimbelRouter = Router();
 
@@ -1152,6 +1153,9 @@ bimbelRouter.put('/bimbel/invoices/:id/discount', updateBilling, asyncHandler(as
     const { rows } = await client.query(`${INVOICE_SELECT} WHERE i.id=$1`, [invoiceId]);
     return rows[0];
   });
+  await logAudit(req, 'billing.invoice.discount', 'bimbel_invoice', invoiceId, {
+    discount_amount: String(amount), note: note || null, status: invoice.status
+  });
   res.json({ ok: true, data: { invoice }, meta: nowMeta() });
 }));
 
@@ -1192,6 +1196,9 @@ bimbelRouter.post('/bimbel/invoices/:id/payments', createBilling, asyncHandler(a
     await refreshInvoiceStatus(client, invoiceId);
     const { rows } = await client.query(`${INVOICE_SELECT} WHERE i.id=$1`, [invoiceId]);
     return rows[0];
+  });
+  await logAudit(req, 'billing.invoice.payment', 'bimbel_invoice', invoiceId, {
+    amount: String(amount), method: optionalText(req.body?.method ?? 'cash', 32), status: invoice.status
   });
   res.status(201).json({ ok: true, data: { invoice }, meta: nowMeta() });
 }));
@@ -1316,6 +1323,7 @@ bimbelRouter.put('/bimbel/payouts/:id/status', updatePayouts, asyncHandler(async
   if (!['pending', 'paid', 'cancelled'].includes(status)) throw new ApiError('VALIDATION_ERROR', 'status payout tidak valid');
   const { rows } = await query('UPDATE tutor_payouts SET status=$2 WHERE id=$1 RETURNING *', [id, status]);
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+  await logAudit(req, 'payout.status', 'tutor_payout', id, { status });
   res.json({ ok: true, data: { payout: rows[0] }, meta: nowMeta() });
 }));
 
@@ -1373,6 +1381,9 @@ bimbelRouter.post('/bimbel/payouts/:id/pay', createPayouts, asyncHandler(async (
     await client.query('UPDATE tutor_payouts SET status=$2 WHERE id=$1', [id, newStatus]);
     const { rows } = await client.query(`${PAYOUT_SELECT} WHERE po.id=$1`, [id]);
     return { payout: rows[0], idempotent: false };
+  });
+  await logAudit(req, 'payout.pay', 'tutor_payout', id, {
+    amount: String(amount), reference: reference || null, idempotent: Boolean(result.idempotent)
   });
   res.status(201).json({ ok: true, data: result, meta: nowMeta() });
 }));

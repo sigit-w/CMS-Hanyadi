@@ -788,3 +788,19 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini mengerjakan AUD-15 mem
 | REL-43 | Release | P0 | done / GO | QA-54, DOC-24 | Deploy 2026-12-23: restart `bank-soal-api`, build FE `index-DSWEOjqM.js`; rollback = revert commit |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Batch berikutnya pada sesi yang sama: AUD-12 audit log (Fase 6am).
+
+## Fase 6am — Audit Log Aksi Sensitif (AUD-12) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan; batch ini mengerjakan AUD-12 setelah remedial (6al). Keputusan di `ADR-036`; backlog di `pm-agent/tasks/phase6am-backlog.md`. Tabel append-only `audit_logs` (migrasi `056`) mencatat diskon & pembayaran invoice, status/bayar payout, konfirmasi/tolak registrasi tryout, approve/reject draft riset, reset password peserta, update permission role, dan ganti password peserta — lewat helper `logAudit` yang kegagalannya tidak menggagalkan respons utama. Pembacaan melalui `GET /audit-logs` (guard `reports.read`) dan halaman Log Aktivitas di grup Setting BO.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-43 | PM | P1 | done | - | ADR-036, backlog 6am, status board & README |
+| BE-62 | Backend | P0 | done | PM-43 | Migrasi `056` setelah backup `/tmp/opencode/bank_soal_db-pre056-20261223.dump`; `audit.js` + hook di semua aksi sensitif R2/R3 |
+| BE-63 | Backend | P0 | done | BE-62 | `GET /api/v1/audit-logs` tergerbang `reports.read` |
+| FE-58 | Frontend | P0 | done | BE-63 | Halaman Log Aktivitas + menu Setting; build FE |
+| QA-55 | QA | P0 | done | BE-63, FE-58 | `phase6am.mjs` 4/4 termasuk integrasi (update permission, reset password, ganti password peserta tercatat dengan aktor benar; endpoint tanpa sesi 401) dengan admin QA sementara lalu dibersihkan |
+| DOC-25 | Dokumentasi | P1 | done | QA-55 | OpenAPI 137 path, README backend/db, ADR-036, status board |
+| REL-44 | Release | P0 | done / GO | QA-55, DOC-25 | Deploy 2026-12-23: backup DB pre-`056`, migrasi `056`, restart `bank-soal-api`, build FE; rollback = revert commit (tabel `audit_logs` aditif dibiarkan) |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Sisa pending besar: AUD-04 editor matematika, AUD-10 WA API (butuh provider), AUD-14 hub sesi, AUD-17 stimulus, AUD-19 code-split, AUD-20 kalender/video (butuh kredensial), portal tutor/wali multi-anak (lanjutan AUD-16), AUD-18 multi-cabang (keputusan pemilik bila cabang >1), regresi penuh di staging.

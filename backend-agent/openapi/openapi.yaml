@@ -2805,6 +2805,35 @@ paths:
           description: Tidak ada soal remedial tersedia dari bank soal
         '401':
           description: Sesi peserta tidak valid
+  /api/v1/audit-logs:
+    get:
+      summary: Daftar audit log aksi sensitif (Fase 6am)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: action
+        in: query
+        schema: {type: string}
+      - name: actor
+        in: query
+        schema: {type: string}
+      - name: from
+        in: query
+        schema: {type: string, format: date-time}
+      - name: to
+        in: query
+        schema: {type: string, format: date-time}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 500, default: 100}
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Daftar catatan audit terbaru
+        '403':
+          description: Memerlukan reports.read
   /api/v1/participant-account/change-password:
     post:
       summary: Ganti password peserta (wajib pada login pertama, Fase 6ak)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight
+  LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight, ScrollText
 } from 'lucide-react';
 import LoginView from './components/LoginView.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -14,6 +14,7 @@ import SystemReport from './pages/SystemReport.jsx';
 import TryoutReport from './pages/TryoutReport.jsx';
 import EssayGrading from './pages/EssayGrading.jsx';
 import QuestionAnalysis from './pages/QuestionAnalysis.jsx';
+import AuditLogs from './pages/AuditLogs.jsx';
 import StudentProgressReport from './pages/StudentProgressReport.jsx';
 import UserManagement from './pages/UserManagement.jsx';
 import TryoutManagement from './pages/TryoutManagement.jsx';
@@ -88,7 +89,8 @@ const NAV_GROUPS = [
       { path: '/mapels', hash: '#/mapels', label: 'Pengaturan Umum', permission: 'mapels.read', icon: BookOpen },
       { path: '/research-query-config', hash: '#/research-query-config', label: 'Query Research Agent', permission: 'research_queries.read', icon: Settings },
       { path: '/roles', hash: '#/roles', label: 'Kelola Role', permission: 'roles.read', icon: Shield },
-      { path: '/reports/system', hash: '#/reports/system', label: 'Laporan Sistem', permission: 'reports.read', icon: FileText }
+      { path: '/reports/system', hash: '#/reports/system', label: 'Laporan Sistem', permission: 'reports.read', icon: FileText },
+      { path: '/audit-logs', hash: '#/audit-logs', label: 'Log Aktivitas', permission: 'reports.read', icon: ScrollText }
     ]
   }
 ];
@@ -273,6 +275,8 @@ export default function App() {
     page = <SystemReport />;
   } else if (activePath === '/tryout-gradings') {
     page = <EssayGrading />;
+  } else if (activePath === '/audit-logs') {
+    page = <AuditLogs />;
   } else if (activePath === '/reports/student-progress') {
     page = <StudentProgressReport />;
   } else {

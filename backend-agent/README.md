@@ -247,3 +247,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Service `remedial.js`: topik lemah dari submission dinilai (akurasi <60%, maks. 3 topik), rekomendasi soal approved belum dikerjakan peserta, pembuatan event/sesi remedial non-CBT 7 hari per mapel dengan `result_visibility='score_explanation'`.
 - `GET /reports/student-progress/remedial` + `POST /reports/student-progress/remedial/assign` (BO Progres Siswa) dan `POST /participant-account/remedial` (peserta/portal membuat untuk dirinya sendiri).
+
+## Fase 6am (2026-12-23) — Audit Log
+
+- Tabel append-only `audit_logs` (migrasi `056`) mencatat aksi sensitif lewat helper `logAudit`: diskon & pembayaran invoice, status/bayar payout, konfirmasi/tolak registrasi tryout, approve/reject draft riset, reset password peserta, update permission role, dan ganti password peserta. Kredensial tidak pernah dicatat.
+- `GET /api/v1/audit-logs` (guard `reports.read`, filter aksi/aktor/tanggal) dan halaman Log Aktivitas di BO (grup Setting).
