@@ -4,6 +4,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import {
   hashPassword, verifyPassword, verifyAccessToken, parseCookies, ACCOUNT_TYPE_PARTICIPANT
 } from './auth.js';
+import { createRemedialForParticipant } from './remedial.js';
 
 export const participantAccountRouter = Router();
 
@@ -99,4 +100,9 @@ participantAccountRouter.post('/change-password', requireParticipantAccount, asy
     data: { changed: true, must_change_password: false },
     meta: nowMeta()
   });
+}));
+
+participantAccountRouter.post('/remedial', requireParticipantAccount, asyncHandler(async (req, res) => {
+  const data = await createRemedialForParticipant(req.participantAccount.participantId);
+  res.status(201).json({ ok: true, data, meta: nowMeta() });
 }));

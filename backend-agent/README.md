@@ -242,3 +242,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 - `POST /api/v1/participant-account/change-password` menerima sesi peserta tryout maupun portal, memverifikasi kredensial aktif, mewajibkan password baru minimal 8 karakter, lalu menghapus `password_plain`/`pin_plain`.
 - Login pertama peserta di Tryout dan Portal menampilkan gerbang ganti password; presentation service menolak start/submit dan endpoint data portal menolak dengan `403 PASSWORD_CHANGE_REQUIRED` selama flag aktif.
 - Anti-bot pendaftaran publik: honeypot + waktu isi minimum; verifikasi Cloudflare Turnstile pada registrasi publik, login peserta, dan login portal bila `TURNSTILE_SECRET_KEY` di-set di env (site key diekspos lewat info registrasi/branding). Tanpa kunci, Turnstile tidak aktif.
+
+## Fase 6al (2026-12-23) — Remedial Adaptif
+
+- Service `remedial.js`: topik lemah dari submission dinilai (akurasi <60%, maks. 3 topik), rekomendasi soal approved belum dikerjakan peserta, pembuatan event/sesi remedial non-CBT 7 hari per mapel dengan `result_visibility='score_explanation'`.
+- `GET /reports/student-progress/remedial` + `POST /reports/student-progress/remedial/assign` (BO Progres Siswa) dan `POST /participant-account/remedial` (peserta/portal membuat untuk dirinya sendiri).

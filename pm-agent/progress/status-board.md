@@ -772,3 +772,19 @@ Pemilik meminta AUD-11 dikerjakan dahulu. Keputusan di `ADR-034`; backlog di `pm
 | REL-42 | Release | P0 | done / GO | QA-53, DOC-23 | Deploy 2026-12-23: backup DB pre-`055`, migrasi `055`, restart `bank-soal-api` + `bank-soal-presentation`, build FE, reload nginx CSP Turnstile; rollback = revert commit (kolom `055` aditif dibiarkan) |
 
 Catatan PM 2026-12-23: (1) Penjelasan login portal untuk pemilik — hanya akun siswa (`jenis='siswa'`) yang dapat login portal; terverifikasi berfungsi untuk satu-satunya akun siswa di DB, penolakan sebelumnya konsisten dengan DNS portal yang belum terarah saat dicoba. (2) Run `participants.mjs` menggeser jadwal sesi 3 lewat `activeTryoutContext`; jadwal dipulihkan ke pola sesi lain (mulai 2026-12-17 01:00, berakhir 2026-12-25 00:59 seperti tercatat sebelum run). (3) Akun siswa existing kini berflag wajib ganti: login pertama berikutnya akan diarahkan mengganti password (plain pada akun itu terhapus setelah diganti). `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6al — Remedial Adaptif (AUD-15) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini mengerjakan AUD-15 memakai fondasi topik+analitik Fase 6aj. Keputusan di `ADR-035`; backlog di `pm-agent/tasks/phase6al-backlog.md`. Topik lemah dihitung dari submission dinilai (akurasi <60%, maks. 3 topik); soal rekomendasi adalah soal approved yang belum dikerjakan peserta; paket remedial dibuat sebagai event tryout non-CBT 7 hari (satu sesi per mapel, visibilitas `score_explanation`) langsung dari service `remedial.js` — oleh admin dari Progres Siswa maupun peserta sendiri dari portal.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-42 | PM | P1 | done | - | ADR-035, backlog 6al, status board & README |
+| BE-61 | Backend | P0 | done | PM-42 | `remedial.js` + endpoint rekomendasi/assign BO dan `POST /participant-account/remedial`; tanpa migrasi skema |
+| FE-56 | Frontend | P0 | done | BE-61 | Kartu Remedial Adaptif di Progres Siswa (topik lemah, jumlah soal, tombol buat paket, tautan sesi hasil) |
+| FE-57 | Frontend | P1 | done | BE-61 | Tombol Buat Paket Remedial di Portal Orang Tua (aset `app.js?v=3`) |
+| QA-54 | QA | P0 | done | BE-61, FE-56 | `phase6al.mjs` 3/3 termasuk integrasi (rekomendasi = soal topik yang belum dikerjakan saja; paket remedial dapat dikerjakan peserta; peserta tanpa data topik mendapat kosong) dengan admin QA sementara lalu dibersihkan |
+| DOC-24 | Dokumentasi | P1 | done | QA-54 | OpenAPI 136 path, README backend, ADR-035, status board |
+| REL-43 | Release | P0 | done / GO | QA-54, DOC-24 | Deploy 2026-12-23: restart `bank-soal-api`, build FE `index-DSWEOjqM.js`; rollback = revert commit |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Batch berikutnya pada sesi yang sama: AUD-12 audit log (Fase 6am).

@@ -7,6 +7,7 @@ import { parseId } from './validate.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
 import { formatJakartaDateTime } from './identity.js';
+import { createRemedialForParticipant, recommendRemedialQuestions } from './remedial.js';
 
 export const tryoutReportRouter = Router();
 
@@ -1436,4 +1437,19 @@ tryoutReportRouter.get('/reports/question-analysis/:id', readQuestionAnalysis, a
     },
     meta: nowMeta()
   });
+}));
+
+// ---------------- Remedial adaptif (Fase 6al) ----------------
+tryoutReportRouter.get('/reports/student-progress/remedial', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const participantId = parseId(req.query.participant_id, 'participant_id');
+  const exists = await query('SELECT id FROM tryout_participants WHERE id = $1 LIMIT 1', [participantId]);
+  if (!exists.rows[0]) throw new ApiError('NOT_FOUND', 'Peserta tidak ditemukan', 404);
+  const data = await recommendRemedialQuestions(participantId);
+  res.json({ ok: true, data, meta: nowMeta() });
+}));
+
+tryoutReportRouter.post('/reports/student-progress/remedial/assign', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
+  const participantId = parseId(req.body?.participant_id, 'participant_id');
+  const data = await createRemedialForParticipant(participantId);
+  res.status(201).json({ ok: true, data, meta: nowMeta() });
 }));

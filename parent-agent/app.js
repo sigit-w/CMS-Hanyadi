@@ -289,6 +289,39 @@
     renderInvoices(invoices);
     renderSchedules(schedules);
     renderResults(results);
+    renderRemedial();
+  }
+
+  function renderRemedial() {
+    const body = document.getElementById('remedialBody');
+    if (!body) return;
+    body.innerHTML = `
+      <p class="section-subtitle">Latihan remedial</p>
+      <p class="muted">Buat paket latihan dari topik yang masih lemah berdasarkan hasil tryout.</p>
+      <div style="margin-top:8px"><button type="button" id="remedialButton" class="small">Buat Paket Remedial</button></div>
+      <div id="remedialResult"></div>`;
+    document.getElementById('remedialButton')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      const out = document.getElementById('remedialResult');
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/v1/participant-account/remedial', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}'
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error?.message ?? `HTTP ${response.status}`);
+        const data = payload.data;
+        out.innerHTML = `<p style="margin-top:8px">Paket remedial <strong>${escapeHtml(data.question_count)} soal</strong> dibuat:</p>` +
+          (data.sessions ?? []).map((session) => (
+            `<p><a class="tryout-link" href="${escapeHtml(session.url)}" target="_blank" rel="noreferrer">${escapeHtml(session.mapel_code)} — ${escapeHtml(session.question_count)} soal</a></p>`
+          )).join('');
+        button.hidden = true;
+      } catch (error) {
+        toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
   }
 
   async function showApp() {

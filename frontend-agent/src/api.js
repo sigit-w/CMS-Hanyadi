@@ -262,6 +262,13 @@ export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
     tryout_name: tryoutName,
     jenjang_id: jenjangId
   }));
+export const getRemedialRecommendations = (participantId) =>
+  request(withQuery('/reports/student-progress/remedial', { participant_id: participantId }));
+export const assignRemedial = (participantId) =>
+  request('/reports/student-progress/remedial/assign', {
+    method: 'POST',
+    body: JSON.stringify({ participant_id: participantId })
+  });
 export const getQuestionAnalysis = (params = {}) =>
   request(withQuery('/reports/question-analysis', params));
 export const getQuestionAnalysisDetail = (id) =>

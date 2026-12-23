@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  assignRemedial,
   downloadStudentProgress,
   getJenjangs,
+  getRemedialRecommendations,
   getStudentProgress,
   getStudentProgressBenchmark,
   getStudentProgressCohort,
@@ -189,6 +191,9 @@ export default function StudentProgressReport() {
   const [cohortSort, setCohortSort] = useState('recent');
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useToastedState('error');
+  const [remedial, setRemedial] = useState(null);
+  const [remedialAssigning, setRemedialAssigning] = useState(false);
+  const [remedialResult, setRemedialResult] = useState(null);
   const { pagedRows: pagedCohort, pagination: cohortPagination } = usePagination(cohort, 'vobs:page-size:student-progress-cohort');
 
   useEffect(() => {
@@ -243,8 +248,27 @@ export default function StudentProgressReport() {
     getStudentProgressBenchmark(selectedId)
       .then((data) => { if (active) setBenchmark(data.benchmark); })
       .catch((err) => { if (active) setError(err.message); });
+    setRemedial(null);
+    setRemedialResult(null);
+    getRemedialRecommendations(selectedId)
+      .then((data) => { if (active) setRemedial(data); })
+      .catch((err) => { if (active) setError(err.message); });
     return () => { active = false; };
   }, [selectedId]);
+
+  async function handleAssignRemedial() {
+    if (!selectedId) return;
+    setRemedialAssigning(true);
+    setError('');
+    try {
+      const data = await assignRemedial(selectedId);
+      setRemedialResult(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRemedialAssigning(false);
+    }
+  }
 
   async function handleDownload() {
     if (!selectedId) return;
@@ -434,6 +458,55 @@ export default function StudentProgressReport() {
                     <strong className={trendClass(summary.score_trend)}>{trendLabel(summary.score_trend)}</strong>
                     <span className="text-muted-foreground"> poin dari sesi sebelumnya</span>
                   </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader><CardTitle className="text-base">Remedial Adaptif</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  {remedialResult ? (
+                    <div className="space-y-2 text-sm">
+                      <p>
+                        Paket remedial <strong>{remedialResult.question_count} soal</strong> berhasil dibuat
+                        dari topik: {(remedialResult.weak_topics ?? []).map((row) => row.topic).join(', ') || '—'}.
+                      </p>
+                      {(remedialResult.sessions ?? []).map((session) => (
+                        <p key={session.session_id}>
+                          <a className="text-primary underline" href={session.url} target="_blank" rel="noreferrer">
+                            {session.mapel_code} — {session.question_count} soal
+                          </a>{' '}
+                          <span className="text-xs text-muted-foreground">({session.slug})</span>
+                        </p>
+                      ))}
+                      <p className="text-xs text-muted-foreground">Paket berlaku 7 hari. Bagikan tautan sesi kepada peserta.</p>
+                    </div>
+                  ) : remedial ? (
+                    remedial.weak_topics.length ? (
+                      <>
+                        <div className="flex flex-wrap gap-1">
+                          {remedial.weak_topics.map((row) => (
+                            <Badge key={`${row.topic}-${row.mapel_code}`} variant="outline">
+                              {row.topic} · {row.accuracy_pct}% ({row.correct}/{row.attempts})
+                            </Badge>
+                          ))}
+                        </div>
+                        <p className="text-sm">
+                          Tersedia <strong>{remedial.questions.length} soal</strong> remedial yang belum pernah dikerjakan siswa ini.
+                        </p>
+                        <Button type="button" size="sm" disabled={!remedial.questions.length || remedialAssigning}
+                          onClick={handleAssignRemedial}>
+                          {remedialAssigning ? 'Membuat…' : 'Buat Paket Remedial'}
+                        </Button>
+                        {!remedial.questions.length && (
+                          <p className="text-xs text-muted-foreground">Bank soal belum punya soal lain pada topik lemah ini.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Belum ada data topik dari tryout yang dinilai — remedial memerlukan soal bertopik.</p>
+                    )
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Memuat rekomendasi remedial…</p>
+                  )}
                 </CardContent>
               </Card>
 

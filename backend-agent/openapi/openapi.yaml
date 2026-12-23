@@ -2755,6 +2755,56 @@ paths:
           description: Memerlukan questions.read/questions.write/tryout_reports.read
         '404':
           description: Soal tidak ditemukan
+  /api/v1/reports/student-progress/remedial:
+    get:
+      summary: Rekomendasi remedial dari topik lemah peserta (Fase 6al)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: participant_id
+        in: query
+        required: true
+        schema: {type: integer}
+      responses:
+        '200':
+          description: weak_topics + questions rekomendasi (belum dikerjakan peserta)
+        '403':
+          description: Memerlukan tryout_reports.read
+        '404':
+          description: Peserta tidak ditemukan
+  /api/v1/reports/student-progress/remedial/assign:
+    post:
+      summary: Buat paket remedial untuk peserta (event tryout 7 hari, non-CBT)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [participant_id]
+              properties:
+                participant_id: {type: integer}
+      responses:
+        '201':
+          description: Paket remedial terbuat dengan daftar sesi dan tautan peserta
+        '400':
+          description: Tidak ada soal remedial tersedia dari bank soal
+        '403':
+          description: Memerlukan tryout_reports.read
+  /api/v1/participant-account/remedial:
+    post:
+      summary: Peserta membuat paket remedial untuk dirinya sendiri (Fase 6al)
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          description: Paket remedial terbuat dengan daftar sesi dan tautan peserta
+        '400':
+          description: Tidak ada soal remedial tersedia dari bank soal
+        '401':
+          description: Sesi peserta tidak valid
   /api/v1/participant-account/change-password:
     post:
       summary: Ganti password peserta (wajib pada login pertama, Fase 6ak)
