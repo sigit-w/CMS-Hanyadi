@@ -337,11 +337,13 @@ router.put('/questions/:id', authorizeAny('questions.update', 'questions.write')
            difficulty = COALESCE($5, difficulty),
            status = COALESCE($6, status),
            image_url = COALESCE($7, image_url),
-           topic = CASE WHEN $9::boolean THEN $10 ELSE topic END
+           topic = CASE WHEN $9::boolean THEN $10 ELSE topic END,
+           stimulus = CASE WHEN $11::boolean THEN $12 ELSE stimulus END
          WHERE id = $1`,
         [id, mapelId, changes.stem ?? null, changes.question_type ?? null,
           changes.difficulty ?? null, changes.status ?? null, image?.url ?? null, jenjangId,
-          changes.topic !== undefined, changes.topic ?? null]
+          changes.topic !== undefined, changes.topic ?? null,
+          changes.stimulus !== undefined, changes.stimulus ?? null]
       );
 
       if (mapelId !== null && Number(mapelId) !== Number(current.mapel_id)) {

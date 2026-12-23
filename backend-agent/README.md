@@ -262,3 +262,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - `POST /api/v1/participant-account/login-hub` membuat sesi peserta sesi-netral (tanpa klaim portal), `GET /participant-account/sessions` mendaftar sesi terikat peserta, `POST /participant-account/bind-session` mencabut sesi hub dan menerbitkan sesi terikat slug tujuan, `POST /participant-account/logout` mencabut sesi yang dipakai.
 - Halaman utama Tryout tanpa slug kini menjadi hub: login → daftar sesi → klik sesi membuka tautan sesi seperti biasa. Gerbang wajib ganti password berlaku juga di hub (daftar/bind tertutup 403 `PASSWORD_CHANGE_REQUIRED` sampai diganti).
+
+## Fase 6ap (2026-12-23) — Stimulus Soal
+
+- Kolom `questions.stimulus` (migrasi `057`): teks stimulus bersama untuk kelompok soal, dapat diisi lewat form manual/edit BO dan kolom opsional `stimulus` pada impor (template diperbarui).
+- Stimulus tampil sebagai blok terpisah di atas stem pada Tryout (CBT & non-CBT) dan panel hasil, ikut payload presentation service, serta tercetak sebelum stem pada PDF unduhan (soal, soal+kunci, lembar).

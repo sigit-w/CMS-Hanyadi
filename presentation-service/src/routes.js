@@ -155,7 +155,7 @@ async function resolveQuestionSession(auth, requestedId) {
 
 async function approvedQuestion(id, client = pool) {
   const { rows } = await client.query(
-    `SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty,
+    `SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.stimulus,
             ak.answer_text, ak.explanation,
             (SELECT o.option_key FROM question_options o WHERE o.id = ak.correct_option_id) AS correct_option_key,
              (SELECT coalesce(jsonb_agg(o.option_key ORDER BY o.position) FILTER (WHERE o.is_correct), '[]'::jsonb)
@@ -444,6 +444,7 @@ async function attemptPayload(attempt, session) {
       position: index + 1,
       question_id: questionId,
       stem: question.stem,
+      stimulus: question.stimulus,
       image_url: question.image_url,
       question_type: question.question_type,
       difficulty: question.difficulty,
@@ -652,6 +653,7 @@ router.get('/api/v1/presentation/questions', requireTryoutSession(), asyncHandle
       id: questionId,
       question_id: questionId,
       stem: question.stem,
+      stimulus: question.stimulus,
       image_url: question.image_url,
       question_type: question.question_type,
       difficulty: question.difficulty,
@@ -734,6 +736,7 @@ router.get('/api/v1/presentation/questions/:id', requireTryoutSession(), asyncHa
     data: {
       question_id: id,
       stem: question.stem,
+      stimulus: question.stimulus,
       image_url: question.image_url,
       question_type: question.question_type,
       difficulty: question.difficulty,
@@ -956,7 +959,7 @@ router.get('/api/v1/presentation/result', requireTryoutSession(), asyncHandler(a
     pool.query(
       `SELECT ts.id, ts.question_id, ts.answer, ts.is_correct, ts.grading_status,
               ts.grade_note, ts.explanation, ts.updated_at,
-              q.stem, q.image_url, q.question_type, q.difficulty,
+              q.stem, q.image_url, q.question_type, q.difficulty, q.stimulus,
               ak.answer_text, ak.explanation AS key_explanation, tsq.position
          FROM tryout_submissions ts
          JOIN questions q ON q.id = ts.question_id
@@ -1064,6 +1067,7 @@ router.get('/api/v1/presentation/result', requireTryoutSession(), asyncHandler(a
         question_type: row.question_type,
         difficulty: row.difficulty,
         stem: row.stem,
+        stimulus: row.stimulus,
         image_url: row.image_url,
         your_answer: row.answer,
         is_correct: row.grading_status === 'pending' ? null : row.is_correct,

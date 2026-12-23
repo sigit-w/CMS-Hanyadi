@@ -115,6 +115,8 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6am-backlog.md` | Backlog Fase 6am: audit log aksi sensitif/AUD-12 (ADR-036, migrasi 056) |
 | `tasks/phase6an-backlog.md` | Backlog Fase 6an: code-split & rekap kehadiran/AUD-19+06 (ADR-037) |
 | `tasks/phase6ao-backlog.md` | Backlog Fase 6ao: hub sesi peserta/AUD-14 (ADR-038) |
+| `tasks/phase6ap-backlog.md` | Backlog Fase 6ap: stimulus bersama/AUD-17 (ADR-039, migrasi 057) |
+| `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
 
@@ -153,6 +155,8 @@ Fase 6am dikerjakan dan ter-deploy 2026-12-23 (AUD-12): tabel append-only `audit
 Fase 6an dikerjakan dan ter-deploy 2026-12-23 (AUD-19 + AUD-06 residual): BO di-code-split per halaman (entry 59 KB + vendor + chunk halaman), aset Tryout/Portal kini dibangun ber-hash ke `dist/` dan disajikan nginx dengan cache immutable (perubahan source wajib `npm run build` — lihat README `tryout-agent/`/`parent-agent/`), dan endpoint rekap kehadiran siswa dengan kartu di Sesi & Jadwal BO. QA-56 lulus termasuk integrasi rekap; `REL-45` GO.
 
 Fase 6ao dikerjakan dan ter-deploy 2026-12-23 (AUD-14): login hub sesi-netral peserta, daftar sesi terikat, bind sesi yang menerbitkan sesi terikat slug, dan halaman utama Tryout tanpa slug menjadi hub sesi — alur tautan slug per sesi tidak berubah. QA-57 lulus termasuk integrasi hub→bind→presentation; `REL-46` GO.
+
+Fase 6ap dikerjakan dan ter-deploy 2026-12-23 (AUD-17): kolom `questions.stimulus` (migrasi `057`) dengan field pada form manual/edit/impor BO, blok stimulus di atas stem pada pengerjaan dan panel hasil Tryout, serta stimulus tercetak pada PDF. QA-58 lulus termasuk integrasi; `REL-47` GO.
 
 ## Ritme Kerja
 

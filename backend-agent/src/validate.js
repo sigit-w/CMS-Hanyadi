@@ -204,6 +204,16 @@ export function normalizeTopic(value) {
   return text;
 }
 
+export function normalizeStimulus(value) {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (text.length > 10000) {
+    throw new ApiError('VALIDATION_ERROR', 'stimulus maksimal 10000 karakter');
+  }
+  return text;
+}
+
 export function validateQuestionCreate(body, hasImage = false) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new ApiError('VALIDATION_ERROR', 'Body harus berupa objek');
@@ -275,7 +285,8 @@ export function validateQuestionCreate(body, hasImage = false) {
     answer_text: answerText,
     explanation,
     image_url: imageUrl,
-    topic: normalizeTopic(body.topic ?? body.topik)
+    topic: normalizeTopic(body.topic ?? body.topik),
+    stimulus: normalizeStimulus(body.stimulus)
   };
 }
 
@@ -299,6 +310,9 @@ export function validateQuestionUpdate(body, currentQuestionType = 'multiple_cho
   }
   if (body.topic !== undefined || body.topik !== undefined) {
     result.topic = normalizeTopic(body.topic ?? body.topik);
+  }
+  if (body.stimulus !== undefined) {
+    result.stimulus = normalizeStimulus(body.stimulus);
   }
 
   const questionType = result.question_type ?? currentQuestionType;

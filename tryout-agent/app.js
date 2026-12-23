@@ -513,6 +513,9 @@
         const item = document.createElement('div');
         item.className = 'result-item';
         item.append(resultTextElement('p', 'result-item-title', `${question.position}. ${question.stem || ''}`));
+        if (question.stimulus) {
+          item.append(resultTextElement('p', 'result-line', `Stimulus: ${question.stimulus}`));
+        }
         if (question.image_url) {
           const image = document.createElement('img');
           image.src = question.image_url;
@@ -967,12 +970,23 @@
     const label = document.createElement('p');
     label.className = 'muted';
     label.textContent = `${isCbt() ? `Soal ${detail.position ?? index + 1}` : `Soal #${id}`} · ${detail.difficulty ?? ''}`;
+    body.append(label);
+    if (detail.stimulus) {
+      const stimulus = document.createElement('div');
+      stimulus.className = 'stimulus-box';
+      const stimulusLabel = document.createElement('p');
+      stimulusLabel.className = 'muted stimulus-label';
+      stimulusLabel.textContent = 'Stimulus';
+      const stimulusText = document.createElement('p');
+      stimulusText.className = 'stimulus-text';
+      stimulusText.textContent = detail.stimulus;
+      stimulus.append(stimulusLabel, stimulusText);
+      body.append(stimulus);
+    }
     if (detail.stem !== IMAGE_ONLY_STEM) {
       const stem = document.createElement('h3');
       stem.textContent = detail.stem;
-      body.append(label, stem);
-    } else {
-      body.append(label);
+      body.append(stem);
     }
 
     if (detail.image_url) {

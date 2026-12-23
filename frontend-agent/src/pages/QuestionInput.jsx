@@ -22,7 +22,7 @@ const EMPTY_FORM = {
   stem: '', jenjang: '', mapel: '', question_type: 'multiple_choice', difficulty: 'medium',
   options: [{ key: 'A', content: '' }, { key: 'B', content: '' }, { key: 'C', content: '' }, { key: 'D', content: '' }],
   statements: DEFAULT_STATEMENTS.map((statement) => ({ ...statement })),
-  correct_keys: ['A'], correct_key: 'A', answer_text: '', explanation: '', topic: ''
+  correct_keys: ['A'], correct_key: 'A', answer_text: '', explanation: '', topic: '', stimulus: ''
 };
 
 export default function QuestionInput({ onCreated }) {
@@ -136,7 +136,8 @@ export default function QuestionInput({ onCreated }) {
         mapel: form.mapel,
         question_type: form.question_type,
         difficulty: form.difficulty,
-        topic: form.topic.trim() || null
+        topic: form.topic.trim() || null,
+        stimulus: form.stimulus.trim() || null
       };
       if (withOptions) {
         payload.options = options.map((o) => ({ key: o.key, content: o.content, is_correct: correctKeys.includes(o.key) }));
@@ -200,6 +201,11 @@ export default function QuestionInput({ onCreated }) {
                 <Label>Pertanyaan</Label>
                 <Textarea rows="4" value={form.stem} placeholder="Tuliskan pertanyaan…"
                   onChange={(e) => updateForm({ stem: e.target.value })} />
+                <div className="space-y-2">
+                  <Label>Stimulus (opsional, untuk kelompok soal)</Label>
+                  <Textarea rows="5" value={form.stimulus} placeholder="Tempel teks stimulus yang sama pada soal-soal satu kelompok…"
+                    onChange={(e) => updateForm({ stimulus: e.target.value })} />
+                </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="inline-flex cursor-not-allowed items-center rounded-md border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground opacity-70">Unggah gambar (belum tersedia)</span>
                   <input id="question-image" className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />

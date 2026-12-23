@@ -65,7 +65,8 @@ function toEditForm(question) {
     correct_key: correctKeys[0] ?? 'A',
     answer_text: question.answer_key?.answer_text ?? '',
     explanation: question.answer_key?.explanation ?? '',
-    topic: question.topic ?? ''
+    topic: question.topic ?? '',
+    stimulus: question.stimulus ?? ''
   };
 }
 
@@ -292,7 +293,8 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
         mapel: editForm.mapel,
         question_type: editForm.question_type,
         difficulty: editForm.difficulty,
-        topic: editForm.topic?.trim() ? editForm.topic.trim() : null
+        topic: editForm.topic?.trim() ? editForm.topic.trim() : null,
+        stimulus: editForm.stimulus?.trim() ? editForm.stimulus.trim() : null
       };
       if (isChoice) {
         payload.options = options.map((option) => ({
@@ -500,6 +502,12 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
               <Badge variant="secondary">{STATUS_LABELS[detail.status] ?? detail.status}</Badge>
               <span className="text-xs text-muted-foreground">{QUESTION_TYPE_LABELS[detail.question_type] ?? detail.question_type} · {detail.difficulty}{detail.topic ? ` · topik: ${detail.topic}` : ''}</span>
             </div>
+            {detail.stimulus && (
+              <div className="rounded-md border bg-muted/40 p-3">
+                <div className="mb-1 text-xs font-semibold text-muted-foreground">Stimulus</div>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">{detail.stimulus}</p>
+              </div>
+            )}
             <div>
               <div className="mb-1 text-xs font-medium text-muted-foreground">Pertanyaan</div>
               <p className="whitespace-pre-wrap text-sm font-normal leading-relaxed">{detail.stem}</p>
@@ -544,6 +552,12 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
               <Label>Pertanyaan</Label>
               <Textarea rows="4" value={editForm.stem}
                 onChange={(event) => updateEditForm({ stem: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Stimulus (opsional, untuk kelompok soal)</Label>
+              <Textarea rows="5" value={editForm.stimulus ?? ''}
+                placeholder="Tempel teks stimulus yang sama pada soal-soal satu kelompok…"
+                onChange={(event) => updateEditForm({ stimulus: event.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>Gambar soal</Label>

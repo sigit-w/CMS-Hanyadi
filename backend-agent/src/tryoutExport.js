@@ -624,6 +624,7 @@ function sheetHeader(sheet, mapel) {
 
 function questionLines(question, includeKeys, options, answerKey, statements, correctKeys, images = new Map()) {
   const lines = [];
+  if (question.stimulus) pushLines(lines, `Stimulus: ${question.stimulus}`);
   pushLines(lines, `Soal ${question.number}. [${question.question_type}] ${question.stem}`);
   const image = images.get(Number(question.id));
   if (image) lines.push({ type: 'image', ...image });
@@ -734,7 +735,7 @@ export async function loadSessionExportData(query, sessionIds) {
       [sessionIds]
     ),
     query(
-      `SELECT tq.session_id, tq.position, q.id, q.stem, q.image_url, q.question_type
+      `SELECT tq.session_id, tq.position, q.id, q.stem, q.image_url, q.question_type, q.stimulus
        FROM tryout_session_questions tq
        JOIN questions q ON q.id = tq.question_id
        WHERE tq.session_id = ANY($1::bigint[])

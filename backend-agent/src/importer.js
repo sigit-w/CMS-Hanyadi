@@ -142,7 +142,8 @@ function normalizeImportedRow(row) {
     difficulty: cellText(row.difficulty) || 'medium',
     answer_text: cellText(row.answer_text) || null,
     explanation: cellText(row.explanation) || null,
-    topic: cellText(row.topik ?? row.topic) || null
+    topic: cellText(row.topik ?? row.topic) || null,
+    stimulus: cellText(row.stimulus) || null
   };
 
   if (questionType === 'true_false') {

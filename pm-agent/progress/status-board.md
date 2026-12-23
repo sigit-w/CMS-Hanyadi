@@ -836,3 +836,20 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-14: 
 | REL-46 | Release | P0 | done / GO | QA-57, DOC-27 | Deploy 2026-12-23: restart `bank-soal-api`, build aset tryout ber-hash; rollback = revert commit |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Sisa pending besar: AUD-17 stimulus, AUD-04 editor matematika, AUD-10 WA API (butuh provider), AUD-20 kalender/video (butuh kredensial), lanjutan AUD-16 (tutor/wali), AUD-18 multi-cabang (keputusan pemilik), regresi penuh di staging.
+
+## Fase 6ap — Stimulus Bersama (AUD-17) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-17: kolom `questions.stimulus` (migrasi `057`) untuk teks stimulus yang dipakai bersama oleh kelompok soal, tampil sebagai blok terpisah di atas stem pada Tryout dan panel hasil, ikut payload presentation, dan tercetak sebelum stem pada PDF unduhan. Keputusan di `ADR-039`; backlog di `pm-agent/tasks/phase6ap-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-46 | PM | P1 | done | - | ADR-039, backlog 6ap, status board & README |
+| BE-66 | Backend | P0 | done | PM-46 | Migrasi `057` setelah backup `/tmp/opencode/bank_soal_db-pre057-20261223.dump`; validasi/insert/update CASE/impor/template/PDF stimulus |
+| PRES-11 | Presentation | P0 | done | BE-66 | Payload soal (CBT, daftar, detail) dan hasil `score_explanation` memuat `stimulus` |
+| FE-61 | Frontend | P0 | done | BE-66 | Textarea Stimulus pada form manual & edit soal BO; blok stimulus di detail soal |
+| TRY-31 | Tryout | P0 | done | PRES-11 | Blok stimulus di atas stem saat pengerjaan & pada panel hasil; aset `styles.css?v=27`/`app.js?v=37` ber-hash live |
+| QA-58 | QA | P0 | done | BE-66, PRES-11, TRY-31 | `phase6ap.mjs` 3/3 termasuk integrasi (stimulus tembus API → presentation detail → hasil) dengan admin QA sementara lalu dibersihkan |
+| DOC-28 | Dokumentasi | P1 | done | QA-58 | README backend/db, ADR-039, status board |
+| REL-47 | Release | P0 | done / GO | QA-58, DOC-28 | Deploy 2026-12-23: backup DB pre-`057`, migrasi `057`, restart backend+presentation, build FE+aset tryout; rollback = revert commit (kolom aditif dibiarkan) |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
