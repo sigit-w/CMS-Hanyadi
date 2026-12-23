@@ -719,3 +719,19 @@ Pemilik meminta Fase 2 audit Fase 6ag dilanjutkan dahulu; payment gateway (AUD-0
 | REL-39 | Release | P0 | done / GO terbatas | QA-50, DOC-20 | Deploy 2026-12-22: backup DB pre-`052`, migrasi `052`, restart `bank-soal-api` + `bank-soal-presentation`, build FE `index-T88xFG5D.js`, aset tryout v34/v25 live; health 200, endpoint baru 401 tanpa sesi; rollback = revert commit (kolom migrasi `052` aditif dibiarkan) |
 
 Catatan PM 2026-12-22: gate `REL-39` dinyatakan GO terbatas untuk scope Fase 6ah berdasarkan integrasi QA-50 dan regresi terkait di atas; regresi penuh seluruh suite belum dijalankan di database production karena sebagian suite menggeser jadwal tryout aktif. `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Perubahan belum di-commit/push; menunggu instruksi pemilik.
+
+## Fase 6ai — Portal Orang Tua (Read-Only) — 2026-12-22/23
+
+Pemilik meminta Fase 6ag–6ah di-commit dahulu (selesai di `9d8dbee`, ter-push via hook repo), kemudian lanjut Fase 2 mulai dari portal orang tua (AUD-16 sebagian). Keputusan di `ADR-032`; backlog di `pm-agent/tasks/phase6ai-backlog.md`. Portal melayani profil, program aktif, tagihan + info rekening, jadwal bimbel + kehadiran siswa, dan ringkasan hasil tryout di `portal.hanyadi.web.id` (DNS oleh pemilik terkonfirmasi resolve per 2026-12-23). Login portal memakai kredensial peserta didik dengan sesi auth sesi-netral; uji integrasi menemukan check constraint `auth_sessions` lama harus dilonggarkan khusus sesi portal — diperbaiki lewat migrasi `053` setelah backup.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-39 | PM | P1 | done | - | ADR-032, backlog 6ai, status board & README |
+| BE-55 | Backend | P0 | done | PM-39 | `parentRoutes.js`: login siswa + lockout, refresh/logout khusus portal, `requireParent`, `/me`, `/invoices`, `/schedules`, `/results`; migrasi `053` constraint sesi portal |
+| FE-51 | Frontend | P0 | done | BE-55 | `parent-agent/` statis (login, profil, tagihan, jadwal, hasil; refresh-sekali; escape teks) |
+| INF-07 | Infra | P0 | done | FE-51 | Vhost `portal.hanyadi.web.id` + HSTS/CSP, `nginx -t` + reload; DNS Cloudflare oleh pemilik terverifikasi 200 publik |
+| QA-51 | QA | P0 | done | BE-55, FE-51, INF-07 | `phase6ai.mjs` 3/3 termasuk integrasi penuh (login portal, JWT tryout tertolak 403, refresh portal, hasil mengikuti visibilitas) dengan admin QA sementara lalu dibersihkan; regresi 6ah/6ag/auth-rbac terkait lulus; migrasi `053` lahir dari temuan QA (500 constraint) lalu lulus ulang |
+| DOC-21 | Dokumentasi | P1 | done | QA-51 | OpenAPI 130 path, README backend/db, ADR-032 catatan migrasi, status board & README PM |
+| REL-40 | Release | P0 | done / GO | QA-51, DOC-21 | Deploy 2026-12-22/23: backup DB pre-`053`, migrasi `053`, restart `bank-soal-api`, portal live; rollback = nonaktifkan vhost portal + revert commit (constraint `053` dapat dibiarkan) |
+
+Catatan PM 2026-12-23: pencatatan kehadiran siswa per sesi ternyata sudah tersedia di BO (menu Sesi & Jadwal, terverifikasi saat portal dibangun) — AUD-06 pada backlog 6ag tinggal diturunkan sebatas rekap agregat bila dibutuhkan. `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

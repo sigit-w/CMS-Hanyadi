@@ -2706,6 +2706,93 @@ paths:
           description: Sesi tidak aktif
         '403':
           description: Sesi tidak tersedia untuk akun ini
+  /api/v1/parent/login:
+    post:
+      summary: Login portal orang tua dengan kredensial peserta didik (Fase 6ai)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+      responses:
+        '200':
+          description: Sesi portal dibuat (cookie sesi-netral, klaim parent.read)
+        '401':
+          description: Kredensial tidak valid
+        '429':
+          description: Akun dikunci sementara karena terlalu banyak percobaan
+  /api/v1/parent/refresh:
+    post:
+      summary: Perbarui sesi portal orang tua
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Sesi portal diperbarui
+        '401':
+          description: Sesi tidak valid atau sudah berakhir
+  /api/v1/parent/logout:
+    post:
+      summary: Keluar dari portal orang tua
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Sesi portal dicabut
+  /api/v1/parent/me:
+    get:
+      summary: Profil peserta didik dan program bimbel aktif (Fase 6ai)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Profil siswa + program
+        '401':
+          description: Sesi portal tidak valid
+        '403':
+          description: Bukan sesi portal orang tua
+  /api/v1/parent/invoices:
+    get:
+      summary: Tagihan bimbel peserta didik + info rekening pembayaran
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar tagihan dan bank_account (boleh null)
+        '401':
+          description: Sesi portal tidak valid
+        '403':
+          description: Bukan sesi portal orang tua
+  /api/v1/parent/schedules:
+    get:
+      summary: Jadwal bimbel mendatang dan terakhir (termasuk kehadiran siswa)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: upcoming (30 hari) + recent dengan attendance_status
+        '401':
+          description: Sesi portal tidak valid
+        '403':
+          description: Bukan sesi portal orang tua
+  /api/v1/parent/results:
+    get:
+      summary: Ringkasan hasil tryout per sesi mengikuti visibilitas ADR-031
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar hasil (visible hanya bila level bukan admin, sudah rilis, dan selesai)
+        '401':
+          description: Sesi portal tidak valid
+        '403':
+          description: Bukan sesi portal orang tua
   /api/v1/bimbel/tutors:
     get:
       summary: Daftar pengajar/tutor

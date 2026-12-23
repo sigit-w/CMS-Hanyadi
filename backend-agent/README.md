@@ -225,3 +225,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 - `GET /api/v1/tryout-gradings` dan `PUT /api/v1/tryout-gradings/:submissionId` (permission `tryout_grading.manage`) untuk antrean dan penilaian manual esai/jawaban singkat.
 - Presentation: esai berstatus `pending` sampai dinilai manual; `GET /api/v1/presentation/result` mengembalikan hasil sesuai level visibilitas sesi (denominator skor = jawaban yang sudah dinilai).
 - Laporan tryout/progres tidak menghitung submission `pending` sebagai jawaban salah.
+
+## Fase 6ai (2026-12-22/23) — Portal Orang Tua
+
+- Router baru `parentRoutes.js` terpasang di `/api/v1/parent`: `POST /login` (akun `siswa` jenis `siswa`, lockout sama seperti login peserta; sesi portal `tryout_session_id IS NULL` + klaim `parent.read`), `POST /refresh` dan `POST /logout` khusus sesi portal, serta `GET /me` (profil + program), `GET /invoices` (tagihan + info rekening), `GET /schedules` (jadwal + kehadiran siswa), `GET /results` (ringkasan mengikuti visibilitas hasil ADR-031). JWT tryout biasa ditolak (403) di semua endpoint portal.
+- Frontend statis di `parent-agent/` dilayani nginx sebagai `portal.hanyadi.web.id` (read-only).

@@ -1,0 +1,333 @@
+import { Router } from 'express';
+import { config } from './config.js';
+import { query } from './db.js';
+import { ApiError, asyncHandler } from './errors.js';
+import {
+  verifyPassword, verifyAccessToken, signAccessToken, parseCookies, serializeCookie,
+  newRefreshToken, hashToken, ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
+} from './auth.js';
+
+export const parentRouter = Router();
+
+const nowMeta = () => ({ ts: new Date().toISOString() });
+const PARENT_PERMISSIONS = [...PARTICIPANT_PERMISSIONS, 'parent.read'];
+const TRYOUT_BASE_URL = 'https://tryout.hanyadi.web.id';
+
+function setSessionCookies(res, accessToken, refreshToken) {
+  res.append('Set-Cookie', serializeCookie('access_token', accessToken, {
+    maxAge: config.auth.accessTtlSeconds
+  }));
+  res.append('Set-Cookie', serializeCookie('refresh_token', refreshToken, {
+    maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
+  }));
+}
+
+function clearSessionCookies(res) {
+  res.append('Set-Cookie', serializeCookie('access_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie('refresh_token', '', { clear: true }));
+}
+
+function parentAccessToken(participantId, sessionId) {
+  return signAccessToken({
+    sub: participantId,
+    sid: sessionId,
+    roles: PARTICIPANT_ROLES,
+    permissions: PARENT_PERMISSIONS,
+    account_type: ACCOUNT_TYPE_PARTICIPANT
+  });
+}
+
+async function registerFailedLogin(account) {
+  const updated = await query(
+    `UPDATE siswa SET
+       failed_login_count = failed_login_count + 1,
+       locked_until = CASE
+         WHEN failed_login_count + 1 >= $2
+         THEN now() + make_interval(mins => $3) ELSE locked_until END
+     WHERE id = $1
+     RETURNING failed_login_count`,
+    [account.id, config.auth.maxFailedLogin, config.auth.lockMinutes]
+  );
+  const attempts = updated.rows[0].failed_login_count;
+  throw new ApiError('UNAUTHORIZED',
+    attempts >= config.auth.maxFailedLogin
+      ? 'Akun dikunci sementara karena terlalu banyak percobaan'
+      : 'Kredensial tidak valid', 401);
+}
+
+parentRouter.post('/login', asyncHandler(async (req, res) => {
+  const identity = String(req.body?.username ?? '').trim();
+  const password = String(req.body?.password ?? '');
+  if (!identity || !password) {
+    throw new ApiError('VALIDATION_ERROR', 'Username dan password wajib diisi');
+  }
+  const { rows } = await query(
+    `SELECT id, coalesce(username, email) AS username, nama AS display_name,
+            password_hash, failed_login_count, locked_until
+       FROM siswa
+      WHERE is_active = true AND jenis = 'siswa'
+        AND (lower(username) = lower($1) OR lower(email) = lower($1))
+      ORDER BY CASE WHEN lower(username) = lower($1) THEN 0 ELSE 1 END
+      LIMIT 1`,
+    [identity]
+  );
+  const account = rows[0];
+  if (!account) throw new ApiError('UNAUTHORIZED', 'Kredensial tidak valid', 401);
+  if (account.locked_until && new Date(account.locked_until) > new Date()) {
+    throw new ApiError('TOO_MANY_REQUESTS', 'Akun dikunci sementara, coba lagi nanti', 429);
+  }
+  const valid = await verifyPassword(password, account.password_hash);
+  if (!valid) await registerFailedLogin(account);
+
+  await query(
+    `UPDATE siswa SET failed_login_count = 0, locked_until = NULL, last_login_at = now()
+      WHERE id = $1`,
+    [account.id]
+  );
+  const refreshToken = newRefreshToken();
+  const inserted = await query(
+    `INSERT INTO auth_sessions
+       (participant_id, tryout_session_id, tryout_event_id, refresh_hash, expires_at, last_used_at)
+     VALUES ($1, NULL, NULL, $2, now() + make_interval(days => $3), now())
+     RETURNING id`,
+    [account.id, hashToken(refreshToken), config.auth.refreshTtlDays]
+  );
+  const sessionId = inserted.rows[0].id;
+  setSessionCookies(res, parentAccessToken(account.id, sessionId), refreshToken);
+  res.json({
+    ok: true,
+    data: {
+      user: {
+        id: Number(account.id),
+        username: account.username,
+        display_name: account.display_name
+      }
+    },
+    meta: nowMeta()
+  });
+}));
+
+parentRouter.post('/refresh', asyncHandler(async (req, res) => {
+  const refreshToken = parseCookies(req.get('cookie')).refresh_token;
+  if (!refreshToken) throw new ApiError('UNAUTHORIZED', 'Refresh token tidak ditemukan', 401);
+  const { rows } = await query(
+    `SELECT s.id, s.participant_id
+       FROM auth_sessions s
+       JOIN siswa tp ON tp.id = s.participant_id
+      WHERE s.refresh_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
+        AND s.participant_id IS NOT NULL AND s.tryout_session_id IS NULL
+        AND tp.is_active = true AND tp.jenis = 'siswa'`,
+    [hashToken(refreshToken)]
+  );
+  const session = rows[0];
+  if (!session) throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  const nextRefresh = newRefreshToken();
+  await query(
+    `UPDATE auth_sessions SET refresh_hash = $2, last_used_at = now()
+      WHERE id = $1 AND revoked_at IS NULL`,
+    [session.id, nextRefresh]
+  );
+  setSessionCookies(res, parentAccessToken(session.participant_id, session.id), nextRefresh);
+  res.json({ ok: true, data: { participant_id: Number(session.participant_id) }, meta: nowMeta() });
+}));
+
+parentRouter.post('/logout', asyncHandler(async (req, res) => {
+  const refreshToken = parseCookies(req.get('cookie')).refresh_token;
+  if (refreshToken) {
+    await query(
+      `UPDATE auth_sessions SET revoked_at = now()
+        WHERE refresh_hash = $1 AND revoked_at IS NULL AND tryout_session_id IS NULL`,
+      [hashToken(refreshToken)]
+    );
+  }
+  clearSessionCookies(res);
+  res.json({ ok: true, data: { logged_out: true }, meta: nowMeta() });
+}));
+
+const requireParent = asyncHandler(async (req, res, next) => {
+  const payload = verifyAccessToken(parseCookies(req.get('cookie')).access_token || '');
+  if (!payload?.sub || !payload?.sid) {
+    throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  }
+  if (payload.account_type !== ACCOUNT_TYPE_PARTICIPANT
+      || !Array.isArray(payload.permissions)
+      || !payload.permissions.includes('parent.read')) {
+    throw new ApiError('FORBIDDEN', 'Akses portal memerlukan login orang tua', 403);
+  }
+  const { rows } = await query(
+    `SELECT id, participant_id, tryout_session_id FROM auth_sessions
+      WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()`,
+    [payload.sid]
+  );
+  const session = rows[0];
+  if (!session || Number(session.participant_id) !== Number(payload.sub)
+      || session.tryout_session_id !== null) {
+    throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  }
+  req.parent = { participantId: Number(session.participant_id), sessionId: session.id };
+  next();
+});
+
+parentRouter.get('/me', requireParent, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT s.id, s.nama, s.username, s.sekolah, s.kelas, s.wa_orang_tua,
+            j.kode AS jenjang_kode, j.nama AS jenjang_nama
+       FROM siswa s
+       LEFT JOIN jenjang j ON j.id = s.jenjang_id
+      WHERE s.id = $1 AND s.is_active = true`,
+    [req.parent.participantId]
+  );
+  if (!rows[0]) throw new ApiError('UNAUTHORIZED', 'Akun peserta didik tidak aktif', 401);
+  const programs = await query(
+    `SELECT p.id, p.name, p.kelas, j.kode AS jenjang_kode, j.nama AS jenjang_nama,
+            e.status, e.started_at::text AS started_at, e.ended_at::text AS ended_at
+       FROM bimbel_enrollments e
+       JOIN program_belajar p ON p.id = e.program_id
+       LEFT JOIN jenjang j ON j.id = p.jenjang_id
+      WHERE e.siswa_id = $1
+      ORDER BY e.created_at DESC
+      LIMIT 5`,
+    [req.parent.participantId]
+  );
+  res.json({
+    ok: true,
+    data: {
+      student: { ...rows[0], id: Number(rows[0].id) },
+      programs: programs.rows.map((row) => ({ ...row, id: Number(row.id) }))
+    },
+    meta: nowMeta()
+  });
+}));
+
+parentRouter.get('/invoices', requireParent, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT i.id, i.kind, i.period_month::text AS period_month, i.due_date::text AS due_date,
+            i.installment_no, i.installment_total, i.amount, i.discount_amount,
+            GREATEST(i.amount - i.discount_amount, 0) AS total_amount,
+            COALESCE(paid.total, 0) AS paid_total,
+            GREATEST(i.amount - i.discount_amount - COALESCE(paid.total, 0), 0) AS remaining,
+            i.status, p.name AS program_name
+       FROM bimbel_invoices i
+       JOIN program_belajar p ON p.id = i.program_id
+       LEFT JOIN (
+         SELECT invoice_id, SUM(amount) AS total FROM bimbel_payments GROUP BY invoice_id
+       ) paid ON paid.invoice_id = i.id
+      WHERE i.siswa_id = $1
+      ORDER BY i.created_at DESC, i.id DESC
+      LIMIT 24`,
+    [req.parent.participantId]
+  );
+  const bank = await query(
+    `SELECT value FROM app_settings WHERE key = 'bank_account'`
+  );
+  const value = bank.rows[0]?.value ?? {};
+  const bankAccount = value.bank_name || value.account_number
+    ? {
+        bank_name: String(value.bank_name ?? ''),
+        account_name: String(value.account_name ?? ''),
+        account_number: String(value.account_number ?? '')
+      }
+    : null;
+  res.json({
+    ok: true,
+    data: {
+      invoices: rows.map((row) => ({ ...row, id: Number(row.id) })),
+      bank_account: bankAccount
+    },
+    meta: nowMeta()
+  });
+}));
+
+parentRouter.get('/schedules', requireParent, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT s.id, s.session_date::text AS session_date,
+            s.start_time::text AS start_time, s.end_time::text AS end_time, s.status,
+            p.name AS program_name, t.name AS tutor_name, r.name AS room_name,
+            a.status AS attendance_status
+       FROM bimbel_sessions s
+       JOIN bimbel_session_students ss ON ss.session_id = s.id AND ss.siswa_id = $1
+       JOIN program_belajar p ON p.id = s.program_id
+       JOIN tutors t ON t.id = s.tutor_id
+       JOIN rooms r ON r.id = s.room_id
+       LEFT JOIN bimbel_attendance a
+         ON a.session_id = s.id AND a.kind = 'siswa' AND a.siswa_id = $1
+      WHERE (s.session_date >= CURRENT_DATE AND s.session_date < CURRENT_DATE + INTERVAL '30 days'
+             AND s.status IN ('scheduled', 'rescheduled'))
+         OR (s.session_date < CURRENT_DATE AND s.session_date >= CURRENT_DATE - INTERVAL '90 days')
+      ORDER BY s.session_date, s.start_time, s.id
+      LIMIT 40`,
+    [req.parent.participantId]
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  const mapped = rows.map((row) => ({ ...row, id: Number(row.id) }));
+  res.json({
+    ok: true,
+    data: {
+      upcoming: mapped.filter((row) => row.session_date >= today).slice(0, 20),
+      recent: mapped.filter((row) => row.session_date < today).slice(-10).reverse()
+    },
+    meta: nowMeta()
+  });
+}));
+
+parentRouter.get('/results', requireParent, asyncHandler(async (req, res) => {
+  const participantId = req.parent.participantId;
+  const { rows } = await query(
+    `SELECT s.id AS session_id, s.name AS session_name, s.slug AS session_slug,
+            e.name AS event_name, s.session_date::text AS session_date,
+            s.result_visibility, s.result_release_at, e.ends_at, s.cbt_enabled,
+            (SELECT count(*)::int FROM tryout_session_questions tq
+              WHERE tq.session_id = s.id) AS total_questions,
+            count(ts.id) FILTER (WHERE ts.id IS NOT NULL)::int AS answered,
+            count(*) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending')::int AS graded,
+            count(*) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+            count(*) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status = 'pending')::int AS pending,
+            (SELECT a.status FROM tryout_attempts a
+              WHERE a.session_id = s.id AND a.participant_id = $1) AS attempt_status
+       FROM tryout_sessions s
+       JOIN tryout_events e ON e.id = s.event_id
+       JOIN tryout_session_participants p
+         ON p.session_id = s.id AND p.participant_id = $1
+       LEFT JOIN tryout_submissions ts
+         ON ts.session_id = s.id AND ts.participant_id = $1 AND ts.version = 'v1'
+      GROUP BY s.id, e.id, (SELECT a.status FROM tryout_attempts a
+              WHERE a.session_id = s.id AND a.participant_id = $1)
+      ORDER BY s.session_date DESC, s.id DESC
+      LIMIT 24`,
+    [participantId]
+  );
+  const now = Date.now();
+  const results = rows.map((row) => {
+    const visibility = row.result_visibility ?? 'admin';
+    const released = !row.result_release_at || Date.parse(row.result_release_at) <= now;
+    const answered = Number(row.answered ?? 0);
+    const total = Number(row.total_questions ?? 0);
+    const completed = row.cbt_enabled
+      ? Boolean(row.attempt_status && row.attempt_status !== 'in_progress')
+      : answered > 0 && (answered >= total || Date.parse(row.ends_at) < now);
+    const visible = visibility !== 'admin' && released && completed;
+    const graded = Number(row.graded ?? 0);
+    return {
+      session_id: Number(row.session_id),
+      session_name: row.session_name,
+      event_name: row.event_name,
+      session_date: row.session_date,
+      level: visibility,
+      visible,
+      reason: visible ? null : (!completed ? 'belum_selesai' : 'menunggu_rilis'),
+      summary: visible
+        ? {
+            total_questions: total,
+            answered,
+            graded,
+            correct: Number(row.correct ?? 0),
+            wrong: graded - Number(row.correct ?? 0),
+            pending: Number(row.pending ?? 0),
+            percent: graded > 0 ? Math.round((Number(row.correct ?? 0) / graded) * 1000) / 10 : null
+          }
+        : null,
+      tryout_url: row.session_slug ? `${TRYOUT_BASE_URL}/${row.session_slug}` : null
+    };
+  });
+  res.json({ ok: true, data: { results }, meta: nowMeta() });
+}));
