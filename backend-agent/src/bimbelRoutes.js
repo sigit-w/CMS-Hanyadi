@@ -1429,4 +1429,68 @@ bimbelRouter.get('/bimbel/reports/tutor-payouts', readPayouts, asyncHandler(asyn
   res.json({ ok: true, data: { report: rows }, meta: nowMeta() });
 }));
 
+bimbelRouter.get('/bimbel/reports/student-attendance', readSchedule, asyncHandler(async (req, res) => {
+  const siswaId = parseId(req.query.siswa_id, 'siswa_id');
+  const studentResult = await query(
+    `SELECT id, nama, kelas, sekolah FROM siswa WHERE id = $1 AND jenis = 'siswa'`,
+    [siswaId]
+  );
+  if (!studentResult.rows[0]) throw new ApiError('NOT_FOUND', 'Siswa tidak ditemukan', 404);
+  const [summaryResult, programResult, recentResult] = await Promise.all([
+    query(
+      `SELECT count(*)::int AS total_recorded,
+              count(*) FILTER (WHERE status = 'present')::int AS present,
+              count(*) FILTER (WHERE status = 'absent')::int AS absent,
+              count(*) FILTER (WHERE status = 'excused')::int AS excused
+         FROM bimbel_attendance
+        WHERE kind = 'siswa' AND siswa_id = $1`,
+      [siswaId]
+    ),
+    query(
+      `SELECT p.id AS program_id, p.name AS program_name,
+              count(*)::int AS total_recorded,
+              count(*) FILTER (WHERE a.status = 'present')::int AS present,
+              count(*) FILTER (WHERE a.status = 'absent')::int AS absent,
+              count(*) FILTER (WHERE a.status = 'excused')::int AS excused
+         FROM bimbel_attendance a
+         JOIN bimbel_sessions s ON s.id = a.session_id
+         JOIN program_belajar p ON p.id = s.program_id
+        WHERE a.kind = 'siswa' AND a.siswa_id = $1
+        GROUP BY p.id, p.name
+        ORDER BY p.name`,
+      [siswaId]
+    ),
+    query(
+      `SELECT s.session_date::text AS session_date, s.start_time::text AS start_time,
+              p.name AS program_name, a.status AS attendance_status, s.status AS session_status
+         FROM bimbel_attendance a
+         JOIN bimbel_sessions s ON s.id = a.session_id
+         JOIN program_belajar p ON p.id = s.program_id
+        WHERE a.kind = 'siswa' AND a.siswa_id = $1
+        ORDER BY s.session_date DESC, s.start_time DESC
+        LIMIT 20`,
+      [siswaId]
+    )
+  ]);
+  const totals = summaryResult.rows[0];
+  const present = Number(totals.present ?? 0);
+  const total = Number(totals.total_recorded ?? 0);
+  res.json({
+    ok: true,
+    data: {
+      student: studentResult.rows[0],
+      summary: {
+        total_recorded: total,
+        present,
+        absent: Number(totals.absent ?? 0),
+        excused: Number(totals.excused ?? 0),
+        attendance_pct: total > 0 ? Math.round((present / total) * 1000) / 10 : null
+      },
+      by_program: programResult.rows,
+      recent: recentResult.rows
+    },
+    meta: nowMeta()
+  });
+}));
+
 export { BILLING_MODES, FEE_MODES };

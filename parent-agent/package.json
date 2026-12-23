@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node --check app.js",
+    "build": "node --check app.js && node scripts/build-assets.mjs",
     "check": "node --check app.js"
   }
 }

@@ -804,3 +804,20 @@ Pemilik meminta semua task pending dilanjutkan; batch ini mengerjakan AUD-12 set
 | REL-44 | Release | P0 | done / GO | QA-55, DOC-25 | Deploy 2026-12-23: backup DB pre-`056`, migrasi `056`, restart `bank-soal-api`, build FE; rollback = revert commit (tabel `audit_logs` aditif dibiarkan) |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Sisa pending besar: AUD-04 editor matematika, AUD-10 WA API (butuh provider), AUD-14 hub sesi, AUD-17 stimulus, AUD-19 code-split, AUD-20 kalender/video (butuh kredensial), portal tutor/wali multi-anak (lanjutan AUD-16), AUD-18 multi-cabang (keputusan pemilik bila cabang >1), regresi penuh di staging.
+
+## Fase 6an — Code-Split & Rekap Kehadiran (AUD-19 + AUD-06 residual) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-19 (performa bundle/aset) dan sisa AUD-06 (rekap agregat kehadiran siswa; pencatatan per sesi sudah ada sebelumnya). Keputusan di `ADR-037`; backlog di `pm-agent/tasks/phase6an-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-44 | PM | P1 | done | - | ADR-037, backlog 6an, status board & README |
+| FE-59 | Frontend | P1 | done | PM-44 | BO lazy per halaman + manualChunks react/icons; entry turun dari satu bundle ±510 KB menjadi shell 59 KB + chunk per halaman |
+| INF-08 | Infra | P1 | done | FE-59 | Build aset ber-hash Tryout/Portal (`scripts/build-assets.mjs`), nginx root ke `dist/` + cache immutable; README proses build di kedua folder |
+| BE-64 | Backend | P1 | done | PM-44 | `GET /bimbel/reports/student-attendance` |
+| FE-60 | Frontend | P1 | done | BE-64 | Kartu Rekap Kehadiran Siswa di Sesi & Jadwal BO |
+| QA-56 | QA | P0 | done | FE-59, INF-08, BE-64 | `phase6an.mjs` 4/4 termasuk integrasi rekap (kosong lalu 2 sesi = 50%) dengan admin QA sementara lalu dibersihkan; aset ber-hash terverifikasi live (immutable) |
+| DOC-26 | Dokumentasi | P1 | done | QA-56 | README backend, ADR-037, status board |
+| REL-45 | Release | P0 | done / GO | QA-56, DOC-26 | Deploy 2026-12-23: build FE, build aset tryout/portal, restart `bank-soal-api`, reload nginx; rollback = revert commit + kembalikan root nginx |
+
+Catatan PM 2026-12-23: perubahan source Tryout/Portal sekarang **wajib** diikuti `npm run build` di foldernya agar ter-deploy (nginx menyajikan `dist/`). `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

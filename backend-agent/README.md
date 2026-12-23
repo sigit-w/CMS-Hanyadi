@@ -252,3 +252,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Tabel append-only `audit_logs` (migrasi `056`) mencatat aksi sensitif lewat helper `logAudit`: diskon & pembayaran invoice, status/bayar payout, konfirmasi/tolak registrasi tryout, approve/reject draft riset, reset password peserta, update permission role, dan ganti password peserta. Kredensial tidak pernah dicatat.
 - `GET /api/v1/audit-logs` (guard `reports.read`, filter aksi/aktor/tanggal) dan halaman Log Aktivitas di BO (grup Setting).
+
+## Fase 6an (2026-12-23) — Rekap Kehadiran
+
+- `GET /api/v1/bimbel/reports/student-attendance?siswa_id=` (guard jadwal bimbel): total kehadiran siswa per status, persentase, rincian per program, dan sesi terakhir. Kartu rekap tampil di halaman Sesi & Jadwal BO.
+- BO memakai code-split per halaman (lazy) + chunk vendor; aset Tryout/Portal dibangun ber-hash ke `dist/` oleh `npm run build` di folder masing-masing (nginx menyajikan `dist/` dengan cache immutable) — lihat README di `tryout-agent/` dan `parent-agent/`.

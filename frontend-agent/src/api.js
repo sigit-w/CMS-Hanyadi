@@ -262,6 +262,8 @@ export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
     tryout_name: tryoutName,
     jenjang_id: jenjangId
   }));
+export const getStudentAttendance = (siswaId) =>
+  request(withQuery('/bimbel/reports/student-attendance', { siswa_id: siswaId }));
 export const getAuditLogs = (params = {}) =>
   request(withQuery('/audit-logs', params));
 export const getRemedialRecommendations = (participantId) =>

@@ -113,6 +113,8 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6al-backlog.md` | Backlog Fase 6al: remedial adaptif/AUD-15 (ADR-035) |
 | `decisions/ADR-035-remedial-adaptif.md` | Keputusan accepted topik lemah, rekomendasi soal belum dikerjakan, paket event remedial |
 | `tasks/phase6am-backlog.md` | Backlog Fase 6am: audit log aksi sensitif/AUD-12 (ADR-036, migrasi 056) |
+| `tasks/phase6an-backlog.md` | Backlog Fase 6an: code-split & rekap kehadiran/AUD-19+06 (ADR-037) |
+| `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
 
 Sumber kebenaran backlog Fase 3 ada di `docs/phase3-tasks.md`; Fase 6 ada di `tasks/phase6-backlog.md`; Fase 6j ada di `tasks/phase6j-backlog.md`; Fase 6l ada di `tasks/phase6l-backlog.md`; Fase 6n ada di `tasks/phase6n-backlog.md`; Fase 6o ada di `tasks/phase6o-backlog.md`; Fase 6p ada di `tasks/phase6p-backlog.md`; Fase 6q ada di `tasks/phase6q-backlog.md`; Fase 6t ada di `tasks/phase6t-backlog.md`; Fase 6u ada di `tasks/phase6u-backlog.md`; Fase 6v ada di `tasks/phase6v-backlog.md`; Fase 6w ada di `tasks/phase6w-backlog.md`; Fase 6x ada di `tasks/phase6x-backlog.md`; Fase 6y ada di `tasks/phase6y-backlog.md`; Fase 6z ada di `tasks/phase6z-backlog.md`; Fase 6aa ada di `tasks/phase6aa-backlog.md`; Fase 6ab tercatat di status board; Fase 6ac ada di `tasks/phase6ac-backlog.md`; Fase 6ad ada di `tasks/phase6ad-backlog.md`. File di direktori ini dipakai untuk mengoperasionalkan backlog tersebut.
@@ -146,6 +148,8 @@ Fase 6ak dikerjakan dan ter-deploy 2026-12-23 (AUD-11): password/PIN awal pesert
 Fase 6al dikerjakan dan ter-deploy 2026-12-23 (AUD-15): service `remedial.js` menghitung topik lemah dari submission dinilai dan membuat paket tryout remedial per peserta (admin dari Progres Siswa, peserta sendiri dari portal); QA-54 lulus termasuk integrasi paket dapat dikerjakan; `REL-43` GO. Audit log (AUD-12) dikerjakan berikutnya sebagai Fase 6am pada sesi yang sama.
 
 Fase 6am dikerjakan dan ter-deploy 2026-12-23 (AUD-12): tabel append-only `audit_logs` (migrasi `056`) dengan helper `logAudit` pada diskon/pembayaran/payout, registrasi tryout, approve draft, reset & ganti password, dan update permission role; `GET /audit-logs` tergerbang `reports.read` plus halaman Log Aktivitas. QA-55 lulus termasuk integrasi; `REL-44` GO. Masih pending: AUD-04 editor matematika, AUD-10 WA API (butuh provider), AUD-14 hub sesi, AUD-17 stimulus, AUD-19 code-split, AUD-20 kalender/video (butuh kredensial), portal tutor/wali multi-anak, multi-cabang (keputusan bila >1), smoke `REL-38`, regresi penuh di staging, `REL-34` lama.
+
+Fase 6an dikerjakan dan ter-deploy 2026-12-23 (AUD-19 + AUD-06 residual): BO di-code-split per halaman (entry 59 KB + vendor + chunk halaman), aset Tryout/Portal kini dibangun ber-hash ke `dist/` dan disajikan nginx dengan cache immutable (perubahan source wajib `npm run build` — lihat README `tryout-agent/`/`parent-agent/`), dan endpoint rekap kehadiran siswa dengan kartu di Sesi & Jadwal BO. QA-56 lulus termasuk integrasi rekap; `REL-45` GO.
 
 ## Ritme Kerja
 

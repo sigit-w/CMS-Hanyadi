@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   createBimbelSession, deleteBimbelSession, duplicateBimbelSession, generateBimbelSessions,
-  getBimbelSessionCalendar, setBimbelAttendance, setBimbelSessionStatus
+  getBimbelSessionCalendar, getStudentAttendance, setBimbelAttendance, setBimbelSessionStatus
 } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,21 @@ export default function BimbelSessionManagement() {
   const [generateResult, setGenerateResult] = useState(null);
   const [weekStart, setWeekStart] = useState(() => mondayOf(toISODate(new Date())));
   const [calendarSessions, setCalendarSessions] = useState([]);
+  const [rekapSiswaId, setRekapSiswaId] = useState('');
+  const [rekap, setRekap] = useState(null);
+  const [rekapLoading, setRekapLoading] = useState(false);
+
+  async function loadRekap() {
+    if (!rekapSiswaId) return;
+    setRekapLoading(true);
+    try {
+      setRekap(await getStudentAttendance(rekapSiswaId));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRekapLoading(false);
+    }
+  }
 
   function templatesFor(programId) {
     const prog = programs.find((p) => String(p.id) === String(programId));
@@ -278,5 +293,45 @@ export default function BimbelSessionManagement() {
       ))}
     </CardContent></Card>
     )}
+
+    <Card>
+      <CardHeader><CardTitle className="text-base">Rekap Kehadiran Siswa</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">Siswa</label>
+            <SelectNative value={rekapSiswaId} onChange={(e) => setRekapSiswaId(e.target.value)}>
+              <option value="">Pilih siswa</option>
+              {(siswa ?? []).map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+            </SelectNative>
+          </div>
+          <Button type="button" size="sm" disabled={!rekapSiswaId || rekapLoading} onClick={loadRekap}>
+            {rekapLoading ? 'Memuat…' : 'Lihat Rekap'}
+          </Button>
+        </div>
+        {rekap ? (
+          <div className="space-y-2 text-sm">
+            <p>
+              <strong>{rekap.student?.nama}</strong> — Hadir <strong>{rekap.summary.present}</strong> ·
+              Alpha {rekap.summary.absent} · Izin {rekap.summary.excused} ·
+              Kehadiran {rekap.summary.attendance_pct === null || rekap.summary.attendance_pct === undefined ? '—' : `${rekap.summary.attendance_pct}%`}
+              <span className="text-xs text-muted-foreground"> (dari {rekap.summary.total_recorded} sesi tercatat)</span>
+            </p>
+            {(rekap.by_program ?? []).map((row) => (
+              <p key={row.program_id} className="text-xs text-muted-foreground">
+                {row.program_name}: hadir {row.present} · alpha {row.absent} · izin {row.excused}
+              </p>
+            ))}
+            {(rekap.recent ?? []).slice(0, 5).map((row, index) => (
+              <p key={index} className="text-xs text-muted-foreground">
+                {row.session_date} {String(row.start_time).slice(0, 5)} — {row.program_name}: {row.attendance_status}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Pilih siswa untuk melihat rekap kehadirannya.</p>
+        )}
+      </CardContent>
+    </Card>
   </div>;
 }

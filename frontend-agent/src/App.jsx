@@ -1,32 +1,32 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight, ScrollText
 } from 'lucide-react';
 import LoginView from './components/LoginView.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import QuestionSheets from './pages/QuestionSheets.jsx';
-import NeedReview from './pages/NeedReview.jsx';
-import ResearchQueryConfig from './pages/ResearchQueryConfig.jsx';
-import RoleManagement from './pages/RoleManagement.jsx';
-import MapelManagement from './pages/MapelManagement.jsx';
-import ProgramBelajarManagement from './pages/ProgramBelajarManagement.jsx';
-import SystemReport from './pages/SystemReport.jsx';
-import TryoutReport from './pages/TryoutReport.jsx';
-import EssayGrading from './pages/EssayGrading.jsx';
-import QuestionAnalysis from './pages/QuestionAnalysis.jsx';
-import AuditLogs from './pages/AuditLogs.jsx';
-import StudentProgressReport from './pages/StudentProgressReport.jsx';
-import UserManagement from './pages/UserManagement.jsx';
-import TryoutManagement from './pages/TryoutManagement.jsx';
-import TryoutParticipantsPage from './pages/TryoutParticipantsPage.jsx';
-import ProspektusManagement from './pages/ProspektusManagement.jsx';
-import PesertaManagement from './pages/PesertaManagement.jsx';
-import BimbelTutorManagement from './pages/BimbelTutorManagement.jsx';
-import BimbelRoomManagement from './pages/BimbelRoomManagement.jsx';
-import BimbelBillingManagement from './pages/BimbelBillingManagement.jsx';
-import BimbelSessionManagement from './pages/BimbelSessionManagement.jsx';
-import BimbelPayoutManagement from './pages/BimbelPayoutManagement.jsx';
-import BiayaMapelManagement from './pages/BiayaMapelManagement.jsx';
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const QuestionSheets = lazy(() => import('./pages/QuestionSheets.jsx'));
+const NeedReview = lazy(() => import('./pages/NeedReview.jsx'));
+const ResearchQueryConfig = lazy(() => import('./pages/ResearchQueryConfig.jsx'));
+const RoleManagement = lazy(() => import('./pages/RoleManagement.jsx'));
+const MapelManagement = lazy(() => import('./pages/MapelManagement.jsx'));
+const ProgramBelajarManagement = lazy(() => import('./pages/ProgramBelajarManagement.jsx'));
+const SystemReport = lazy(() => import('./pages/SystemReport.jsx'));
+const TryoutReport = lazy(() => import('./pages/TryoutReport.jsx'));
+const EssayGrading = lazy(() => import('./pages/EssayGrading.jsx'));
+const QuestionAnalysis = lazy(() => import('./pages/QuestionAnalysis.jsx'));
+const AuditLogs = lazy(() => import('./pages/AuditLogs.jsx'));
+const StudentProgressReport = lazy(() => import('./pages/StudentProgressReport.jsx'));
+const UserManagement = lazy(() => import('./pages/UserManagement.jsx'));
+const TryoutManagement = lazy(() => import('./pages/TryoutManagement.jsx'));
+const TryoutParticipantsPage = lazy(() => import('./pages/TryoutParticipantsPage.jsx'));
+const ProspektusManagement = lazy(() => import('./pages/ProspektusManagement.jsx'));
+const PesertaManagement = lazy(() => import('./pages/PesertaManagement.jsx'));
+const BimbelTutorManagement = lazy(() => import('./pages/BimbelTutorManagement.jsx'));
+const BimbelRoomManagement = lazy(() => import('./pages/BimbelRoomManagement.jsx'));
+const BimbelBillingManagement = lazy(() => import('./pages/BimbelBillingManagement.jsx'));
+const BimbelSessionManagement = lazy(() => import('./pages/BimbelSessionManagement.jsx'));
+const BimbelPayoutManagement = lazy(() => import('./pages/BimbelPayoutManagement.jsx'));
+const BiayaMapelManagement = lazy(() => import('./pages/BiayaMapelManagement.jsx'));
 import { getMe, logout } from './api.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -382,7 +382,11 @@ export default function App() {
             <Badge variant="outline" className="hidden sm:inline-flex">{session.user.username}</Badge>
           </div>
         </header>
-        <main className="p-4 sm:p-6 space-y-6">{page}</main>
+        <main className="p-4 sm:p-6 space-y-6">
+          <Suspense fallback={<div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">Memuat halaman…</div>}>
+            {page}
+          </Suspense>
+        </main>
       </div>
     </div>
   );
