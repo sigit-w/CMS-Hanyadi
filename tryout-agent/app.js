@@ -553,6 +553,7 @@
         body.append(item);
       }
     }
+    renderMathInTextNodes(body);
     panel.hidden = false;
   }
 
@@ -1096,6 +1097,47 @@
       }
     }
     body.append(form);
+    renderMathInTextNodes(body);
+  }
+
+  function renderMathInTextNodes(root) {
+    if (!window.katex || !root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const targets = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeValue && node.nodeValue.includes('$')
+        && node.parentElement && !node.parentElement.closest('.katex')) {
+        targets.push(node);
+      }
+    }
+    for (const node of targets) {
+      const text = node.nodeValue;
+      const regex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
+      const fragment = document.createDocumentFragment();
+      let last = 0;
+      let matched = false;
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        matched = true;
+        if (match.index > last) fragment.appendChild(document.createTextNode(text.slice(last, match.index)));
+        const span = document.createElement('span');
+        try {
+          span.innerHTML = window.katex.renderToString(match[1] ?? match[2], {
+            displayMode: Boolean(match[1]),
+            throwOnError: false
+          });
+        } catch {
+          span.textContent = match[0];
+        }
+        fragment.appendChild(span);
+        last = match.index + match[0].length;
+      }
+      if (matched) {
+        if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+        node.replaceWith(fragment);
+      }
+    }
   }
 
   function updateTimer() {

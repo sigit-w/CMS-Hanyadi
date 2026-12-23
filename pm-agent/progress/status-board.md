@@ -853,3 +853,19 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-17: 
 | REL-47 | Release | P0 | done / GO | QA-58, DOC-28 | Deploy 2026-12-23: backup DB pre-`057`, migrasi `057`, restart backend+presentation, build FE+aset tryout; rollback = revert commit (kolom aditif dibiarkan) |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6aq — Editor Matematika KaTeX (AUD-04) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-04: rumus ditulis sebagai LaTeX `$…$`/`$$…$$` di dalam teks soal (tanpa perubahan skema/API), di-render KaTeX di BO (paket npm + komponen `MathText`, pratinjau langsung dan tombol sisip cepat pada form manual/edit) dan di Tryout memakai vendor lokal self-hosted agar pengerjaan tidak bergantung CDN. PDF tetap menampilkan sumber LaTeX apa adanya pada v1 (ADR-040). Sekalian dicatat permanen di `package.json` BO: `lucide-react`, `clsx`, `tailwind-merge`, `class-variance-authority` yang sebelumnya hanya ada ad-hoc di node_modules dan terpangkas saat instalasi `katex`. Keputusan di `ADR-040`; backlog di `pm-agent/tasks/phase6aq-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-47 | PM | P1 | done | - | ADR-040, backlog 6aq, status board & README |
+| FE-62 | Frontend | P0 | done | PM-47 | Paket `katex` + `MathText` + pratinjau & sisip cepat (manual/edit) + render daftar/detail BO |
+| TRY-32 | Tryout | P0 | done | FE-62 | Vendor KaTeX lokal (js/css/woff2) + renderer text-node pada pengerjaan & hasil; build menyalin vendor; aset `app.js?v=38` ber-hash live |
+| INF-09 | Infra | P0 | done | TRY-32 | Lokasi `/vendor/` nginx tryout (cache 1 jam) + reload; CSP self-hosted termasuk font vendor |
+| QA-59 | QA | P0 | done | FE-62, TRY-32 | `phase6aq.mjs` 3/3 termasuk integrasi payload stem LaTeX tembus API→presentation→hasil dengan admin QA sementara lalu dibersihkan |
+| DOC-29 | Dokumentasi | P1 | done | QA-59 | README vendor tryout, ADR-040, status board |
+| REL-48 | Release | P0 | done / GO | QA-59, DOC-29 | Deploy 2026-12-23: build FE (termasuk perbaikan deps tercatat), build aset tryout+vendor, reload nginx; backend tidak berubah; rollback = revert commit |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

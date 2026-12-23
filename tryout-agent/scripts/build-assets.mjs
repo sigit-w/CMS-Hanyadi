@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,4 +25,5 @@ html = html
   .replace(/\/styles\.css\?v=\d+/g, `/${cssFile}`)
   .replace(/\/app\.js\?v=\d+/g, `/${jsFile}`);
 writeFileSync(join(out, 'index.html'), html);
-console.log(`built ${jsFile} ${cssFile}`);
+cpSync(join(root, 'vendor'), join(out, 'vendor'), { recursive: true });
+console.log(`built ${jsFile} ${cssFile} + vendor/katex`);

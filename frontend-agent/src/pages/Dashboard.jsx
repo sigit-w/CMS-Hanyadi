@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Tabs } from '@/components/ui/tabs';
 import { Pagination, usePageSize } from '@/components/ui/pagination';
 import { useToastedState } from '@/components/ui/toast';
+import MathText from '@/components/MathText.jsx';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import QuestionInput from './QuestionInput.jsx';
 
@@ -98,6 +99,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
   const [detailNotice, setDetailNotice] = useToastedState('success');
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState(null);
+  const editStemRef = useRef(null);
   const [editImage, setEditImage] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useToastedState('error');
@@ -216,6 +218,21 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
 
   function updateEditForm(patch) {
     setEditForm((current) => ({ ...current, ...patch }));
+  }
+
+  function insertIntoEditStem(snippet) {
+    const el = editStemRef.current;
+    setEditForm((current) => {
+      if (!el) return { ...current, stem: `${current.stem ?? ''}${snippet}` };
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? start;
+      const next = `${el.value.slice(0, start)}${snippet}${el.value.slice(end)}`;
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start + snippet.length, start + snippet.length);
+      });
+      return { ...current, stem: next };
+    });
   }
 
   function handleEditTypeChange(questionType) {
@@ -444,7 +461,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
                           <Badge variant="outline">{question.mapel_name ?? question.mapel_code ?? '—'}</Badge>
                           <Badge variant="secondary" className="capitalize">{STATUS_LABELS[question.status] ?? question.status}</Badge>
                         </div>
-                        <p className="text-sm leading-snug line-clamp-2">{question.stem}</p>
+                        <p className="text-sm leading-snug line-clamp-2"><MathText text={question.stem} /></p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type} · {question.difficulty} · kunci: {question.has_answer_key ? 'ada' : 'belum'} · sumber: {question.source_type ?? 'manual'} · pemakaian: {question.usage_count ?? 0} lembar aktif{question.topic ? ` · topik: ${question.topic}` : ''}
                         </p>
@@ -505,12 +522,12 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
             {detail.stimulus && (
               <div className="rounded-md border bg-muted/40 p-3">
                 <div className="mb-1 text-xs font-semibold text-muted-foreground">Stimulus</div>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{detail.stimulus}</p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed"><MathText text={detail.stimulus} /></p>
               </div>
             )}
             <div>
               <div className="mb-1 text-xs font-medium text-muted-foreground">Pertanyaan</div>
-              <p className="whitespace-pre-wrap text-sm font-normal leading-relaxed">{detail.stem}</p>
+              <p className="whitespace-pre-wrap text-sm font-normal leading-relaxed"><MathText text={detail.stem} /></p>
             </div>
             {detail.image_url && (
               <img src={detail.image_url} alt="Gambar soal" className="max-h-72 rounded-md border object-contain" />
@@ -522,7 +539,7 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
                   {detail.options.map((option) => (
                     <li key={option.id} className={`flex gap-3 rounded-md border p-3 text-sm ${option.is_correct ? 'border-primary bg-primary/5' : ''}`}>
                       <span className="font-mono text-xs text-muted-foreground">{option.option_key}</span>
-                      <span className="whitespace-pre-wrap font-normal">{option.content}</span>
+                      <span className="whitespace-pre-wrap font-normal"><MathText text={option.content} /></span>
                       {option.is_correct && <Badge variant="secondary" className="ml-auto">Kunci</Badge>}
                     </li>
                   ))}
@@ -533,10 +550,10 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
               <div className="space-y-2 rounded-md border bg-muted/30 p-3">
                 <div className="text-xs font-medium text-muted-foreground">Kunci &amp; pembahasan</div>
                 {detail.answer_key.answer_text && (
-                  <p className="whitespace-pre-wrap text-sm font-normal">{detail.answer_key.answer_text}</p>
+                  <p className="whitespace-pre-wrap text-sm font-normal"><MathText text={detail.answer_key.answer_text} /></p>
                 )}
                 {detail.answer_key.explanation && (
-                  <p className="whitespace-pre-wrap text-sm font-normal text-muted-foreground">{detail.answer_key.explanation}</p>
+                  <p className="whitespace-pre-wrap text-sm font-normal text-muted-foreground"><MathText text={detail.answer_key.explanation} /></p>
                 )}
               </div>
             )}
@@ -550,8 +567,24 @@ export default function Dashboard({ can, refreshKey = 0, tab = 'list', onTabChan
           <form className="space-y-5" onSubmit={handleSaveEdit}>
             <div className="space-y-2">
               <Label>Pertanyaan</Label>
-              <Textarea rows="4" value={editForm.stem}
+              <Textarea ref={editStemRef} rows="4" value={editForm.stem}
                 onChange={(event) => updateEditForm({ stem: event.target.value })} />
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  ['Pecahan', '\\frac{}{}'],
+                  ['Akar', '\\sqrt{}'],
+                  ['Pangkat', '^{}'],
+                  ['Indeks', '_{}'],
+                  ['Kali', '\\times '],
+                  ['≤', '\\le '],
+                  ['π', '\\pi '],
+                  ['Derajat', '^\\circ ']
+                ].map(([label, snippet]) => (
+                  <Button key={label} type="button" variant="outline" size="sm"
+                    onClick={() => insertIntoEditStem(snippet)}>{label}</Button>
+                ))}
+                <span className="w-full text-xs text-muted-foreground">Rumus ditulis dengan $…$ (inline) atau $$…$$ (baris penuh).</span>
+              </div>
             </div>
             <div className="space-y-2">
               <Label>Stimulus (opsional, untuk kelompok soal)</Label>

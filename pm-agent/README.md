@@ -116,6 +116,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6an-backlog.md` | Backlog Fase 6an: code-split & rekap kehadiran/AUD-19+06 (ADR-037) |
 | `tasks/phase6ao-backlog.md` | Backlog Fase 6ao: hub sesi peserta/AUD-14 (ADR-038) |
 | `tasks/phase6ap-backlog.md` | Backlog Fase 6ap: stimulus bersama/AUD-17 (ADR-039, migrasi 057) |
+| `tasks/phase6aq-backlog.md` | Backlog Fase 6aq: editor matematika KaTeX/AUD-04 (ADR-040) |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -157,6 +158,8 @@ Fase 6an dikerjakan dan ter-deploy 2026-12-23 (AUD-19 + AUD-06 residual): BO di-
 Fase 6ao dikerjakan dan ter-deploy 2026-12-23 (AUD-14): login hub sesi-netral peserta, daftar sesi terikat, bind sesi yang menerbitkan sesi terikat slug, dan halaman utama Tryout tanpa slug menjadi hub sesi — alur tautan slug per sesi tidak berubah. QA-57 lulus termasuk integrasi hub→bind→presentation; `REL-46` GO.
 
 Fase 6ap dikerjakan dan ter-deploy 2026-12-23 (AUD-17): kolom `questions.stimulus` (migrasi `057`) dengan field pada form manual/edit/impor BO, blok stimulus di atas stem pada pengerjaan dan panel hasil Tryout, serta stimulus tercetak pada PDF. QA-58 lulus termasuk integrasi; `REL-47` GO.
+
+Fase 6aq dikerjakan dan ter-deploy 2026-12-23 (AUD-04): rumus LaTeX `$…$`/`$$…$$` pada teks soal di-render KaTeX di BO (komponen `MathText`, pratinjau + tombol sisip pada form manual/edit) dan di Tryout memakai vendor lokal self-hosted; PDF tetap menampilkan sumber LaTeX pada v1. Sekalian deps BO yang sebelumnya ad-hoc (`lucide-react`, `clsx`, `tailwind-merge`, `class-variance-authority`) dicatat permanen di `package.json`. QA-59 lulus; `REL-48` GO.
 
 ## Ritme Kerja
 

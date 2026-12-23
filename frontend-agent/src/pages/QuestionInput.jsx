@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createQuestionDraft, getJenjangs, getMapels, importFile } from '../api.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { SelectNative } from '@/components/ui/select-native';
 import { Separator } from '@/components/ui/separator';
+import MathText from '@/components/MathText.jsx';
 import { useToastedState } from '@/components/ui/toast';
 
 const CHOICE_TYPES = ['multiple_choice', 'multiple_answer', 'true_false_single'];
@@ -29,6 +30,7 @@ export default function QuestionInput({ onCreated }) {
   const [mapels, setMapels] = useState([]);
   const [jenjangs, setJenjangs] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
+  const stemRef = useRef(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
@@ -52,6 +54,19 @@ export default function QuestionInput({ onCreated }) {
   }, [imageFile]);
 
   const updateForm = (patch) => setForm((p) => ({ ...p, ...patch }));
+
+  function insertIntoStem(snippet) {
+    const el = stemRef.current;
+    if (!el) { updateForm({ stem: `${form.stem}${snippet}` }); return; }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    const next = `${el.value.slice(0, start)}${snippet}${el.value.slice(end)}`;
+    updateForm({ stem: next });
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + snippet.length, start + snippet.length);
+    });
+  }
   const updateOption = (index, content) => setForm((p) => ({ ...p, options: p.options.map((o, i) => i === index ? { ...o, content } : o) }));
   const updateStatement = (index, patch) => setForm((p) => ({
     ...p, statements: p.statements.map((s, i) => i === index ? { ...s, ...patch } : s)
@@ -199,8 +214,24 @@ export default function QuestionInput({ onCreated }) {
             <form className="space-y-5" onSubmit={handleCreate}>
               <div className="space-y-2">
                 <Label>Pertanyaan</Label>
-                <Textarea rows="4" value={form.stem} placeholder="Tuliskan pertanyaan…"
+                <Textarea ref={stemRef} rows="4" value={form.stem} placeholder="Tuliskan pertanyaan…"
                   onChange={(e) => updateForm({ stem: e.target.value })} />
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    ['Pecahan', '\\frac{}{}'],
+                    ['Akar', '\\sqrt{}'],
+                    ['Pangkat', '^{}'],
+                    ['Indeks', '_{}'],
+                    ['Kali', '\\times '],
+                    ['≤', '\\le '],
+                    ['π', '\\pi '],
+                    ['Derajat', '^\\circ ']
+                  ].map(([label, snippet]) => (
+                    <Button key={label} type="button" variant="outline" size="sm"
+                      onClick={() => insertIntoStem(snippet)}>{label}</Button>
+                  ))}
+                  <span className="w-full text-xs text-muted-foreground">Rumus ditulis dengan $…$ (inline) atau $$…$$ (baris penuh). Hindari pasangan $ liar di luar rumus.</span>
+                </div>
                 <div className="space-y-2">
                   <Label>Stimulus (opsional, untuk kelompok soal)</Label>
                   <Textarea rows="5" value={form.stimulus} placeholder="Tempel teks stimulus yang sama pada soal-soal satu kelompok…"
@@ -326,6 +357,23 @@ export default function QuestionInput({ onCreated }) {
 
               <div className="space-y-2"><Label>Pembahasan (opsional)</Label>
                 <Textarea rows="2" value={form.explanation} onChange={(e) => updateForm({ explanation: e.target.value })} /></div>
+              {(form.stem.trim() || form.stimulus.trim() || form.options.some((o) => o.content.trim())) && (
+                <div className="space-y-2 rounded-lg border p-4">
+                  <Label className="text-sm font-semibold">Pratinjau</Label>
+                  {form.stimulus.trim() && (
+                    <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                      <div className="mb-1 text-xs font-semibold text-muted-foreground">Stimulus</div>
+                      <MathText text={form.stimulus} />
+                    </div>
+                  )}
+                  {form.stem.trim() && (
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed"><MathText text={form.stem} /></p>
+                  )}
+                  {withOptions && form.options.filter((o) => o.content.trim()).map((o) => (
+                    <p key={o.key} className="text-sm"><span className="font-medium">{o.key}.</span>{' '}<MathText text={o.content} /></p>
+                  ))}
+                </div>
+              )}
               <Button type="submit">Kirim Draft ke Need Review</Button>
             </form>
           </CardContent>
