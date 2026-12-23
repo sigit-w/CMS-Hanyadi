@@ -729,8 +729,8 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', updateTr
         `INSERT INTO prospektus
            (nama, jenis, email, password_hash, password_plain, pin_hash, pin_plain,
             is_active, kelas, sekolah, program_belajar_id, wa_orang_tua, jenjang_id,
-            username, prospek, prospek_at, sumber_pendaftaran, tryout_registration_id)
-         VALUES ($1,'umum',NULL,NULL,NULL,$2,$3,true,$4,$5,NULL,$6,$7,$8,false,NULL,'mandiri',$9)
+            username, prospek, prospek_at, sumber_pendaftaran, tryout_registration_id, must_change_password)
+         VALUES ($1,'umum',NULL,NULL,NULL,$2,$3,true,$4,$5,NULL,$6,$7,$8,false,NULL,'mandiri',$9,true)
          RETURNING id, username, password_plain, pin_plain`,
         [reg.nama, reg.pin_hash, reg.pin_plain, reg.kelas, reg.sekolah,
          reg.wa_orang_tua, reg.jenjang_id, username, reg.id]

@@ -47,7 +47,9 @@
     lastFocusLossAt: 0,
     suppressFocusViolations: false,
     suppressViolations: false,
-    username: ''
+    username: '',
+    turnstileSiteKey: null,
+    turnstileTokens: { login: '', register: '' }
   };
 
   const elements = {
@@ -232,6 +234,8 @@
     elements.loginError.textContent = message;
     elements.loginPassword.value = '';
     elements.completionPanel.hidden = true;
+    const passwordGate = document.getElementById('passwordGate');
+    if (passwordGate) passwordGate.hidden = true;
   }
 
   function showApp(session) {
@@ -243,12 +247,54 @@
     elements.userLabel.textContent = `${session.user.username}${sessionSlug ? ` · ${sessionSlug}` : ''}`;
   }
 
+  function showPasswordGate() {
+    elements.registerGate.hidden = true;
+    elements.loginGate.hidden = true;
+    elements.appHeader.hidden = true;
+    elements.appMain.hidden = true;
+    const gate = document.getElementById('passwordGate');
+    if (gate) gate.hidden = false;
+    document.getElementById('currentPassword')?.focus();
+  }
+
+  function renderTurnstileWidget(containerId, tokenKey) {
+    const container = document.getElementById(containerId);
+    const siteKey = state.turnstileSiteKey;
+    if (!container || !siteKey) return;
+    container.hidden = false;
+    const render = () => {
+      if (window.turnstile && !container.dataset.rendered) {
+        container.dataset.rendered = '1';
+        window.turnstile.render(container, {
+          sitekey: siteKey,
+          callback: (token) => { state.turnstileTokens[tokenKey] = token; },
+          'expired-callback': () => { state.turnstileTokens[tokenKey] = ''; }
+        });
+      }
+    };
+    if (window.turnstile) { render(); return; }
+    let script = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.onload = render;
+      document.head.append(script);
+    } else {
+      script.addEventListener('load', render);
+    }
+  }
+
   async function checkSession() {
     try {
       const session = await api('/auth/me');
       const sessionSlug = session.tryout_session_slug;
       if (!sessionSlug || String(sessionSlug).toLowerCase() !== TRYOUT_SLUG) {
         showLogin('Tautan tryout lama tidak berlaku. Gunakan tautan sesi yang dibagikan administrator.');
+        return false;
+      }
+      if (session.user?.must_change_password) {
+        showPasswordGate();
         return false;
       }
       showApp(session);
@@ -458,7 +504,8 @@
         body: JSON.stringify({
           username: elements.loginUsername.value,
           password: elements.loginPassword.value,
-          tryout_slug: TRYOUT_SLUG
+          tryout_slug: TRYOUT_SLUG,
+          cf_turnstile_token: state.turnstileTokens.login || undefined
         })
       });
       await checkSession();
@@ -1180,6 +1227,10 @@
       elements.regProofWrap.hidden = !(Number(t.fee_amount) > 0);
       elements.registerForm.dataset.fee = String(t.fee_amount || 0);
       elements.registerForm.dataset.slug = t.slug;
+      const startedAtEl = document.getElementById('regFormStartedAt');
+      if (startedAtEl) startedAtEl.value = String(Date.now());
+      if (data.turnstile_site_key) state.turnstileSiteKey = data.turnstile_site_key;
+      renderTurnstileWidget('turnstileRegister', 'register');
     } catch (error) {
       elements.registerInfo.innerHTML = `<span class="alert error" style="display:block">${escapeHtml(error.message)}</span>`;
     }
@@ -1207,6 +1258,9 @@
         return;
       }
       form.set('is_bimbel_student', isBimbelStudent ? 'true' : 'false');
+      form.set('website', document.getElementById('regWebsite')?.value || '');
+      form.set('form_started_at', document.getElementById('regFormStartedAt')?.value || '');
+      if (state.turnstileTokens.register) form.set('cf_turnstile_token', state.turnstileTokens.register);
       if (isBimbelStudent) form.set('bimbel_identifier', bimbelUsername);
       if (elements.regProof.files[0]) form.set('payment_proof', elements.regProof.files[0]);
       const data = await publicApi(`/public/tryout-registration/${encodeURIComponent(elements.registerForm.dataset.slug)}`, {
@@ -1269,6 +1323,45 @@
 
   elements.loadMore.addEventListener('click', () => loadQuestions(state.page + 1, true));
   elements.loginForm.addEventListener('submit', handleLogin);
+
+  document.getElementById('passwordForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorEl = document.getElementById('passwordError');
+    const button = document.getElementById('passwordButton');
+    const current = document.getElementById('currentPassword').value;
+    const next = document.getElementById('newPassword').value;
+    const confirm = document.getElementById('confirmPassword').value;
+    errorEl.hidden = true;
+    if (next.length < 8) {
+      errorEl.textContent = 'Password baru minimal 8 karakter';
+      errorEl.hidden = false;
+      return;
+    }
+    if (confirm !== next) {
+      errorEl.textContent = 'Konfirmasi password tidak cocok';
+      errorEl.hidden = false;
+      return;
+    }
+    button.disabled = true;
+    try {
+      await api('/participant-account/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          current_password: current,
+          new_password: next,
+          confirm_password: confirm
+        })
+      });
+      toast('Password berhasil diganti. Selamat mengerjakan tryout.');
+      window.location.reload();
+    } catch (error) {
+      errorEl.textContent = error.message;
+      errorEl.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
   elements.logoutButton.addEventListener('click', handleLogout);
   elements.finalizeButton.addEventListener('click', () => {
     if (isCbt()) finishCbt();
@@ -1341,6 +1434,8 @@
     const logoUrl = sanitizeLogoUrl(
       branding && (branding.logo_300 || branding.logo_url)
     );
+    state.turnstileSiteKey = branding?.turnstile_site_key || state.turnstileSiteKey;
+    renderTurnstileWidget('turnstileLogin', 'login');
     document.title = name;
     const loginName = document.getElementById('loginBrandName');
     if (loginName) loginName.textContent = name;

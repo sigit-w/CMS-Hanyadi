@@ -8,7 +8,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' rx='48' fill='%230f172a'/%3E%3Ctext x='150' y='188' font-family='Arial,sans-serif' font-size='120' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EPO%3C/text%3E%3C/svg%3E">
   <title>Portal Orang Tua — Hanyadi</title>
-  <link rel="stylesheet" href="/styles.css?v=1">
+  <link rel="stylesheet" href="/styles.css?v=2">
 </head>
 <body>
   <div id="loginGate" class="login-gate">
@@ -30,7 +30,34 @@
           Password
           <input id="loginPassword" required type="password" autocomplete="current-password" placeholder="Password peserta didik">
         </label>
+        <div id="turnstileLogin" class="turnstile-box" hidden></div>
         <button type="submit" id="loginButton">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="passwordGate" class="login-gate" hidden>
+    <div class="login-shell">
+      <div class="login-brand">
+        <div class="brand-mark">PO</div>
+        <h1>Ganti Password</h1>
+        <p class="muted">Password awal wajib diganti sebelum portal dapat digunakan.</p>
+      </div>
+      <form id="passwordForm" class="login-card">
+        <p id="passwordError" class="alert error" hidden></p>
+        <label>
+          Password saat ini
+          <input id="currentPassword" required type="password" autocomplete="current-password">
+        </label>
+        <label>
+          Password baru (minimal 8 karakter)
+          <input id="newPassword" required type="password" minlength="8" autocomplete="new-password">
+        </label>
+        <label>
+          Konfirmasi password baru
+          <input id="confirmPassword" required type="password" minlength="8" autocomplete="new-password">
+        </label>
+        <button type="submit" id="passwordButton">Simpan &amp; Lanjutkan</button>
       </form>
     </div>
   </div>
@@ -74,6 +101,6 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="/app.js?v=1" defer></script>
+  <script src="/app.js?v=2" defer></script>
 </body>
 </html>

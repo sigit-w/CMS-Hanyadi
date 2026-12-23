@@ -1,4 +1,14 @@
+import crypto from 'node:crypto';
+
 const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+export function generateRandomParticipantSecret() {
+  return crypto.randomBytes(9).toString('base64url');
+}
+
+export function generateRandomPin() {
+  return String(crypto.randomInt(100000000, 1000000000));
+}
 
 export function waDigits(value) {
   if (value === undefined || value === null) return null;

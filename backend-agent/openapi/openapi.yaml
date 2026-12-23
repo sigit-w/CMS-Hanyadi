@@ -2755,6 +2755,29 @@ paths:
           description: Memerlukan questions.read/questions.write/tryout_reports.read
         '404':
           description: Soal tidak ditemukan
+  /api/v1/participant-account/change-password:
+    post:
+      summary: Ganti password peserta (wajib pada login pertama, Fase 6ak)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string}
+                new_password: {type: string, minLength: 8}
+                confirm_password: {type: string}
+      responses:
+        '200':
+          description: Password diganti; must_change_password menjadi false dan salinan plain dihapus
+        '400':
+          description: Validasi gagal (minimal 8 karakter, konfirmasi cocok, berbeda dari password saat ini)
+        '401':
+          description: Password saat ini tidak tepat atau sesi tidak valid
   /api/v1/parent/login:
     post:
       summary: Login portal orang tua dengan kredensial peserta didik (Fase 6ai)

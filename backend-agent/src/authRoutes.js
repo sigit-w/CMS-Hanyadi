@@ -8,6 +8,7 @@ import {
   ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
 } from './auth.js';
 import { authenticate } from './authMiddleware.js';
+import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
 
 export const publicAuthRouter = Router();
 
@@ -41,7 +42,7 @@ async function sessionPayload(account, sessionId, tryoutSession = null) {
   if (account.type === ACCOUNT_TYPE_PARTICIPANT) {
     const participant = await query(
       `SELECT id, coalesce(username, email, nama) AS username, nama AS display_name,
-              jenjang_kode, jenjang_nama
+              jenjang_kode, jenjang_nama, must_change_password
        FROM tryout_participants WHERE id = $1 AND is_active = true`,
       [account.id]
     );
@@ -229,6 +230,11 @@ publicAuthRouter.post('/login', asyncHandler(async (req, res) => {
 
   if (account.locked_until && new Date(account.locked_until) > new Date()) {
     throw new ApiError('TOO_MANY_REQUESTS', 'Akun dikunci sementara, coba lagi nanti', 429);
+  }
+
+  if (type === ACCOUNT_TYPE_PARTICIPANT && isTurnstileEnabled()
+      && !await verifyTurnstile(String(req.body?.cf_turnstile_token ?? ''), req.ip)) {
+    throw new ApiError('VALIDATION_ERROR', 'Verifikasi anti-bot gagal. Muat ulang halaman dan coba lagi.');
   }
 
   const valid = await verifyPassword(password, account.password_hash);

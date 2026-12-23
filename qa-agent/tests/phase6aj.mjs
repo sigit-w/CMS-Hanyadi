@@ -158,6 +158,8 @@ test('Q6AJ-04 integrasi: topik tersimpan, analitik & pengecoh benar (butuh QA_AD
     assert.equal(participant.status, 201, JSON.stringify(participant.body));
     const participantId = participant.body.data.participant.id;
     cleanup.participantIds.push(participantId);
+    // Fase 6ak: fixture melewati gerbang ganti password pertama.
+    await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [participantId]);
     await query(
       `INSERT INTO tryout_session_participants (session_id, participant_id) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,

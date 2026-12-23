@@ -235,3 +235,10 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - `questions.topic` dapat diisi lewat buat soal manual/edit soal (`topic`/`topik`) dan kolom opsional `topik` pada impor CSV/XLSX (template diperbarui, file lama tetap diterima).
 - `GET /api/v1/reports/question-analysis` dan `GET /api/v1/reports/question-analysis/:id`: akurasi hanya dari submission dinilai, pemakaian lembar aktif, daya beda sederhana (selisih skor total kelompok benar vs salah), distribusi pilihan pengecoh PG dan akurasi per pernyataan TF. Guard `questions.read`/`questions.write`/`tryout_reports.read`.
+
+## Fase 6ak (2026-12-23) — Keamanan Kredensial Peserta
+
+- Password/PIN awal peserta dibuat acak (bukan digit WA) untuk akun baru, konversi, dan konfirmasi registrasi mandiri; semua akun berkredensial (termasuk hasil reset admin) diset `must_change_password=true` (migrasi `055`).
+- `POST /api/v1/participant-account/change-password` menerima sesi peserta tryout maupun portal, memverifikasi kredensial aktif, mewajibkan password baru minimal 8 karakter, lalu menghapus `password_plain`/`pin_plain`.
+- Login pertama peserta di Tryout dan Portal menampilkan gerbang ganti password; presentation service menolak start/submit dan endpoint data portal menolak dengan `403 PASSWORD_CHANGE_REQUIRED` selama flag aktif.
+- Anti-bot pendaftaran publik: honeypot + waktu isi minimum; verifikasi Cloudflare Turnstile pada registrasi publik, login peserta, dan login portal bila `TURNSTILE_SECRET_KEY` di-set di env (site key diekspos lewat info registrasi/branding). Tanpa kunci, Turnstile tidak aktif.

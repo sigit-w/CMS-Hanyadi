@@ -4,6 +4,7 @@ import { router } from './routes.js';
 import { publicAuthRouter } from './authRoutes.js';
 import { publicRegistrationRouter } from './publicRegistrationRoutes.js';
 import { parentRouter } from './parentRoutes.js';
+import { participantAccountRouter } from './participantAccountRoutes.js';
 import { databaseIsUp } from './db.js';
 import { ApiError, asyncHandler, errorHandler } from './errors.js';
 
@@ -34,6 +35,7 @@ export function createApp() {
   app.use('/api/v1/auth', publicAuthRouter);
   app.use('/api/v1/public', publicRegistrationRouter);
   app.use('/api/v1/parent', parentRouter);
+  app.use('/api/v1/participant-account', participantAccountRouter);
   app.use('/api/v1', router);
 
   app.use((req, res) => {

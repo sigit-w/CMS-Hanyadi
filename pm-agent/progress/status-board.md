@@ -752,3 +752,23 @@ Pemilik meminta task pending audit dilanjutkan; setelah klarifikasi login portal
 | REL-41 | Release | P0 | done / GO | QA-52, DOC-22 | Deploy 2026-12-23: backup DB pre-`054`, migrasi `054`, restart `bank-soal-api`, build FE; rollback = revert commit (kolom `topic` aditif dibiarkan) |
 
 Catatan PM 2026-12-23: login portal orang tua terverifikasi berfungsi untuk satu-satunya akun siswa di DB (sesi uji dibersihkan); peserta umum/prospektus tetap belum didukung di portal v1 per ADR-032 (tidak ada baris prospektus saat ini). `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6ak — Keamanan Kredensial Peserta (AUD-11) — 2026-12-23
+
+Pemilik meminta AUD-11 dikerjakan dahulu. Keputusan di `ADR-034`; backlog di `pm-agent/tasks/phase6ak-backlog.md`. Password/PIN awal peserta kini acak (bukan digit WA) di semua jalur pembuatan akun, semua akun berkredensial wajib mengganti password pada login pertama (tryout maupun portal, ditegakkan juga di presentation service dan endpoint portal), salinan plain dihapus setelah peserta mengganti sendiri, dan pendaftaran publik mendapat honeypot + timing trap + Turnstile opsional (aktif bila secret env Cloudflare diisi pemilik; lockout gagal login yang sudah ada tetap berlaku).
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-41 | PM | P1 | done | - | ADR-034, backlog 6ak, status board & README |
+| BE-58 | Backend | P0 | done | PM-41 | Migrasi `055` setelah backup `/tmp/opencode/bank_soal_db-pre055-20261223.dump`; generator acak di `identity.js`; semua jalur buat/reset kredensial menyetel `must_change_password=true` |
+| BE-59 | Backend | P0 | done | BE-58 | `POST /participant-account/change-password`; payload login/`/auth/me` memuat `must_change_password`; portal menolak data saat flag aktif |
+| PRES-10 | Presentation | P0 | done | BE-59 | `beginAttempt`/submit-all/submit per soal menolak `403 PASSWORD_CHANGE_REQUIRED` saat flag aktif |
+| BE-60 | Backend | P1 | done | BE-58 | Honeypot + form-timing pada registrasi publik; helper Turnstile + verifikasi pada registrasi, login peserta, login portal bila secret terisi; site key di info registrasi/branding |
+| TRY-29 | Tryout | P0 | done | BE-59 | Gerbang Ganti Password sebelum sesi dimuat; widget Turnstile opsional pada login & pendaftaran; aset `styles.css?v=26`/`app.js?v=35` |
+| FE-54 | Frontend | P0 | done | BE-60 | Portal: gerbang Ganti Password pada 403 berkode + widget Turnstile opsional; aset v2 |
+| FE-55 | Frontend | P2 | done | BE-58 | Teks bantuan password awal di BO diperbarui (acak + wajib ganti) |
+| QA-53 | QA | P0 | done | BE-60, TRY-29, FE-54 | `phase6ak.mjs` 4/4 termasuk integrasi (rahasia bukan WA, gerbang tryout+portal, ganti password menghapus plain, honeypot ditolak) dengan admin QA sementara lalu dibersihkan; `participants.mjs` P-09 diperbarui ke perilaku acak+wajib ganti dan lulus; marker aset lama disinkronkan; regresi 6ah/6ai/6aj/auth-rbac/multiple-answer gabungan lulus |
+| DOC-23 | Dokumentasi | P1 | done | QA-53 | OpenAPI 133 path, README backend/db, ADR-034, status board |
+| REL-42 | Release | P0 | done / GO | QA-53, DOC-23 | Deploy 2026-12-23: backup DB pre-`055`, migrasi `055`, restart `bank-soal-api` + `bank-soal-presentation`, build FE, reload nginx CSP Turnstile; rollback = revert commit (kolom `055` aditif dibiarkan) |
+
+Catatan PM 2026-12-23: (1) Penjelasan login portal untuk pemilik — hanya akun siswa (`jenis='siswa'`) yang dapat login portal; terverifikasi berfungsi untuk satu-satunya akun siswa di DB, penolakan sebelumnya konsisten dengan DNS portal yang belum terarah saat dicoba. (2) Run `participants.mjs` menggeser jadwal sesi 3 lewat `activeTryoutContext`; jadwal dipulihkan ke pola sesi lain (mulai 2026-12-17 01:00, berakhir 2026-12-25 00:59 seperti tercatat sebelum run). (3) Akun siswa existing kini berflag wajib ganti: login pertama berikutnya akan diarahkan mengganti password (plain pada akun itu terhapus setelah diganti). `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

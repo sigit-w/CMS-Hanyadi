@@ -48,7 +48,7 @@ test('Q6AG-04 gambar soal bisa diperbesar dengan klik', () => {
 });
 
 test('Q6AG-05 meta/favicon dan versi aset tersinkron', () => {
-  for (const marker of ['name="description"', 'name="theme-color"', 'rel="icon"', 'styles.css?v=25', 'app.js?v=34']) {
+  for (const marker of ['name="description"', 'name="theme-color"', 'rel="icon"', 'styles.css?v=26', 'app.js?v=35']) {
     assert.ok(html.includes(marker), `Marker Tryout "${marker}" tidak ditemukan`);
   }
   for (const marker of ['name="description"', 'name="theme-color"', 'rel="icon"']) {

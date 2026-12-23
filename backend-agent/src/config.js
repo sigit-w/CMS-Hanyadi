@@ -34,6 +34,8 @@ export const config = {
     accessTtlSeconds: Number(process.env.AUTH_ACCESS_TTL_SECONDS || 900),
     refreshTtlDays: Number(process.env.AUTH_REFRESH_TTL_DAYS || 7),
     maxFailedLogin: Number(process.env.AUTH_MAX_FAILED_LOGIN || 5),
-    lockMinutes: Number(process.env.AUTH_LOCK_MINUTES || 15)
+    lockMinutes: Number(process.env.AUTH_LOCK_MINUTES || 15),
+    turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || '',
+    turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || ''
   }
 };

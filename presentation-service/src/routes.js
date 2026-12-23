@@ -46,6 +46,17 @@ function assertEventOpen(session) {
   }
 }
 
+async function assertPasswordChanged(auth) {
+  if (auth.accountType !== 'participant') return;
+  const { rows } = await pool.query(
+    'SELECT must_change_password FROM tryout_participants WHERE id = $1 LIMIT 1',
+    [auth.participantId]
+  );
+  if (rows[0]?.must_change_password) {
+    throw new ApiError('PASSWORD_CHANGE_REQUIRED', 'Password harus diganti terlebih dahulu', 403);
+  }
+}
+
 async function resolvePresentationSession(auth, requestedId = null, client = pool) {
   if (auth.accountType === 'participant') {
     if (!auth.tryoutEventId) {
@@ -466,6 +477,7 @@ async function attemptPayload(attempt, session) {
 }
 
 async function beginAttempt(auth, requestedId = null) {
+  await assertPasswordChanged(auth);
   const session = await loadCbtSession(auth, requestedId);
   assertEventOpen(session);
   let attempt = await findAttempt(auth, session.id);
@@ -668,6 +680,7 @@ router.post('/api/v1/presentation/attempts/submit-all', requireTryoutSession(), 
     return { questionId, payload: entry };
   });
 
+  await assertPasswordChanged(req.auth);
   const session = await resolvePresentationSession(req.auth, requestedSessionId(req));
   assertEventOpen(session);
   if (session.cbt_enabled) {
@@ -733,6 +746,7 @@ router.get('/api/v1/presentation/questions/:id', requireTryoutSession(), asyncHa
 }));
 
 router.post('/api/v1/presentation/questions/:id/submit', requireTryoutSession(), asyncHandler(async (req, res) => {
+  await assertPasswordChanged(req.auth);
   const id = parseId(req.params.id);
   const session = await resolveQuestionSession(req.auth, requestedSessionId(req));
   assertEventOpen(session);

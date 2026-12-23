@@ -4,7 +4,7 @@ import { ApiError, asyncHandler } from './errors.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId } from './validate.js';
 import { hashPassword } from './auth.js';
-import { defaultParticipantPassword, generateParticipantUsername, waDigits } from './identity.js';
+import { generateParticipantUsername, generateRandomParticipantSecret, generateRandomPin, waDigits } from './identity.js';
 
 export const participantRouter = Router();
 
@@ -20,7 +20,7 @@ const PARTICIPANT_SELECT = `
          p.program_belajar_id, pb.name AS program_belajar_name, p.wa_orang_tua,
          p.jenjang_id, j.kode AS jenjang_kode, j.nama AS jenjang_nama, p.username,
          p.is_active, p.prospek, p.prospek_at, p.bergabung, p.bergabung_at,
-         p.created_at, p.updated_at,
+         p.created_at, p.updated_at, p.must_change_password,
          (SELECT count(*)::int FROM tryout_submissions ts WHERE ts.participant_id = p.id) AS submission_count
   FROM tryout_participants p
   LEFT JOIN program_belajar pb ON pb.id = p.program_belajar_id
@@ -36,7 +36,7 @@ const SISWA_SELECT = `
   SELECT s.id, s.nama, s.email, s.kelas, s.sekolah,
          s.program_belajar_id, s.program_belajar_session_id, pb.name AS program_belajar_name, s.wa_orang_tua,
          s.jenjang_id, j.kode AS jenjang_kode, j.nama AS jenjang_nama, s.username,
-         s.is_active, s.created_at, s.updated_at,
+         s.is_active, s.created_at, s.updated_at, s.must_change_password,
          (SELECT count(*)::int FROM tryout_submissions ts WHERE ts.participant_id = s.id) AS submission_count
   FROM siswa s
   LEFT JOIN program_belajar pb ON pb.id = s.program_belajar_id
@@ -53,7 +53,7 @@ const PARTICIPANT_DETAIL_SELECT = `
          p.program_belajar_id, pb.name AS program_belajar_name, p.wa_orang_tua,
          p.jenjang_id, j.kode AS jenjang_kode, j.nama AS jenjang_nama, p.username,
          p.is_active, p.prospek, p.prospek_at, p.bergabung, p.bergabung_at,
-         p.password_plain, p.pin_plain, p.created_at, p.updated_at,
+         p.password_plain, p.pin_plain, p.created_at, p.updated_at, p.must_change_password,
          (SELECT count(*)::int FROM tryout_submissions ts WHERE ts.participant_id = p.id) AS submission_count
   FROM tryout_participants p
   LEFT JOIN program_belajar pb ON pb.id = p.program_belajar_id
@@ -330,13 +330,13 @@ participantRouter.post('/prospektus/:id/daftar', createParticipants, asyncHandle
     const username = generateParticipantUsername(kodeJenjang, effectiveWa) || prospect.username;
     const password = typeof rawPassword === 'string' && rawPassword.trim()
       ? requirePassword(rawPassword, req.body?.confirm_password)
-      : defaultParticipantPassword(prospect.nama, effectiveWa);
+      : generateRandomParticipantSecret();
     const passwordHash = await hashPassword(password);
     const inserted = await client.query(
       `INSERT INTO siswa
          (nama, jenis, email, password_hash, password_plain, kelas, sekolah,
-          program_belajar_id, wa_orang_tua, jenjang_id, username)
-       VALUES ($1, 'siswa', $2, $3, $4, $5, $6, $7, $8, $9, $10)
+          program_belajar_id, wa_orang_tua, jenjang_id, username, must_change_password)
+       VALUES ($1, 'siswa', $2, $3, $4, $5, $6, $7, $8, $9, $10, true)
        RETURNING id`,
       [prospect.nama, email, passwordHash, password, kelas,
         req.body?.sekolah || prospect.sekolah, programBelajarId,
@@ -374,7 +374,7 @@ participantRouter.post('/participants', createParticipants, asyncHandler(async (
 
   if (jenis === 'umum') {
     waOrangTua = parseWaOrangTua(req.body?.wa_orang_tua, true);
-    const pin = req.body?.pin ? requirePin(req.body.pin) : credentialFromWa(waOrangTua);
+    const pin = req.body?.pin ? requirePin(req.body.pin) : generateRandomPin();
     if (!pin) throw new ApiError('VALIDATION_ERROR', 'PIN wajib diisi');
     pinHash = await hashPassword(pin);
     pinPlain = pin;
@@ -387,7 +387,7 @@ participantRouter.post('/participants', createParticipants, asyncHandler(async (
     const rawPassword = req.body?.password;
     const password = typeof rawPassword === 'string' && rawPassword.trim()
       ? rawPassword
-      : defaultParticipantPassword(nama, waOrangTua);
+      : generateRandomParticipantSecret();
     passwordHash = await hashPassword(requirePassword(password));
     passwordPlain = password;
   }
@@ -427,8 +427,8 @@ participantRouter.post('/participants', createParticipants, asyncHandler(async (
     const { rows } = await client.query(
       `INSERT INTO ${participantTable(jenis)}
          (nama, jenis, email, kelas, sekolah, program_belajar_id, wa_orang_tua,
-          jenjang_id, username, password_hash, password_plain, pin_hash, pin_plain${sessionColumn})
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13${sessionValue})
+          jenjang_id, username, password_hash, password_plain, pin_hash, pin_plain, must_change_password${sessionColumn})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true${sessionValue})
        RETURNING id`, params
     );
     return loadParticipant(client, rows[0].id);
@@ -565,7 +565,7 @@ participantRouter.put('/participants/:id/password', writeParticipantPassword, as
     }
     const { rows } = await client.query(
       `UPDATE siswa
-       SET password_hash = $2, password_plain = $3,
+       SET password_hash = $2, password_plain = $3, must_change_password = true,
            failed_login_count = 0, locked_until = NULL
        WHERE id = $1 AND is_active = true AND jenis = 'siswa'
        RETURNING id, nama, email, kelas, sekolah`,

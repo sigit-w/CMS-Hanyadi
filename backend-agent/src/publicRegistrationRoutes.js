@@ -7,7 +7,8 @@ import { query } from './db.js';
 import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { hashPassword } from './auth.js';
-import { waDigits } from './identity.js';
+import { generateRandomPin, waDigits } from './identity.js';
+import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
 import { getBranding, loadPublicBankAccount } from './settingsRoutes.js';
 
 export const publicRegistrationRouter = Router();
@@ -132,12 +133,23 @@ publicRegistrationRouter.get('/tryout-registration/:slug', asyncHandler(async (r
   requireOpenEvent(event);
   const bankAccount = Number(event.fee_amount ?? 0) > 0 ? await loadPublicBankAccount() : null;
   const cmsBranding = await getBranding('cms');
-  res.json({ ok: true, data: { tryout: publicEvent(event), bank_account: bankAccount, cms_name: cmsBranding.name }, meta: nowMeta() });
+  res.json({ ok: true, data: { tryout: publicEvent(event), bank_account: bankAccount, cms_name: cmsBranding.name, turnstile_site_key: config.auth.turnstileSiteKey || null }, meta: nowMeta() });
 }));
 
 // Pendaftaran mandiri: simpan data registrasi saja. Akun peserta dibuat saat admin konfirmasi.
 publicRegistrationRouter.post('/tryout-registration/:slug', proofUpload.single('payment_proof'),
   asyncHandler(async (req, res) => {
+    if (String(req.body?.website ?? '').trim()) {
+      throw new ApiError('VALIDATION_ERROR', 'Validasi gagal');
+    }
+    const formStartedAt = Number(req.body?.form_started_at ?? NaN);
+    if (Number.isFinite(formStartedAt) && Date.now() - formStartedAt < 2000) {
+      throw new ApiError('VALIDATION_ERROR', 'Validasi gagal');
+    }
+    if (isTurnstileEnabled()
+        && !await verifyTurnstile(String(req.body?.cf_turnstile_token ?? ''), req.ip)) {
+      throw new ApiError('VALIDATION_ERROR', 'Verifikasi anti-bot gagal. Muat ulang halaman dan coba lagi.');
+    }
     const event = requireOpenEvent(await loadEventBySlug(req.params.slug));
     const nama = requireNama(req.body?.nama);
     const sekolah = requireSekolah(req.body?.sekolah);
@@ -171,7 +183,8 @@ publicRegistrationRouter.post('/tryout-registration/:slug', proofUpload.single('
     let stored = req.file ? await storeProof(req.file) : null;
     try {
       const statusToken = crypto.randomBytes(24).toString('hex');
-      const pinHash = await hashPassword(wa.digits);
+      const pinSecret = generateRandomPin();
+      const pinHash = await hashPassword(pinSecret);
       const { rows } = await query(
         `INSERT INTO tryout_registrations
            (event_id, jenis, nama, sekolah, wa_orang_tua, email, kelas,
@@ -181,7 +194,7 @@ publicRegistrationRouter.post('/tryout-registration/:slug', proofUpload.single('
          VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9,$10,$11,'pending',$12,$13,$14,$15,$16,$17)
          RETURNING id, payment_status, status_token, fee_amount, payment_proof_url`,
         [event.id, jenis, nama, sekolah, wa.raw, email, kelas,
-          pinHash, wa.digits, event.jenjang_id, feeAmount,
+          pinHash, pinSecret, event.jenjang_id, feeAmount,
           stored?.url ?? null, stored?.filename ?? null, statusToken,
           isBimbelStudent, bimbelIdentifier || null, matchedSiswaId]
       );

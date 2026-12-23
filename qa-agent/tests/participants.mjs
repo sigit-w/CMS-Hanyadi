@@ -213,7 +213,7 @@ test('P-08 menonaktifkan peserta menggagalkan login', async () => {
   assert.equal(relogin.status, 401);
 });
 
-test('P-09 password default nama depan@mmyy dipakai saat password kosong', async () => {
+test('P-09 password default acak (Fase 6ak): bukan pola nama@mmyy/WA dan wajib ganti', async () => {
   const created = await request('/api/v1/participants', {
     method: 'POST',
     headers: await adminHeaders(),
@@ -222,9 +222,13 @@ test('P-09 password default nama depan@mmyy dipakai saat password kosong', async
   assert.equal(created.status, 201, JSON.stringify(created.body));
   await attachQaParticipants(query, qaTryout.id, [created.body.data.participant.id]);
 
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear() % 100).padStart(2, '0');
-  const logged = await login(defaultEmail, `Budi@${mm}${yy}`);
+  const account = (await query(
+    'SELECT password_plain, must_change_password FROM siswa WHERE id = $1',
+    [created.body.data.participant.id]
+  )).rows[0];
+  assert.ok(account.password_plain, 'password awal acak harus tersimpan untuk dibagikan admin');
+  assert.doesNotMatch(account.password_plain, /^Budi@\d{4}$/);
+  assert.equal(account.must_change_password, true);
+  const logged = await login(defaultEmail, account.password_plain);
   assert.equal(logged.status, 200, JSON.stringify(logged.body));
 });

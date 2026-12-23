@@ -112,6 +112,8 @@ test('Q6AI-03 integrasi: login portal, isolasi JWT tryout, refresh, hasil mengik
   });
   assert.equal(participant.status, 201, JSON.stringify(participant.body));
   cleanup.participantId = participant.body.data.participant.id;
+  // Fase 6ak: fixture melewati gerbang ganti password pertama.
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [cleanup.participantId]);
   const identity = (await query('SELECT username FROM siswa WHERE id = $1', [cleanup.participantId])).rows[0];
   const parentIdentity = identity?.username || cleanup.email;
 

@@ -20,6 +20,50 @@
   };
 
   let refreshing = null;
+  const turnstile = { siteKey: null, token: '', widgetId: null };
+
+  function showPasswordGate() {
+    elements.loginGate.hidden = true;
+    elements.appHeader.hidden = true;
+    elements.appMain.hidden = true;
+    const gate = document.getElementById('passwordGate');
+    if (gate) gate.hidden = false;
+    document.getElementById('currentPassword')?.focus();
+  }
+
+  function renderTurnstileWidget() {
+    const container = document.getElementById('turnstileLogin');
+    if (!container || !turnstile.siteKey) return;
+    container.hidden = false;
+    const render = () => {
+      if (window.turnstile && !container.dataset.rendered) {
+        container.dataset.rendered = '1';
+        turnstile.widgetId = window.turnstile.render(container, {
+          sitekey: turnstile.siteKey,
+          callback: (token) => { turnstile.token = token; },
+          'expired-callback': () => { turnstile.token = ''; }
+        });
+      }
+    };
+    if (window.turnstile) { render(); return; }
+    let script = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.onload = render;
+      document.head.append(script);
+    } else {
+      script.addEventListener('load', render);
+    }
+  }
+
+  function resetTurnstile() {
+    turnstile.token = '';
+    if (window.turnstile?.reset && turnstile.widgetId !== null) {
+      try { window.turnstile.reset(turnstile.widgetId); } catch { /* widget sudah hilang */ }
+    }
+  }
 
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -41,6 +85,7 @@
     if (!response.ok) {
       const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
       error.status = response.status;
+      error.code = body?.error?.code ?? null;
       throw error;
     }
     return body.data;
@@ -50,6 +95,10 @@
     try {
       return await rawApi(path, options);
     } catch (error) {
+      if (error.code === 'PASSWORD_CHANGE_REQUIRED') {
+        showPasswordGate();
+        throw error;
+      }
       if (error.status !== 401 || path === '/login' || path === '/refresh') throw error;
       if (!refreshing) {
         refreshing = rawApi('/refresh', { method: 'POST' }).finally(() => { refreshing = null; });
@@ -88,6 +137,8 @@
     elements.loginError.hidden = !message;
     elements.loginError.textContent = message;
     elements.loginPassword.value = '';
+    const passwordGate = document.getElementById('passwordGate');
+    if (passwordGate) passwordGate.hidden = true;
   }
 
   function invoiceStatusBadge(status) {
@@ -251,6 +302,7 @@
     try {
       await showApp();
     } catch (error) {
+      if (error.code === 'PASSWORD_CHANGE_REQUIRED') return;
       if (error.status === 401 || error.status === 403) showLogin();
       else {
         showLogin(error.message);
@@ -268,11 +320,13 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: elements.loginUsername.value.trim(),
-          password: elements.loginPassword.value
+          password: elements.loginPassword.value,
+          cf_turnstile_token: turnstile.token || undefined
         })
       });
       await showApp();
     } catch (error) {
+      resetTurnstile();
       showLogin(error.message || 'Login gagal. Periksa username dan password.');
     } finally {
       elements.loginButton.disabled = false;
@@ -285,6 +339,58 @@
     } catch { /* sesi berakhir di sisi klien apa pun hasilnya */ }
     showLogin();
   });
+
+  document.getElementById('passwordForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorEl = document.getElementById('passwordError');
+    const button = document.getElementById('passwordButton');
+    const current = document.getElementById('currentPassword').value;
+    const next = document.getElementById('newPassword').value;
+    const confirm = document.getElementById('confirmPassword').value;
+    errorEl.hidden = true;
+    if (next.length < 8) {
+      errorEl.textContent = 'Password baru minimal 8 karakter';
+      errorEl.hidden = false;
+      return;
+    }
+    if (confirm !== next) {
+      errorEl.textContent = 'Konfirmasi password tidak cocok';
+      errorEl.hidden = false;
+      return;
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/v1/participant-account/change-password', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          current_password: current,
+          new_password: next,
+          confirm_password: confirm
+        })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error?.message ?? `HTTP ${response.status}`);
+      window.location.reload();
+    } catch (error) {
+      errorEl.textContent = error.message;
+      errorEl.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  fetch('/api/v1/public/branding/cms', { headers: { Accept: 'application/json' } })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body) => {
+      const siteKey = body?.data?.branding?.turnstile_site_key;
+      if (siteKey) {
+        turnstile.siteKey = siteKey;
+        renderTurnstileWidget();
+      }
+    })
+    .catch(() => { /* tanpa site key widget tidak tampil */ });
 
   checkSession();
 })();

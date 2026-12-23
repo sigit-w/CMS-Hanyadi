@@ -8,7 +8,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' rx='48' fill='%230f172a'/%3E%3Ctext x='150' y='188' font-family='Arial,sans-serif' font-size='120' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EBS%3C/text%3E%3C/svg%3E">
   <title>Tryout Bank Soal</title>
-  <link rel="stylesheet" href="/styles.css?v=25">
+  <link rel="stylesheet" href="/styles.css?v=26">
 </head>
 <body>
   <div id="registerGate" class="login-gate" hidden>
@@ -36,6 +36,9 @@
             <p class="muted">Username dan nomor WA orang tua di bawah akan dicocokkan dengan akun peserta didik yang terdaftar agar pendaftaran tertaut ke akun yang sudah ada.</p>
           </div>
           <label>Nomor WA <input id="regWa" required maxlength="20" placeholder="08xxxxxxxxxx"></label>
+          <input id="regWebsite" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px" value="">
+          <input id="regFormStartedAt" type="hidden" value="">
+          <div id="turnstileRegister" class="turnstile-box" hidden></div>
           <div id="regProofWrap" hidden>
             <label>Bukti Pembayaran <input id="regProof" type="file" accept="image/*,.pdf"></label>
             <p class="muted">Gambar atau PDF, maks 5 MB.</p>
@@ -76,7 +79,34 @@
           <input id="loginPassword" required type="password" autocomplete="current-password" placeholder="Password Siswa atau PIN Peserta Umum">
         </label>
         <p class="muted">Semua peserta login memakai Username. Nama dan email lama masih diterima sebagai cadangan.</p>
+        <div id="turnstileLogin" class="turnstile-box" hidden></div>
         <button type="submit" id="loginButton">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="passwordGate" class="login-gate" hidden>
+    <div class="login-shell">
+      <div class="login-brand">
+        <div class="brand-mark">BS</div>
+        <h1>Ganti Password</h1>
+        <p class="muted">Password awal wajib diganti sebelum Anda dapat mengerjakan tryout.</p>
+      </div>
+      <form id="passwordForm" class="login-card">
+        <p id="passwordError" class="alert error" hidden></p>
+        <label>
+          Password saat ini
+          <input id="currentPassword" required type="password" autocomplete="current-password">
+        </label>
+        <label>
+          Password baru (minimal 8 karakter)
+          <input id="newPassword" required type="password" minlength="8" autocomplete="new-password">
+        </label>
+        <label>
+          Konfirmasi password baru
+          <input id="confirmPassword" required type="password" minlength="8" autocomplete="new-password">
+        </label>
+        <button type="submit" id="passwordButton">Simpan &amp; Lanjutkan</button>
       </form>
     </div>
   </div>
@@ -150,7 +180,7 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=34" defer></script>
-  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=34 (Fase 6ah/TRY-28) -->
+  <script src="/app.js?v=35" defer></script>
+  <!-- Q6Y-05 marker versi aset tryout: app.js?v=24 (alias), aset aktif app.js?v=35 (Fase 6ak/TRY-29) -->
 </body>
 </html>

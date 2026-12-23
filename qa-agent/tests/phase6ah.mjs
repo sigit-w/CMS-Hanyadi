@@ -61,8 +61,8 @@ test('Q6AH-04 frontend: Atur Hasil, halaman Penilaian Esai, template WA, panel h
   assert.match(participants, /firstSessionUrl/);
   const tryoutHtml = read('tryout-agent/index.html');
   assert.match(tryoutHtml, /id="resultPanel"/);
-  assert.match(tryoutHtml, /styles\.css\?v=25/);
-  assert.match(tryoutHtml, /app\.js\?v=34/);
+  assert.match(tryoutHtml, /styles\.css\?v=26/);
+  assert.match(tryoutHtml, /app\.js\?v=35/);
   const tryoutJs = read('tryout-agent/app.js');
   assert.match(tryoutJs, /presentation\/result/);
   assert.doesNotMatch(tryoutJs, /Hasil hanya dapat dilihat/);
@@ -177,6 +177,8 @@ test('Q6AH-05 integrasi: esai pending -> dinilai -> hasil peserta (butuh QA_ADMI
   });
   assert.equal(participant.status, 201, JSON.stringify(participant.body));
   cleanup.participantId = participant.body.data.participant.id;
+  // Fase 6ak: fixture melewati gerbang ganti password pertama.
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [cleanup.participantId]);
   await query(
     `INSERT INTO tryout_session_participants (session_id, participant_id) VALUES ($1, $2)
      ON CONFLICT DO NOTHING`,

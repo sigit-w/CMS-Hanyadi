@@ -603,7 +603,7 @@ export default function TryoutParticipantsPage({ tryoutId, onBack }) {
                       <Label>Nomor WA Orang Tua</Label>
                       <Input value={umumForm.wa_orang_tua} maxLength={20} placeholder="08xxxxxxxxxx"
                         onChange={(event) => setUmumForm({ ...umumForm, wa_orang_tua: event.target.value })} />
-                      <p className="text-xs text-muted-foreground">PIN dan username dibuat dari digit nomor WA ini.</p>
+                      <p className="text-xs text-muted-foreground">Username dibuat dari nomor WA ini; PIN acak dibuat otomatis dan wajib diganti saat login pertama.</p>
                     </div>
                     <div className="flex justify-end gap-2 sm:col-span-2">
                       <Button type="button" variant="ghost" onClick={() => setAddMode(null)}>Batal</Button>

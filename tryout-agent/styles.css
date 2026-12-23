@@ -161,6 +161,7 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
 }
 .login-card h2 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
 .login-card p { margin-bottom: 18px; }
+.turnstile-box { margin: 0 0 14px; min-height: 65px; }
 .login-card label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 12px; }
 #registerInfo { margin-bottom: 20px; }
 .login-card input { display: block; width: 100%; margin-top: 6px; }

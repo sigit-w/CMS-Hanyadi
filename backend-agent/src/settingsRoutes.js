@@ -207,6 +207,7 @@ export async function getBranding(scope) {
     logo_width: value.logo_width ?? null,
     logo_height: value.logo_height ?? null,
     logo_size_px: LOGO_SIZE_PX,
+    turnstile_site_key: config.auth.turnstileSiteKey || null,
     updated_at: rows[0]?.updated_at ?? null
   };
 }

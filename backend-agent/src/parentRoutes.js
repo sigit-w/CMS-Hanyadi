@@ -6,6 +6,7 @@ import {
   verifyPassword, verifyAccessToken, signAccessToken, parseCookies, serializeCookie,
   newRefreshToken, hashToken, ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
 } from './auth.js';
+import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
 
 export const parentRouter = Router();
 
@@ -63,7 +64,7 @@ parentRouter.post('/login', asyncHandler(async (req, res) => {
   }
   const { rows } = await query(
     `SELECT id, coalesce(username, email) AS username, nama AS display_name,
-            password_hash, failed_login_count, locked_until
+            password_hash, failed_login_count, locked_until, must_change_password
        FROM siswa
       WHERE is_active = true AND jenis = 'siswa'
         AND (lower(username) = lower($1) OR lower(email) = lower($1))
@@ -75,6 +76,10 @@ parentRouter.post('/login', asyncHandler(async (req, res) => {
   if (!account) throw new ApiError('UNAUTHORIZED', 'Kredensial tidak valid', 401);
   if (account.locked_until && new Date(account.locked_until) > new Date()) {
     throw new ApiError('TOO_MANY_REQUESTS', 'Akun dikunci sementara, coba lagi nanti', 429);
+  }
+  if (isTurnstileEnabled()
+      && !await verifyTurnstile(String(req.body?.cf_turnstile_token ?? ''), req.ip)) {
+    throw new ApiError('VALIDATION_ERROR', 'Verifikasi anti-bot gagal. Muat ulang halaman dan coba lagi.');
   }
   const valid = await verifyPassword(password, account.password_hash);
   if (!valid) await registerFailedLogin(account);
@@ -100,7 +105,8 @@ parentRouter.post('/login', asyncHandler(async (req, res) => {
       user: {
         id: Number(account.id),
         username: account.username,
-        display_name: account.display_name
+        display_name: account.display_name,
+        must_change_password: Boolean(account.must_change_password)
       }
     },
     meta: nowMeta()
@@ -163,6 +169,17 @@ const requireParent = asyncHandler(async (req, res, next) => {
   if (!session || Number(session.participant_id) !== Number(payload.sub)
       || session.tryout_session_id !== null) {
     throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  }
+  const { rows: accountRows } = await query(
+    `SELECT must_change_password FROM siswa
+      WHERE id = $1 AND is_active = true AND jenis = 'siswa'`,
+    [session.participant_id]
+  );
+  if (!accountRows[0]) {
+    throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  }
+  if (accountRows[0].must_change_password) {
+    throw new ApiError('PASSWORD_CHANGE_REQUIRED', 'Password harus diganti terlebih dahulu', 403);
   }
   req.parent = { participantId: Number(session.participant_id), sessionId: session.id };
   next();

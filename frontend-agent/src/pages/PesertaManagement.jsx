@@ -274,7 +274,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
         <CardHeader>
           <CardTitle>Tambah Siswa</CardTitle>
           <CardDescription>
-            Password awal mengikuti digit nomor WA orang tua. Bisa diganti dengan password lain (min. 6 karakter).
+            Password awal dibuat acak bila dikosongkan dan wajib diganti saat login pertama. Password isian admin juga wajib diganti saat login pertama (min. 6 karakter).
           </CardDescription>
         </CardHeader>
         <CardContent>
