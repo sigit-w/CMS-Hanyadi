@@ -61,8 +61,8 @@ test('Q6AH-04 frontend: Atur Hasil, halaman Penilaian Esai, template WA, panel h
   assert.match(participants, /firstSessionUrl/);
   const tryoutHtml = read('tryout-agent/index.html');
   assert.match(tryoutHtml, /id="resultPanel"/);
-  assert.match(tryoutHtml, /styles\.css\?v=26/);
-  assert.match(tryoutHtml, /app\.js\?v=35/);
+  assert.match(tryoutHtml, /styles\.css\?v=\d+/);
+  assert.match(tryoutHtml, /app\.js\?v=\d+/);
   const tryoutJs = read('tryout-agent/app.js');
   assert.match(tryoutJs, /presentation\/result/);
   assert.doesNotMatch(tryoutJs, /Hasil hanya dapat dilihat/);

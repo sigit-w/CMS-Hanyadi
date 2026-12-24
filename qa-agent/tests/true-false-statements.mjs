@@ -96,6 +96,7 @@ before(async () => {
   assert.equal(created.status, 201, JSON.stringify(created.body));
   participantId = created.body.data.participant.id;
   await attachQaParticipants(query, sessionId, [participantId]);
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [participantId]);
 
   const firstId = await createQuestion(`QA true-false benar ${suffix}`, firstStatements);
   const secondId = await createQuestion(`QA true-false salah ${suffix}`, secondStatements);

@@ -277,7 +277,10 @@ test('Q6W-03 CRUD jenjang melalui API', async () => {
 test('Q6W-04 kredensial WA, username, dan login fallback', async () => {
   const siswaDetail = await api(`/api/v1/participants/${siswaId}/detail`);
   assert.equal(siswaDetail.status, 200);
-  assert.equal(siswaDetail.body.data.participant.password_plain, siswaPassword);
+  assert.ok(siswaDetail.body.data.participant.password_plain, 'password awal acak harus tersimpan');
+  assert.notEqual(siswaDetail.body.data.participant.password_plain, siswaPassword);
+  assert.equal(siswaDetail.body.data.participant.must_change_password, true);
+  const effectiveSiswaPassword = siswaDetail.body.data.participant.password_plain;
   assert.equal(
     siswaUsername,
     generateParticipantUsername(jenjangCode, siswaWa, new Date(siswaDetail.body.data.participant.created_at))
@@ -285,7 +288,9 @@ test('Q6W-04 kredensial WA, username, dan login fallback', async () => {
 
   const umumDetail = await api(`/api/v1/prospektus/${umumId}`);
   assert.equal(umumDetail.status, 200);
-  assert.equal(umumDetail.body.data.prospektus.pin_plain, umumPin);
+  assert.match(umumDetail.body.data.prospektus.pin_plain, /^\d{9}$/);
+  assert.notEqual(umumDetail.body.data.prospektus.pin_plain, umumPin);
+  const effectiveUmumPin = umumDetail.body.data.prospektus.pin_plain;
   assert.equal(
     umumUsername,
     generateParticipantUsername('SMA', umumWa, new Date(umumDetail.body.data.prospektus.created_at))
@@ -293,10 +298,10 @@ test('Q6W-04 kredensial WA, username, dan login fallback', async () => {
 
   const active = await activeTryoutContext(query);
   for (const [identity, password, expectedUsername, jenjang] of [
-    [siswaUsername, siswaPassword, siswaUsername, jenjangCode],
-    [siswaEmail, siswaPassword, siswaUsername, jenjangCode],
-    [umumUsername, umumPin, umumUsername, 'SMA'],
-    [umumNama, umumPin, umumUsername, 'SMA']
+    [siswaUsername, effectiveSiswaPassword, siswaUsername, jenjangCode],
+    [siswaEmail, effectiveSiswaPassword, siswaUsername, jenjangCode],
+    [umumUsername, effectiveUmumPin, umumUsername, 'SMA'],
+    [umumNama, effectiveUmumPin, umumUsername, 'SMA']
   ]) {
     const login = await participantLogin(identity, password, active.slug);
     assert.equal(login.status, 200, `${identity}: ${await login.text()}`);

@@ -184,7 +184,8 @@ function normalizeSessionDefinitions(body, name) {
     throw new ApiError('VALIDATION_ERROR', 'sessions maksimal 20 sesi');
   }
   if (body.question_ids !== undefined || body.sheet_ids !== undefined
-      || body.mapel_codes !== undefined || body.session_date !== undefined) {
+      || body.mapel_codes !== undefined || body.mapel_code !== undefined
+      || body.mapel !== undefined || body.session_date !== undefined) {
     throw new ApiError('VALIDATION_ERROR', 'Gunakan sessions[]; format tryout legacy sudah tidak didukung');
   }
   const startsAt = requireTimestamp(body.starts_at, 'starts_at');
@@ -360,14 +361,12 @@ async function loadEvent(client, eventId, responseId) {
 }
 
 async function eventIdFor(run, id) {
-  const { rows } = await run(
-    `SELECT id FROM tryout_events WHERE id = $1
-     UNION
-     SELECT event_id AS id FROM tryout_sessions WHERE id = $1
-     LIMIT 1`,
-    [id]
-  );
-  return rows[0] ? Number(rows[0].id) : null;
+  // Prioritas event: UNION tanpa ORDER BY tidak deterministik saat ID
+  // event dan ID sesi bertabrakan (keduanya urutan serial yang sama).
+  const event = await run('SELECT id FROM tryout_events WHERE id = $1', [id]);
+  if (event.rows[0]) return Number(event.rows[0].id);
+  const session = await run('SELECT event_id FROM tryout_sessions WHERE id = $1', [id]);
+  return session.rows[0] ? Number(session.rows[0].event_id) : null;
 }
 
 async function sessionIdsFor(run, id) {

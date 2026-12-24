@@ -250,9 +250,9 @@ test('J-08 stem tidak bold di bundle CMS dan CSS/JS tryout', () => {
   assert.match(stemLine, /<p className="text-sm leading-snug line-clamp-2">/);
   assert.doesNotMatch(stemLine, /font-(medium|semibold|bold)/);
 
-  const bundleName = readdirSync('/opt/bo-bimbel/frontend-agent/dist/assets')
-    .find((file) => file.endsWith('.js'));
-  const bundle = readFileSync(`/opt/bo-bimbel/frontend-agent/dist/assets/${bundleName}`, 'utf8');
+  const bundle = readdirSync('/opt/bo-bimbel/frontend-agent/dist/assets')
+    .filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`/opt/bo-bimbel/frontend-agent/dist/assets/${file}`, 'utf8')).join('\n');
   assert.match(bundle, /Halaman /);
   assert.doesNotMatch(bundle, /Siap versi/);
 

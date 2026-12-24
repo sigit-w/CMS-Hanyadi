@@ -244,7 +244,8 @@ test('PS-05 trigger integritas menolak participant_id tidak ditemukan', async ()
 });
 
 test('PS-06 marker UI kredensial dan pendaftaran tersedia di bundle', () => {
-  const bundle = readFileSync(`${DIST}/${readdirSync(DIST).find((file) => file.endsWith('.js'))}`, 'utf8');
+  const bundle = readdirSync(DIST).filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
   for (const marker of [
     'Daftarkan sebagai Siswa', 'Bergabung', 'Salin kredensial',
     '#/tryouts/peserta-umum', '/tryouts/prospektus', 'Peserta Umum'

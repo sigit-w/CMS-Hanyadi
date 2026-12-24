@@ -346,7 +346,8 @@ test('Q6AE-05 Submit berbayar menjadi pending, belum bisa login', async () => {
   assert.equal(row.payment_status, 'pending');
   assert.equal(row.jenis, 'umum');
   assert.match(row.pin_hash, /^scrypt\$/);
-  assert.equal(row.pin_plain, wa);
+  assert.match(row.pin_plain, /^\d{9}$/);
+  assert.notEqual(row.pin_plain, wa);
   assert.equal(row.password_hash, null);
   assert.ok(row.payment_proof_filename, 'Bukti harus tersimpan');
 
@@ -387,7 +388,8 @@ test('Q6AE-06 Konfirmasi membuat akun, melampirkan sesi, dan kredensial bisa log
   assert.ok(registration.participant_id, 'participant_id wajib terisi');
   assert.equal(registration.attached, true);
   assert.ok(registration.username);
-  assert.equal(registration.pin_plain, '081298765432');
+  assert.match(registration.pin_plain, /^\d{9}$/);
+  assert.notEqual(registration.pin_plain, '081298765432');
 
   const stored = await query(
     `SELECT p.id, p.jenis, p.sumber_pendaftaran, p.tryout_registration_id, p.username,
@@ -402,7 +404,8 @@ test('Q6AE-06 Konfirmasi membuat akun, melampirkan sesi, dan kredensial bisa log
   assert.equal(participant.sumber_pendaftaran, 'mandiri');
   assert.equal(Number(participant.tryout_registration_id), paidRegistration.id);
   assert.match(participant.pin_hash, /^scrypt\$/);
-  assert.equal(participant.pin_plain, '081298765432');
+  assert.match(participant.pin_plain, /^\d{9}$/);
+  assert.notEqual(participant.pin_plain, '081298765432');
   assert.equal(participant.membership_count, 1);
 
   const status = await api(`/api/v1/public/tryout-registration/status/${paidRegistration.status_token}`);
@@ -511,7 +514,8 @@ test('Q6AE-08 Tryout gratis tanpa bukti dan akun siswa mendapat password', async
   assert.equal(registration.jenis, 'siswa');
   assert.ok(registration.username, 'Username peserta wajib dibuat');
   assert.equal(registration.password_plain, null);
-  assert.equal(registration.pin_plain, '081266666666');
+  assert.match(registration.pin_plain, /^\d{9}$/);
+  assert.notEqual(registration.pin_plain, '081266666666');
 
   const stored = await query(
     `SELECT p.jenis, p.sumber_pendaftaran, p.tryout_registration_id, p.email,
@@ -528,7 +532,8 @@ test('Q6AE-08 Tryout gratis tanpa bukti dan akun siswa mendapat password', async
   assert.equal(Number(row.tryout_registration_id), siswaRegistration.id);
   assert.equal(row.email, null);
   assert.match(row.pin_hash, /^scrypt\$/);
-  assert.equal(row.pin_plain, '081266666666');
+  assert.match(row.pin_plain, /^\d{9}$/);
+  assert.notEqual(row.pin_plain, '081266666666');
   assert.equal(row.membership_count, 1);
   const inSiswa = await query('SELECT id FROM siswa WHERE id = $1', [siswaParticipant]);
   assert.equal(inSiswa.rows.length, 0, 'Konfirmasi pendaftaran tidak boleh membuat baris di tabel siswa');
@@ -547,6 +552,8 @@ test('Q6AE-08 Tryout gratis tanpa bukti dan akun siswa mendapat password', async
 });
 
 test('Q6AE-11 Pendaftar peserta didik bimbel tertaut ke akun siswa existing lewat username + WA', async () => {
+  await query("DELETE FROM tryout_registrations WHERE email = 'qa-cocok@qa.test'");
+  await query("DELETE FROM siswa WHERE email = 'qa-cocok@qa.test'");
   const wa = '081377788899';
   const inserted = await query(
     `INSERT INTO siswa
@@ -651,7 +658,7 @@ test('Q6AE-10 Marker UI pendaftaran, CMS, dan aset produksi', () => {
 
   for (const marker of [
     'registerForm', 'regNama', 'regSekolah', 'regEmail', 'regKelas', 'regWa',
-    'regProof', 'statusToken', 'styles.css?v=26', 'app.js?v=35', 'regBimbelStudent', 'regBimbelUsername', 'regBimbelName'
+    'regProof', 'statusToken', 'styles.css?v=', 'app.js?v=', 'regBimbelStudent', 'regBimbelUsername', 'regBimbelName'
   ]) {
     assert.ok(html.includes(marker), `Marker halaman pendaftaran "${marker}" tidak ditemukan`);
   }

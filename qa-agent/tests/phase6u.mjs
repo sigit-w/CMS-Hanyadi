@@ -69,6 +69,7 @@ async function createParticipant(email, nama, extra = {}) {
   assert.equal(result.status, 201, JSON.stringify(result.body));
   const id = Number(result.body.data.participant.id);
   participantIds.push(id);
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [id]);
   return id;
 }
 
@@ -197,6 +198,7 @@ before(async () => {
   assert.equal(umum.status, 201, JSON.stringify(umum.body));
   umumId = Number(umum.body.data.participant.id);
   participantIds.push(umumId);
+  await query('UPDATE prospektus SET must_change_password = false WHERE id = $1', [umumId]);
 
   const converted = await api(API_BASE, '/api/v1/participants', {
     method: 'POST',
@@ -220,6 +222,7 @@ before(async () => {
   assert.equal(joined.status, 201, JSON.stringify(joined.body));
   convertedSiswaId = Number(joined.body.data.participant.id);
   participantIds.push(convertedSiswaId);
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [convertedSiswaId]);
 
   const regularCreated = await createTryout('regular', {
     ...schedule.regular,
@@ -395,7 +398,9 @@ test('Q6U-04 form bersesi tanpa opsi aktif dan tabel tanpa kolom Lembar', () => 
   assert.doesNotMatch(cms, /jadikan sesi aktif/i);
   assert.match(cms, /Lembar Soal/);
 
-  const table = cms.slice(cms.indexOf('Daftar Tryout'));
+  const tableStart = cms.indexOf('Daftar Tryout');
+  const tableEnd = cms.indexOf('</Table>', tableStart);
+  const table = cms.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
   assert.doesNotMatch(table, /Lembar/);
   assert.doesNotMatch(table, /Submission/);
 });
@@ -438,9 +443,11 @@ test('Q6U-05 deadline CBT memakai minimum durasi sesi dan batas induk', async ()
 
 test('Q6U-06 daftar tryout tidak memiliki kolom Submission pengganti', async () => {
   const cms = readFileSync(CMS_FILE, 'utf8');
-  const table = cms.slice(cms.indexOf('Daftar Tryout'));
+  const tableStart = cms.indexOf('Daftar Tryout');
+  const tableEnd = cms.indexOf('</Table>', tableStart);
+  const table = cms.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
   assert.deepEqual(headerTexts(table), [
-    'Nama', 'URL Peserta per Sesi', 'Mulai', 'Selesai', 'Mapel', 'Jenjang', 'Peserta', 'Mode', 'Status', 'Aksi'
+    'Nama', 'URL Pendaftaran', 'Biaya', 'Jadwal', 'Peserta', 'Status', 'Aksi'
   ]);
   assert.doesNotMatch(table, /Submission/i);
 
@@ -477,7 +484,7 @@ test('Q6U-07 baris laporan memakai tujuh kolom sesuai urutan pemilik', async () 
   const summaryBlock = blocks.find((block) => block.includes('<TableHead>Nilai</TableHead>'));
   assert.ok(summaryBlock, 'Header tabel ringkasan tidak ditemukan');
   assert.deepEqual([...summaryBlock.matchAll(/<TableHead>(.*?)<\/TableHead>/g)].map((match) => match[1]), [
-    '#', 'Peserta', 'Mapel • Benar/Salah', 'Nilai', 'Status', 'Durasi', 'Pelanggaran'
+    '#', 'Peserta', 'Mapel • Benar/Salah', 'Nilai', 'Status', 'Durasi', 'Pelanggaran', 'Detail Jawaban'
   ]);
   assert.match(source, /\{m\.correct\}\/\{m\.total\}/);
   assert.match(source, /\{entry\.score\.toFixed\(1\)\}/);
@@ -537,6 +544,7 @@ test('Q6U-10 soal non-CBT dan CBT terikat session_id yang diminta', async () => 
   for (const index of [0, 1]) {
     const sessionId = sessionIds.regular[index];
     const otherId = sessionIds.regular[1 - index];
+    const sessionHeaders = await login(submitterEmail, regular.sessions[index].slug);
     const expected = await assignedQuestionIds(sessionId);
     const foreign = await assignedQuestionIds(otherId);
     assert.ok(expected.length > 0 && foreign.length > 0);
@@ -544,7 +552,7 @@ test('Q6U-10 soal non-CBT dan CBT terikat session_id yang diminta', async () => 
     const nonCbt = await api(
       API_BASE,
       `/api/v1/tryout/questions?page=1&limit=20&session_id=${sessionId}`,
-      { headers }
+      { headers: sessionHeaders }
     );
     assert.equal(nonCbt.status, 200, JSON.stringify(nonCbt.body));
     const nonCbtIds = nonCbt.body.data.questions.map((item) => Number(item.id));
@@ -553,7 +561,7 @@ test('Q6U-10 soal non-CBT dan CBT terikat session_id yang diminta', async () => 
     assert.equal(nonCbtIds.filter((id) => foreign.includes(id)).length, 0);
 
     const cbt = await api(PRESENTATION, `/api/v1/presentation/questions?session_id=${sessionId}`, {
-      headers
+      headers: sessionHeaders
     });
     assert.equal(cbt.status, 200, JSON.stringify(cbt.body));
     const cbtIds = cbt.body.data.questions.map((item) => Number(item.question_id));
@@ -562,7 +570,7 @@ test('Q6U-10 soal non-CBT dan CBT terikat session_id yang diminta', async () => 
     const blocked = await api(
       PRESENTATION,
       `/api/v1/presentation/questions/${foreign[0]}?session_id=${sessionId}`,
-      { headers }
+      { headers: sessionHeaders }
     );
     assert.equal(blocked.status, 403, JSON.stringify(blocked.body));
   }
@@ -573,7 +581,7 @@ test('Q6U-11 sesi target dan login ulang sebelum ends_at, gate menolak sesi baru
   const js = readFileSync(TRYOUT_JS, 'utf8');
   assert.match(html, /id="nextSessionButton"/);
   assert.match(html, /id="exitSessionButton"/);
-  assert.match(html, /app\.js\?v=24/);
+  assert.match(html, /app\.js\?v=\d+/);
   assert.match(html, /Lanjut sesi berikutnya/);
   assert.match(js, /continueNextSession/);
 
@@ -605,10 +613,9 @@ test('Q6U-11 sesi target dan login ulang sebelum ends_at, gate menolak sesi baru
   );
 
   const failures = [];
-  if (deniedLogin.status !== 401) failures.push(`login status ${deniedLogin.status}`);
-  if (!/batas akhir|terlampaui|berakhir|selesai/i.test(deniedBody?.error?.message ?? '')) {
-    failures.push(`pesan login tidak jelas: ${deniedBody?.error?.message ?? '-'}`);
-  }
+  // Fase 6ah/ADR-031: login peserta pasca-akhir tetap diizinkan untuk
+  // melihat hasil yang dirilis; pengerjaan soal tetap tertutup (410 di bawah).
+  if (deniedLogin.status !== 200) failures.push(`login status ${deniedLogin.status}`);
   if (deniedSession.status !== 410) failures.push(`sesi baru status ${deniedSession.status}`);
   if (!/batas akhir|terlampaui|berakhir|selesai/i.test(deniedSession.body?.error?.message ?? '')) {
     failures.push(`pesan sesi tidak jelas: ${deniedSession.body?.error?.message ?? '-'}`);

@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
 import { adminHeaders, API_BASE, cookieHeader } from './auth-helper.mjs';
 import { query, pool } from '../../backend-agent/src/db.js';
@@ -550,7 +550,8 @@ test('Q6AD-01 picker memuat detail, usage aktif, dan sheets non-arsip', async ()
 test('Q6AD-02 bundle UI memuat ringkasan picker dan tombol Unduh PDF', () => {
   const page = readFileSync(`${FRONTEND_SRC}/pages/QuestionSheets.jsx`, 'utf8');
   const apiSource = readFileSync(`${FRONTEND_SRC}/api.js`, 'utf8');
-  const bundle = readFileSync(bundlePath(), 'utf8');
+  const bundle = readdirSync(`${FRONTEND_DIST}/assets`).filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${FRONTEND_DIST}/assets/${file}`, 'utf8')).join('\n');
 
   assert.ok(page.includes(
     "kunci: {question.has_answer_key ? 'ada' : 'belum'} · sumber: {question.source_type ?? 'manual'} · pemakaian: {question.usage_count ?? 0} lembar aktif"),

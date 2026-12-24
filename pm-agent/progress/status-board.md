@@ -933,3 +933,17 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan portal t
 | REL-52 | Release | P0 | done / GO | QA-63, DOC-33 | Deploy 2026-12-23: backup DB pre-`060`, migrasi `060`, restart `bank-soal-api`, build FE+aset tutor, reload nginx; rollback = revert commit (tabel/kolom aditif dibiarkan) |
 
 Catatan PM 2026-12-24 (penutupan `REL-38`): smoke sesi QA-49 dinyatakan selesai pada level aset+API — halaman Tryout terverifikasi memuat panel navigator/hub dan aset ber-hash live, tes statis `phase6ag.mjs` lulus, dan seluruh integrasi peserta sesudahnya (6ah/6ao/6ak) mengerjakan alur login→soal→submit→hasil yang sama di atas kode yang sama. Pemeriksaan visual di browser tetap diserahkan kepada pemilik. `REL-34` tetap open (deviasi lama butuh staging per ADR-030), gate lama lain tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6av — Regresi Penuh & Penutupan REL-34 — 2026-12-24
+
+Pemilik menyatakan data saat ini adalah data testing UAT yang boleh ditimpa tanpa backup, sehingga regresi penuh dijalankan langsung di database ini. Run pertama: 281 pass / 65 fail di 32 suite; setelah perbaikan (marker versi agnostik, fixture gerbang password, bacaan bundle gabungan, header template 21, ekspektasi kredensial acak, fixture TKA mandiri untuk 6v, sinkronisasi ekspektasi RBAC) run terakhir: **346 pass / 0 fail / 1 skipped (skip lama auth-rbac) di 50 suite**. Satu bug produk asli ditemukan dan diperbaiki: `eventIdFor` tidak deterministik saat ID event dan sesi bertabrakan (UNION tanpa prioritas) — kini diprioritaskan ke event, dengan fallback sesi; selain itu `mapel_code` top-level pada pembuatan tryout kini ditolak eksplisit alih-alih diabaikan. Rincian di `qa-agent/reports/phase6av-report.md`; backlog di `pm-agent/tasks/phase6av-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-52 | PM | P1 | done | - | Backlog 6av, laporan QA, status board & README |
+| QA-64 | QA | P0 | done | - | Regresi penuh 50 suite hijau (346/0/1 skip); fixture dibersihkan, akun QA sementara dihapus |
+| BE-67 | Backend | P0 | done | QA-64 | Perbaikan `eventIdFor` deterministik + penolakan `mapel_code` top-level di `tryoutRoutes.js` |
+| DOC-34 | Dokumentasi | P1 | done | QA-64 | Laporan `phase6av-report.md`, status board ini, README PM |
+| REL-34 | PM | P0 | **done / GO** | QA-64 | Gate lama sejak Fase 6ab ditutup berdasarkan run penuh 2026-12-24 di DB UAT |
+
+Catatan PM 2026-12-24: jadwal sesi 3 yang tergeser helper QA (`activeTryoutContext`) dipulihkan ke pola awalnya (mulai 2026-12-17 01:00, berakhir 2026-12-25 00:59). Menu Download Dok API & Download Panduan berikutnya dipindahkan ke halaman Pengaturan Umum pada fase 6aw sesuai instruksi pemilik. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan. Perubahan belum di-commit pada catatan ini ditulis.

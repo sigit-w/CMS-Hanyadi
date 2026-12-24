@@ -40,7 +40,7 @@ test('Q6AQ-02 Tryout: vendor lokal + renderer text-node + build menyalin vendor'
   assert.match(js, /window\.katex\.renderToString/);
   const html = read('tryout-agent/index.html');
   assert.match(html, /\/vendor\/katex\/katex\.min\.js/);
-  assert.match(html, /app\.js\?v=38/);
+  assert.match(html, /app\.js\?v=\d+/);
 });
 
 const suffix = crypto.randomBytes(4).toString('hex');

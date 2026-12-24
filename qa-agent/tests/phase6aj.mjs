@@ -17,14 +17,14 @@ test('Q6AJ-01 backend topik: migrasi, validasi, insert/select, update CASE, impo
   assert.match(validate, /topic: normalizeTopic\(body\.topic \?\? body\.topik\)/);
   assert.match(validate, /result\.topic = normalizeTopic/);
   const questions = read('backend-agent/src/questions.js');
-  assert.match(questions, /status, topic\)/);
+  assert.match(questions, /status, topic, stimulus\)/);
   assert.match(questions, /q\.topic/);
   const routes = read('backend-agent/src/routes.js');
   assert.match(routes, /topic = CASE WHEN \$9::boolean THEN \$10 ELSE topic END/);
   const importer = read('backend-agent/src/importer.js');
   assert.match(importer, /row\.topik \?\? row\.topic/);
   const csv = read('frontend-agent/public/templates/template-soal.csv');
-  assert.match(csv.split('\n')[0], /,topik$/);
+  assert.match(csv.split('\n')[0], /,topik,stimulus$/);
 });
 
 test('Q6AJ-02 endpoint analitik: agregat dinilai, daya beda, detail pengecoh', () => {

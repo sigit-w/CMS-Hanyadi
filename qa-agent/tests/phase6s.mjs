@@ -63,7 +63,14 @@ async function createParticipant(payload) {
     body: JSON.stringify(payload)
   });
   assert.equal(result.status, 201, JSON.stringify(result.body));
-  return result.body.data.participant;
+  const participant = result.body.data.participant;
+  await query(
+    participant.jenis === 'umum'
+      ? 'UPDATE prospektus SET must_change_password = false WHERE id = $1'
+      : 'UPDATE siswa SET must_change_password = false WHERE id = $1',
+    [participant.id]
+  );
+  return participant;
 }
 
 before(async () => {
@@ -267,7 +274,7 @@ test('QS-06 marker UI Fase 6s tersedia di source dan bundle produksi', () => {
   assert.match(readFileSync(TRYOUT_HTML, 'utf8'), /app\.js\?v=\d+/);
 
   const assets = readdirSync(DIST).filter((file) => file.endsWith('.js'));
-  const bundle = readFileSync(`${DIST}/${assets[0]}`, 'utf8');
+  const bundle = assets.map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
   for (const marker of ['https://tryout.hanyadi.web.id', 'URL Pendaftaran', 'Salin']) {
     assert.ok(bundle.includes(marker), `Marker bundle ${marker} tidak ditemukan`);
   }

@@ -175,6 +175,7 @@ before(async () => {
   sessionId = created.body.data.session.id;
   sessionIds.push(sessionId);
   await attachQaParticipants(query, sessionId, [participantId]);
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [participantId]);
   await query(
     `INSERT INTO tryout_session_questions (session_id, question_id, position)
      SELECT $1, item, ordinal - 1 FROM unnest($2::bigint[]) WITH ORDINALITY AS t(item, ordinal)`,

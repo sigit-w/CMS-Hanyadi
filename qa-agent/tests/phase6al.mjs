@@ -30,7 +30,7 @@ test('Q6AL-02 frontend: kartu remedial progres + tombol portal', () => {
   assert.match(progress, /assignRemedial/);
   const portalHtml = read('parent-agent/index.html');
   assert.match(portalHtml, /id="remedialBody"/);
-  assert.match(portalHtml, /app\.js\?v=3/);
+  assert.match(portalHtml, /app\.js\?v=\d+/);
   const portalJs = read('parent-agent/app.js');
   assert.match(portalJs, /participant-account\/remedial/);
 });

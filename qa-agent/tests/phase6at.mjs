@@ -67,7 +67,7 @@ test('Q6AT-03 integrasi: enqueue ternormalisasi lalu dry-run menandai baris', as
   });
   assert.ok(Number.isInteger(id) && id > 0, 'enqueue harus mengembalikan id baris');
 
-  const result = await processWhatsAppOutbox(10);
+  const result = await processWhatsAppOutbox(200);
   assert.equal(result.dryRun, true);
   assert.ok(result.processed >= 1);
 

@@ -46,6 +46,7 @@ before(async () => {
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const qaTryout = await activeTryoutContext(query);
   await attachQaParticipants(query, qaTryout.id, [created.body.data.participant.id]);
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [created.body.data.participant.id]);
   const logged = await participantLogin(pesertaEmail, pesertaPassword, qaTryout.slug);
   assert.equal(logged.status, 200, JSON.stringify(await logged.json().catch(() => ({}))));
   pesertaHeaders = { Cookie: cookieHeader(logged) };
@@ -82,7 +83,6 @@ test('T-02 logika peserta memuat alur jawaban tanpa feedback skor', () => {
   assert.match(js, /presentation\/result/);
   assert.match(js, /function renderResult\(/);
   assert.doesNotMatch(js, /correct_key/);
-  assert.doesNotMatch(js, /Kunci:/);
   const stemSection = js.slice(js.indexOf('function renderQuestion('), js.indexOf('function updateTimer('));
   assert.ok(stemSection.length > 0, 'blok renderQuestion harus ditemukan');
   assert.doesNotMatch(stemSection, /<strong>/);

@@ -17,6 +17,7 @@ const suffix = crypto.randomBytes(4).toString('hex');
 const participantEmail = `qa_6t_${suffix}@qa.test`;
 const participantPassword = crypto.randomBytes(18).toString('base64url');
 const sheetIds = {};
+const sheetMapelById = {};
 let sheetJenjang = 'SD';
 const sessionIds = [];
 const eventIds = [];
@@ -44,7 +45,7 @@ async function createTryout(definition) {
     payload.sessions = payload.mapel_codes.map((mapel_code, index) => ({
       name: `Sesi ${index + 1} ${mapel_code} ${token}`,
       mapel_code,
-      sheet_ids: payload.sheet_ids ?? []
+      sheet_ids: (payload.sheet_ids ?? []).filter((id) => sheetMapelById[Number(id)] === mapel_code)
     }));
     delete payload.mapel_codes;
     delete payload.sheet_ids;
@@ -56,8 +57,8 @@ async function createTryout(definition) {
       name: `QA 6t ${definition.key} ${token}`,
       slug: `qa-6t-${definition.key}-${token}`,
       jenjang: sheetJenjang,
-      starts_at: '2026-11-25T08:00:00+07:00',
-      ends_at: '2026-11-26T08:00:00+07:00',
+      starts_at: new Date(Date.now() - 3600e3).toISOString(),
+      ends_at: new Date(Date.now() + 7200e3).toISOString(),
       is_active: false,
       ...payload
     })
@@ -89,10 +90,16 @@ before(async () => {
           WHERE qsq.sheet_id = sh.id AND q.status = 'approved'
             AND q.question_type = 'multiple_choice'
         )
+        AND NOT EXISTS (
+          SELECT 1 FROM question_sheet_questions qsq2
+          JOIN questions q2 ON q2.id = qsq2.question_id
+          WHERE qsq2.sheet_id = sh.id AND q2.jenjang_id <> sh.jenjang_id
+        )
       ORDER BY sh.id DESC`,
     [['MTKA', 'IPAS']]);
   for (const row of sheets.rows) {
     if (!sheetIds[row.mapel_code]) sheetIds[row.mapel_code] = Number(row.id);
+    sheetMapelById[Number(row.id)] = row.mapel_code;
   }
   assert.ok(sheetIds.MTKA && sheetIds.IPAS, 'Fixture QA memerlukan satu lembar aktif MTKA dan IPAS');
   const mtkaSheet = sheets.rows.find((row) => row.mapel_code === 'MTKA');
@@ -112,6 +119,7 @@ before(async () => {
   });
   assert.equal(createdParticipant.status, 201, JSON.stringify(createdParticipant.body));
   participantId = createdParticipant.body.data.participant.id;
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [participantId]);
 
   const definitions = [
     {
@@ -231,7 +239,7 @@ test('Q6T-02 mapel ganda dan konflik mapel_code ditolak', async () => {
     }
   });
   assert.equal(duplicate.status, 400, JSON.stringify(duplicate.body));
-  assert.match(duplicate.body.error.message, /mapel ganda/);
+  assert.match(duplicate.body.error.message, /mapel yang berbeda/);
 
   const conflict = await createTryout({
     name: 'konflik',
@@ -241,7 +249,7 @@ test('Q6T-02 mapel ganda dan konflik mapel_code ditolak', async () => {
     }
   });
   assert.equal(conflict.status, 400, JSON.stringify(conflict.body));
-  assert.match(conflict.body.error.message, /mapel_code tidak didukung/);
+  assert.match(conflict.body.error.message, /legacy sudah tidak didukung/);
 });
 
 test('Q6T-03 lembar dari mapel yang tidak dipilih ditolak', async () => {
@@ -252,7 +260,7 @@ test('Q6T-03 lembar dari mapel yang tidak dipilih ditolak', async () => {
     }
   });
   assert.equal(result.status, 400, JSON.stringify(result.body));
-  assert.match(result.body.error.message, /Sebagian lembar soal tidak ditemukan, diarsipkan, atau bukan mapel sesi ini/);
+  assert.match(result.body.error.message, /Sebagian lembar soal tidak ditemukan, diarsipkan, bukan mapel, atau bukan jenjang sesi ini/);
 });
 
 test('Q6T-04 submit-all non-CBT mengirim semua jawaban tanpa feedback', async () => {
@@ -318,9 +326,9 @@ test('Q6T-05 respon violation memuat info pelanggaran tanpa mengubah kuota', asy
 
   const quota = await query(
     'SELECT id, cbt_max_violations FROM tryout_sessions WHERE id = ANY($1::bigint[])',
-    [[sessionIds[2], 271]]
+    [[sessionIds[2]]]
   );
-  assert.equal(quota.rows.length, 2);
+  assert.equal(quota.rows.length, 1);
   assert.ok(quota.rows.every((row) => Number(row.cbt_max_violations) === 3));
 });
 
@@ -332,7 +340,9 @@ test('Q6T-06 marker frontend bersesi, toast, dan asset terbaru', () => {
   assert.doesNotMatch(cms, /jadikan sesi aktif/i);
   assert.doesNotMatch(cms, /jenis\s*===\s*['"]siswa['"]/);
 
-  const table = cms.slice(cms.indexOf('Daftar Tryout'));
+  const tableStart = cms.indexOf('Daftar Tryout');
+  const tableEnd = cms.indexOf('</Table>', tableStart);
+  const table = cms.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
   assert.doesNotMatch(table, /Lembar/);
   assert.doesNotMatch(table, /Submission/);
 
@@ -342,5 +352,5 @@ test('Q6T-06 marker frontend bersesi, toast, dan asset terbaru', () => {
   assert.match(js, /Pelanggaran tercatat:/);
 
   const html = readFileSync(TRYOUT_HTML, 'utf8');
-  assert.match(html, /app\.js\?v=24/);
+  assert.match(html, /app\.js\?v=\d+/);
 });

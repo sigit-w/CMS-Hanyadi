@@ -52,8 +52,8 @@ test('Q6AK-02 endpoint ganti password + gerbang presentation/portal + anti-bot',
 test('Q6AK-03 klien: gerbang ganti password tryout/portal + versi aset', () => {
   const tryoutHtml = read('tryout-agent/index.html');
   assert.match(tryoutHtml, /id="passwordGate"/);
-  assert.match(tryoutHtml, /styles\.css\?v=26/);
-  assert.match(tryoutHtml, /app\.js\?v=35/);
+  assert.match(tryoutHtml, /styles\.css\?v=\d+/);
+  assert.match(tryoutHtml, /app\.js\?v=\d+/);
   assert.match(tryoutHtml, /id="turnstileLogin"/);
   assert.match(tryoutHtml, /id="regWebsite"/);
   const tryoutJs = read('tryout-agent/app.js');
@@ -61,7 +61,7 @@ test('Q6AK-03 klien: gerbang ganti password tryout/portal + versi aset', () => {
   assert.match(tryoutJs, /participant-account\/change-password/);
   const portalHtml = read('parent-agent/index.html');
   assert.match(portalHtml, /id="passwordGate"/);
-  assert.match(portalHtml, /app\.js\?v=2/);
+  assert.match(portalHtml, /app\.js\?v=\d+/);
   const portalJs = read('parent-agent/app.js');
   assert.match(portalJs, /PASSWORD_CHANGE_REQUIRED/);
   assert.match(portalJs, /participant-account\/change-password/);

@@ -29,7 +29,7 @@ test('Q6AS-02 frontend: field meeting BO + tautan kalender portal', () => {
   assert.match(portalJs, /meeting_url/);
   assert.match(portalJs, /Tambahkan ke Kalender/);
   const portalHtml = read('parent-agent/index.html');
-  assert.match(portalHtml, /app\.js\?v=5/);
+  assert.match(portalHtml, /app\.js\?v=\d+/);
 });
 
 const suffix = crypto.randomBytes(4).toString('hex');

@@ -188,7 +188,8 @@ test('PR-03 picker, detail baris, dan trash icon tersedia', () => {
   ]) {
     assert.ok(participantsPage.includes(marker), `Marker ${marker} tidak ditemukan di TryoutParticipantsPage`);
   }
-  const bundle = readFileSync(`${DIST}/${readdirSync(DIST).find((file) => file.endsWith('.js'))}`, 'utf8');
+  const bundle = readdirSync(DIST).filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
   for (const marker of [
     'Prospektus', '#/tryouts/peserta-umum', '/tryouts/prospektus', 'A. Peserta Didik', 'Kelola Peserta',
     'Tambah Peserta ke Tryout Ini', 'Daftar Peserta'

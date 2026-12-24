@@ -8,6 +8,7 @@ import { query } from '../../backend-agent/src/db.js';
 
 const REPORT_FILE = '/opt/bo-bimbel/frontend-agent/src/pages/TryoutReport.jsx';
 const createdSessionIds = [];
+const seededParticipantIds = [];
 let tkaEvent;
 const FORBIDDEN_MARKERS = [
   'Buat Sesi Tryout',
@@ -107,12 +108,99 @@ function findRow(sheet, predicate) {
   return found;
 }
 
+async function seedTkaFixture() {
+  const questions = await query(
+    `SELECT q.id, q.jenjang_id, m.id AS mapel_id, m.code AS mapel_code
+       FROM questions q
+       JOIN mapels m ON m.id = q.mapel_id
+      WHERE q.status = 'approved' AND m.code IN ('MTKA', 'IPAS')
+      ORDER BY m.code, q.id`
+  );
+  const byMapel = {};
+  for (const row of questions.rows) {
+    (byMapel[row.mapel_code] ||= []).push(row);
+  }
+  assert.ok(byMapel.MTKA?.length >= 2 && byMapel.IPAS?.length >= 1, 'Bank soal QA memerlukan soal MTKA/IPAS untuk fixture TKA');
+  const token = crypto.randomBytes(4).toString('hex');
+  const jenjangId = byMapel.MTKA[0].jenjang_id;
+  const event = await query(
+    `INSERT INTO tryout_events (name, slug, jenjang_id, starts_at, ends_at, fee_amount)
+     VALUES ($1, $2, $3, now() - interval '1 day', now() + interval '2 days', 0) RETURNING id`,
+    [`QA TKA 6v ${token}`, `qa6v-tka-${token}`, jenjangId]
+  );
+  const eventId = event.rows[0].id;
+  const participants = [];
+  for (const label of ['A', 'B']) {
+    const inserted = await query(
+      `INSERT INTO siswa (nama, jenis, email, password_hash, sekolah, kelas, jenjang_id, is_active)
+       VALUES ($1, 'siswa', $2, 'qa-seed-not-loginable', 'SMA QA TKA', 12, $3, true) RETURNING id`,
+      [`QA TKA Peserta ${label} ${token}`, `qa6v_${token}_${label.toLowerCase()}@qa.test`, jenjangId]
+    );
+    participants.push(Number(inserted.rows[0].id));
+    seededParticipantIds.push(Number(inserted.rows[0].id));
+  }
+  const sessionIds = {};
+  for (const code of ['MTKA', 'IPAS']) {
+    const session = await query(
+      `INSERT INTO tryout_sessions
+         (name, slug, session_date, start_at, end_at, is_active, event_id, mapel_id, result_visibility)
+       VALUES ($1, $2, CURRENT_DATE, now() - interval '1 hour', now() + interval '2 hours', true, $3, $4, 'score')
+       RETURNING id`,
+      [`QA TKA Sesi ${code} ${token}`, `qa6v-tka-${token}-${code.toLowerCase()}`, eventId, byMapel[code][0].mapel_id]
+    );
+    const sessionId = session.rows[0].id;
+    sessionIds[code] = Number(sessionId);
+    createdSessionIds.push(Number(sessionId));
+    await query(
+      `INSERT INTO tryout_session_mapels (session_id, mapel_id) VALUES ($1, $2)
+       ON CONFLICT DO NOTHING`,
+      [sessionId, byMapel[code][0].mapel_id]
+    );
+    const chosen = byMapel[code].slice(0, 2);
+    for (let index = 0; index < chosen.length; index += 1) {
+      await query(
+        `INSERT INTO tryout_session_questions (session_id, question_id, position) VALUES ($1, $2, $3)`,
+        [sessionId, chosen[index].id, index]
+      );
+    }
+    for (const participantId of participants) {
+      await query(
+        `INSERT INTO tryout_session_participants (session_id, participant_id) VALUES ($1, $2)
+         ON CONFLICT DO NOTHING`,
+        [sessionId, participantId]
+      );
+    }
+    const answers = code === 'MTKA'
+      ? [[participants[0], chosen[0].id, 'B', true], [participants[0], chosen[1].id, 'A', false],
+         [participants[1], chosen[0].id, 'B', true], [participants[1], chosen[1].id, 'B', true]]
+      : [[participants[0], chosen[0].id, 'B', true], [participants[1], chosen[0].id, 'A', false]];
+    for (const [participantId, questionId, answer, isCorrect] of answers) {
+      await query(
+        `INSERT INTO tryout_submissions (participant_id, question_id, session_id, version, answer, is_correct)
+         VALUES ($1, $2, $3, 'v1', $4, $5)`,
+        [participantId, questionId, sessionId, answer, isCorrect]
+      );
+    }
+  }
+  return { id: Number(eventId), name: `QA TKA 6v ${token}` };
+}
+
 async function loadTkaEvent() {
   if (tkaEvent) return tkaEvent;
   const { rows } = await query(
-    `SELECT id, name FROM tryout_events WHERE name ILIKE '%TKA%' ORDER BY id DESC LIMIT 1`
+    `SELECT e.id, e.name FROM tryout_events e
+      WHERE e.name ILIKE '%TKA%'
+        AND EXISTS (
+          SELECT 1 FROM tryout_session_participants sp
+          JOIN tryout_sessions s ON s.id = sp.session_id
+          WHERE s.event_id = e.id
+        )
+      ORDER BY e.id DESC LIMIT 1`
   );
-  assert.ok(rows[0], 'Fixture QA memerlukan event tryout dengan nama TKA');
+  if (!rows[0]) {
+    tkaEvent = await seedTkaFixture();
+    return tkaEvent;
+  }
   tkaEvent = { id: Number(rows[0].id), name: String(rows[0].name) };
   return tkaEvent;
 }
@@ -149,6 +237,10 @@ after(async () => {
   await query("DELETE FROM tryout_attempts WHERE seed = 'qa6v'");
   if (createdSessionIds.length) {
     await query('DELETE FROM tryout_sessions WHERE id = ANY($1::bigint[])', [createdSessionIds]);
+  }
+  if (seededParticipantIds.length) {
+    await query('DELETE FROM tryout_submissions WHERE participant_id = ANY($1::bigint[])', [seededParticipantIds]);
+    await query('DELETE FROM siswa WHERE id = ANY($1::bigint[])', [seededParticipantIds]);
   }
 });
 

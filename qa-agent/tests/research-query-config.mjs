@@ -76,7 +76,8 @@ test('QC-01 migrasi 036, kontrak, router, dan halaman CMS terpasang', () => {
   assert.match(openapi, /\/api\/v1\/research-query-config:/);
   assert.match(openapi, /ResearchQueryConfigWrite:/);
   assert.match(backend, /researchQueryConfigRouter/);
-  assert.match(app, /research_queries\.manage/);
+  assert.match(app, /research_queries\.read/);
+  assert.match(readFileSync(`${ROOT}/backend-agent/src/researchQueryConfigRoutes.js`, 'utf8'), /research_queries\.manage/);
   assert.match(app, /research-query-config/);
 });
 
@@ -162,6 +163,7 @@ test('QC-05 RBAC: research_agent hanya read, admin read + manage', async () => {
   assert.deepEqual(rows.map((row) => `${row.role}:${row.permission}`), [
     'admin:research_queries.manage',
     'admin:research_queries.read',
+    'admin:research_queries.update',
     'research_agent:research_queries.read'
   ]);
 });

@@ -147,8 +147,8 @@ test('P5-10 id soal presentation bukan angka ditolak 400', async () => {
 });
 
 test('P5-11 aset CMS memakai pagination, bukan virtual scroll/versi', () => {
-  const js = readdirSync(DIST).find((file) => file.endsWith('.js'));
-  const bundle = readFileSync(`${DIST}/${js}`, 'utf8');
+  const bundle = readdirSync(DIST).filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
   assert.match(bundle, /Halaman /);
   assert.match(bundle, /Prev/);
   assert.match(bundle, /Next/);
@@ -171,8 +171,8 @@ test('P5-12 penulisan varian lama tidak tersedia', async () => {
 });
 
 test('P5-14 halaman/menu CMS tetap terpisah', () => {
-  const js = readdirSync(DIST).find((file) => file.endsWith('.js'));
-  const bundle = readFileSync(`${DIST}/${js}`, 'utf8');
+  const bundle = readdirSync(DIST).filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
   for (const marker of [
     'Buat Soal',
     'Buat User',

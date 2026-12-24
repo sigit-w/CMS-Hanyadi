@@ -50,11 +50,11 @@ test('Q6AA-01 form soal dan filter daftar soal memakai jenjang', () => {
   ], 'endpoint questions');
 });
 
-test('Q6AA-02 template CSV/XLSX memuat 19 header dengan jenjang setelah mapel', async () => {
+test('Q6AA-02 template CSV/XLSX memuat 21 header dengan jenjang setelah mapel', async () => {
   const csv = read('frontend-agent/public/templates/template-soal.csv');
   const lines = csv.trim().split(/\r?\n/);
   const headers = lines[0].replace(/^\uFEFF/, '').split(',');
-  assert.equal(headers.length, 19);
+  assert.equal(headers.length, 21);
   assert.equal(headers[0], 'stem');
   assert.equal(headers[1], 'mapel');
   assert.equal(headers[2], 'jenjang');
@@ -63,7 +63,7 @@ test('Q6AA-02 template CSV/XLSX memuat 19 header dengan jenjang setelah mapel', 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(`${ROOT}/frontend-agent/public/templates/template-soal.xlsx`);
   const sheet = workbook.worksheets[0];
-  const excelHeaders = Array.from({ length: 19 }, (_, index) => sheet.getRow(1).getCell(index + 1).value);
+  const excelHeaders = Array.from({ length: headers.length }, (_, index) => sheet.getRow(1).getCell(index + 1).value);
   assert.deepEqual(excelHeaders, headers);
   assert.deepEqual([2, 3, 4, 5, 6].map((row) => sheet.getRow(row).getCell(3).value), ['SD', 'SMP', 'SMA', 'SD', 'SD']);
 

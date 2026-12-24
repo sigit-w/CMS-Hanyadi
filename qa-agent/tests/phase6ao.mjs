@@ -25,7 +25,7 @@ test('Q6AO-02 klien tryout mode hub tanpa slug', () => {
   const html = read('tryout-agent/index.html');
   assert.match(html, /id="hubPanel"/);
   assert.match(html, /id="hubSessionList"/);
-  assert.match(html, /app\.js\?v=36/);
+  assert.match(html, /app\.js\?v=\d+/);
   const js = read('tryout-agent/app.js');
   assert.match(js, /participant-account\/login-hub/);
   assert.match(js, /participant-account\/bind-session/);

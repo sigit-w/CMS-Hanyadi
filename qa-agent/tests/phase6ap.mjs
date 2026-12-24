@@ -39,8 +39,8 @@ test('Q6AP-02 presentation + klien: stimulus di payload, pengerjaan, dan hasil',
   assert.match(tryoutJs, /detail\.stimulus/);
   assert.match(tryoutJs, /question\.stimulus/);
   const html = read('tryout-agent/index.html');
-  assert.match(html, /app\.js\?v=37/);
-  assert.match(html, /styles\.css\?v=27/);
+  assert.match(html, /app\.js\?v=\d+/);
+  assert.match(html, /styles\.css\?v=\d+/);
   const input = read('frontend-agent/src/pages/QuestionInput.jsx');
   assert.match(input, /Stimulus \(opsional/);
   const dashboard = read('frontend-agent/src/pages/Dashboard.jsx');

@@ -86,6 +86,7 @@ async function createParticipant(email, name) {
     })
   });
   assert.equal(response.status, 201, JSON.stringify(response.body));
+  await query('UPDATE siswa SET must_change_password = false WHERE id = $1', [response.body.data.participant.id]);
   return response.body.data.participant.id;
 }
 

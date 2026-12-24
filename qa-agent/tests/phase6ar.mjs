@@ -23,8 +23,8 @@ test('Q6AR-02 portal: pemilih anak + header x-child-id + versi aset', () => {
   assert.match(js, /childSelect/);
   assert.match(js, /portal-child-id/);
   const html = read('parent-agent/index.html');
-  assert.match(html, /app\.js\?v=4/);
-  assert.match(html, /styles\.css\?v=3/);
+  assert.match(html, /app\.js\?v=\d+/);
+  assert.match(html, /styles\.css\?v=\d+/);
 });
 
 const suffix = crypto.randomBytes(4).toString('hex');

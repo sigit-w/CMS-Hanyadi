@@ -3138,6 +3138,23 @@ paths:
           description: Sesi portal tidak valid
         '403':
           description: Bukan sesi portal orang tua
+  /api/v1/bimbel/reports/student-attendance:
+    get:
+      summary: Rekap kehadiran siswa per sesi (Fase 6an)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: siswa_id
+        in: query
+        required: true
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Ringkasan kehadiran + rincian per program + sesi terakhir
+        '403':
+          description: Memerlukan bimbel_schedule.read/manage
+        '404':
+          description: Siswa tidak ditemukan
   /api/v1/bimbel/tutors:
     get:
       summary: Daftar pengajar/tutor

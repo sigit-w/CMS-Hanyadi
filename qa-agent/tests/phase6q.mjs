@@ -244,7 +244,8 @@ test('QP-05 peserta prospek ditolak dan bundle produksi bersih', async () => {
   }
 
   const files = readdirSync(DIST);
-  const js = readFileSync(`${DIST}/${files.find((file) => file.endsWith('.js'))}`, 'utf8');
+  const js = files.filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
   for (const marker of ['Kelola Peserta', 'Tambah Peserta ke Tryout Ini', 'A. Peserta Didik', 'B. Peserta Umum', 'Pilih siswa dari data Kelola Siswa']) {
     assert.ok(js.includes(marker), `Marker bundle ${marker} tidak ditemukan`);
   }

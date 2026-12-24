@@ -413,9 +413,9 @@ test('Q6Z-07 label dan rute Peserta Umum menggantikan Peserta Tryout', () => {
   assert.ok(participantsPage.includes('A. Peserta Didik'));
   assert.ok(participantsPage.includes('B. Peserta Umum'));
 
-  const bundleName = readdirSync(DIST).find((file) => file.endsWith('.js'));
-  assert.ok(bundleName, 'bundle frontend harus tersedia');
-  const bundle = readFileSync(`${DIST}/${bundleName}`, 'utf8');
+  const bundle = readdirSync(DIST).filter((file) => file.endsWith('.js'))
+    .map((file) => readFileSync(`${DIST}/${file}`, 'utf8')).join('\n');
+  assert.ok(bundle.length > 0, 'bundle frontend harus tersedia');
   assert.ok(bundle.includes('Peserta Umum'));
   assert.ok(bundle.includes('Tambah Peserta ke Tryout Ini'));
   assert.ok(!bundle.includes('Peserta Tryout'));
