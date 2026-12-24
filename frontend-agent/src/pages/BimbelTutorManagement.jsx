@@ -11,7 +11,7 @@ import { Field, FEE_MODES, currency, useBimbelData } from '../hooks/useBimbelDat
 import { Pagination } from '@/components/ui/pagination';
 import { usePagination } from '../hooks/usePagination.js';
 
-const EMPTY_TUTOR = { name: '', email: '', phone: '', notes: '', is_active: true, fee_mode: 'flat_monthly', fee_amount: '0', per_session_rate: '0' };
+const EMPTY_TUTOR = { name: '', email: '', phone: '', notes: '', is_active: true, fee_mode: 'flat_monthly', fee_amount: '0', per_session_rate: '0', username: '', password: '' };
 
 export default function BimbelTutorManagement({ tab = 'list', onTabChange = () => {} }) {
   const { tutors, saving, error, notice, run } = useBimbelData();
@@ -30,6 +30,8 @@ export default function BimbelTutorManagement({ tab = 'list', onTabChange = () =
         <Field label="Fee bulanan (flat_monthly)"><Input type="number" min="0" value={tutorForm.fee_amount} onChange={(e) => setTutorForm({ ...tutorForm, fee_amount: e.target.value })} /></Field>
         <Field label="Rate per sesi"><Input type="number" min="0" value={tutorForm.per_session_rate} onChange={(e) => setTutorForm({ ...tutorForm, per_session_rate: e.target.value })} /></Field>
         <Field label="Catatan"><Input value={tutorForm.notes} onChange={(e) => setTutorForm({ ...tutorForm, notes: e.target.value })} /></Field>
+        <Field label="Username portal (opsional)"><Input value={tutorForm.username ?? ''} placeholder="cth: siti.mtk" onChange={(e) => setTutorForm({ ...tutorForm, username: e.target.value })} /></Field>
+        <Field label="Password portal (min. 8)"><Input type="password" value={tutorForm.password ?? ''} autocomplete="new-password" onChange={(e) => setTutorForm({ ...tutorForm, password: e.target.value })} /></Field>
         <div className="flex items-end"><Button disabled={saving || !tutorForm.name.trim()} onClick={() => run(() => createBimbelTutor({
           ...tutorForm, fee_amount: Number(tutorForm.fee_amount || 0), per_session_rate: Number(tutorForm.per_session_rate || 0)
         }).then(() => setTutorForm(EMPTY_TUTOR)), 'Tutor ditambahkan')}>Tambah Tutor</Button></div>
@@ -43,7 +45,7 @@ export default function BimbelTutorManagement({ tab = 'list', onTabChange = () =
       <Table><TableHeader><TableRow><TableHead>Nama</TableHead><TableHead>Kontak</TableHead><TableHead>Fee</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>{pagedRows.map((t) => <TableRow key={t.id}>
           <TableCell>{t.name}</TableCell>
-          <TableCell className="text-xs text-muted-foreground">{[t.email, t.phone].filter(Boolean).join(' · ')}</TableCell>
+          <TableCell className="text-xs text-muted-foreground">{[t.email, t.phone, t.username ? `@${t.username}` : null].filter(Boolean).join(' · ')}</TableCell>
           <TableCell className="text-xs">{t.fee_mode} · {currency.format(Number(t.fee_amount ?? 0))} / sesi {currency.format(Number(t.per_session_rate ?? 0))}</TableCell>
           <TableCell><Badge variant={t.is_active ? 'default' : 'secondary'}>{t.is_active ? 'aktif' : 'nonaktif'}</Badge></TableCell>
           <TableCell className="space-x-1">

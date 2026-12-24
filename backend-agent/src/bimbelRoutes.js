@@ -7,6 +7,7 @@ import { parseId, requireCalendarDate } from './validate.js';
 import { getBillingModel } from './services/billingModel.js';
 import { logAudit } from './audit.js';
 import { enqueueWhatsApp } from './waNotify.js';
+import { hashPassword } from './auth.js';
 
 export const bimbelRouter = Router();
 
@@ -140,12 +141,41 @@ function tutorPayload(body) {
   };
 }
 
+function tutorCredentialInput(body, { required = false } = {}) {
+  const hasUsername = body?.username !== undefined;
+  const username = hasUsername ? String(body.username ?? '').trim().toLowerCase() : null;
+  if (hasUsername && username && !/^[a-z0-9_.-]{3,64}$/.test(username)) {
+    throw new ApiError('VALIDATION_ERROR', 'username tutor harus 3-64 karakter huruf/angka/titik/underscore/dash');
+  }
+  const rawPassword = typeof body?.password === 'string' ? body.password : '';
+  if (required && username && !rawPassword) {
+    throw new ApiError('VALIDATION_ERROR', 'password wajib diisi bila username diisi');
+  }
+  if (rawPassword && rawPassword.length < 8) {
+    throw new ApiError('VALIDATION_ERROR', 'password minimal 8 karakter');
+  }
+  return { hasUsername, username: username || null, password: rawPassword || null };
+}
+
+async function assertTutorUsernameUnique(username, excludeId = null) {
+  if (!username) return;
+  const { rows } = await query(
+    'SELECT id FROM tutors WHERE lower(username) = $1 AND ($2::bigint IS NULL OR id <> $2)',
+    [username, excludeId]
+  );
+  if (rows[0]) throw new ApiError('CONFLICT', 'Username tutor sudah digunakan', 409);
+}
+
 bimbelRouter.post('/bimbel/tutors', createTutors, asyncHandler(async (req, res) => {
   const p = tutorPayload(req.body ?? {});
+  const cred = tutorCredentialInput(req.body ?? {}, { required: true });
+  await assertTutorUsernameUnique(cred.username);
+  const passwordHash = cred.password ? await hashPassword(cred.password) : null;
   const { rows } = await query(
-    `INSERT INTO tutors (name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate]
+    `INSERT INTO tutors (name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, username, password_hash, must_change_password)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate,
+     cred.username, passwordHash, Boolean(passwordHash)]
   );
   res.status(201).json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
 }));
@@ -153,10 +183,17 @@ bimbelRouter.post('/bimbel/tutors', createTutors, asyncHandler(async (req, res) 
 bimbelRouter.put('/bimbel/tutors/:id', updateTutors, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const p = tutorPayload(req.body ?? {});
+  const cred = tutorCredentialInput(req.body ?? {});
+  await assertTutorUsernameUnique(cred.username, id);
+  const passwordHash = cred.password ? await hashPassword(cred.password) : null;
   const { rows } = await query(
-    `UPDATE tutors SET name=$2, email=$3, phone=$4, notes=$5, is_active=$6, fee_mode=$7, fee_amount=$8, per_session_rate=$9
+    `UPDATE tutors SET name=$2, email=$3, phone=$4, notes=$5, is_active=$6, fee_mode=$7, fee_amount=$8, per_session_rate=$9,
+       username = CASE WHEN $10::boolean THEN $11 ELSE username END,
+       password_hash = CASE WHEN $12::boolean THEN $13 ELSE password_hash END,
+       must_change_password = CASE WHEN $12::boolean THEN true ELSE must_change_password END
      WHERE id=$1 RETURNING *`,
-    [id, p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate]
+    [id, p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate,
+     cred.hasUsername, cred.username, Boolean(passwordHash), passwordHash]
   );
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
   res.json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });

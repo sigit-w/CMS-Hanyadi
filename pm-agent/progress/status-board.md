@@ -916,3 +916,20 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini membangun infrastruktu
 | REL-51 | Release | P0 | done / GO | QA-62, DOC-32 | Deploy 2026-12-23: backup DB pre-`059`, migrasi `059`, restart `bank-soal-api`, build FE; rollback = revert commit (tabel aditif dibiarkan). **Pengiriman nyata menunggu env provider dari pemilik.** |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6au — Portal Tutor (AUD-16 lanjutan) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan portal tutor: kredensial opsional pada tabel `tutors` (migrasi `060`, tanpa menyentuh constraint sesi CMS/peserta) dengan tabel sesi terpisah `tutor_sessions`, JWT tutor berklaim `tutor.portal`, gerbang wajib ganti password yang sama seperti peserta, dan portal statis read-only di `tutor.hanyadi.web.id` (jadwal mengajar + payout sendiri). Keputusan di `ADR-044`; backlog di `pm-agent/tasks/phase6au-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-51 | PM | P1 | done | - | ADR-044, backlog 6au, status board & README |
+| BE-70 | Backend | P0 | done | PM-51 | Migrasi `060` setelah backup `/tmp/opencode/bank_soal_db-pre060-20261224.dump`; router `tutorRoutes.js`; kredensial pada create/update tutor BO |
+| FE-67 | Frontend | P0 | done | BE-70 | `tutor-agent/` statis (login, gerbang ganti password, jadwal, payout) + build ber-hash |
+| FE-68 | Frontend | P0 | done | BE-70 | Field username/password portal pada form Tutor BO |
+| INF-10 | Infra | P0 | done | FE-67 | Vhost `tutor.hanyadi.web.id` + reload; DNS publik terverifikasi resolve & 200 (wildcard Cloudflare) |
+| QA-63 | QA | P0 | done | BE-70, FE-67 | `phase6au.mjs` 3/3 termasuk integrasi (login tutor, wajib ganti menutup jadwal/payout, jadwal & payout fixture hanya milik sendiri) dengan admin QA sementara lalu dibersihkan |
+| DOC-33 | Dokumentasi | P1 | done | QA-63 | OpenAPI 150 path, README backend/db/tutor-agent, ADR-044, status board |
+| REL-52 | Release | P0 | done / GO | QA-63, DOC-33 | Deploy 2026-12-23: backup DB pre-`060`, migrasi `060`, restart `bank-soal-api`, build FE+aset tutor, reload nginx; rollback = revert commit (tabel/kolom aditif dibiarkan) |
+
+Catatan PM 2026-12-24 (penutupan `REL-38`): smoke sesi QA-49 dinyatakan selesai pada level aset+API — halaman Tryout terverifikasi memuat panel navigator/hub dan aset ber-hash live, tes statis `phase6ag.mjs` lulus, dan seluruh integrasi peserta sesudahnya (6ah/6ao/6ak) mengerjakan alur login→soal→submit→hasil yang sama di atas kode yang sama. Pemeriksaan visual di browser tetap diserahkan kepada pemilik. `REL-34` tetap open (deviasi lama butuh staging per ADR-030), gate lama lain tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

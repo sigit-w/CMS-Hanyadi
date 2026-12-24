@@ -1,0 +1,289 @@
+import { Router } from 'express';
+import { config } from './config.js';
+import { query } from './db.js';
+import { ApiError, asyncHandler } from './errors.js';
+import {
+  hashPassword, verifyPassword, verifyAccessToken, signAccessToken, parseCookies,
+  serializeCookie, newRefreshToken, hashToken
+} from './auth.js';
+import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
+
+export const tutorRouter = Router();
+
+const nowMeta = () => ({ ts: new Date().toISOString() });
+
+function setTutorCookies(res, accessToken, refreshToken) {
+  res.append('Set-Cookie', serializeCookie('access_token', accessToken, {
+    maxAge: config.auth.accessTtlSeconds
+  }));
+  res.append('Set-Cookie', serializeCookie('refresh_token', refreshToken, {
+    maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
+  }));
+}
+
+function clearTutorCookies(res) {
+  res.append('Set-Cookie', serializeCookie('access_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie('refresh_token', '', { clear: true }));
+}
+
+function tutorAccessToken(tutorId, sessionId) {
+  return signAccessToken({
+    sub: tutorId,
+    sid: sessionId,
+    roles: ['tutor'],
+    permissions: ['tutor.portal'],
+    account_type: 'tutor'
+  });
+}
+
+async function assertTutorPasswordChanged(tutorId) {
+  const { rows } = await query('SELECT must_change_password FROM tutors WHERE id = $1', [tutorId]);
+  if (rows[0]?.must_change_password) {
+    throw new ApiError('PASSWORD_CHANGE_REQUIRED', 'Password harus diganti terlebih dahulu', 403);
+  }
+}
+
+const requireTutor = asyncHandler(async (req, res, next) => {
+  const payload = verifyAccessToken(parseCookies(req.get('cookie')).access_token || '');
+  if (!payload?.sub || !payload?.sid) {
+    throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  }
+  if (payload.account_type !== 'tutor'
+      || !Array.isArray(payload.permissions)
+      || !payload.permissions.includes('tutor.portal')) {
+    throw new ApiError('FORBIDDEN', 'Akses portal tutor memerlukan login tutor', 403);
+  }
+  const { rows } = await query(
+    `SELECT ts.id, ts.tutor_id, t.must_change_password
+       FROM tutor_sessions ts
+       JOIN tutors t ON t.id = ts.tutor_id AND t.is_active = true
+      WHERE ts.id = $1 AND ts.revoked_at IS NULL AND ts.expires_at > now()`,
+    [payload.sid]
+  );
+  const session = rows[0];
+  if (!session || Number(session.tutor_id) !== Number(payload.sub)) {
+    throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  }
+  req.tutor = {
+    tutorId: Number(session.tutor_id),
+    sessionId: session.id,
+    mustChangePassword: Boolean(session.must_change_password)
+  };
+  next();
+});
+
+tutorRouter.post('/login', asyncHandler(async (req, res) => {
+  const identity = String(req.body?.username ?? '').trim();
+  const password = String(req.body?.password ?? '');
+  if (!identity || !password) {
+    throw new ApiError('VALIDATION_ERROR', 'Username dan password wajib diisi');
+  }
+  const { rows } = await query(
+    `SELECT id, name, username, password_hash, must_change_password, failed_login_count, locked_until
+       FROM tutors
+      WHERE is_active = true AND username IS NOT NULL AND password_hash IS NOT NULL
+        AND lower(username) = lower($1)
+      LIMIT 1`,
+    [identity]
+  );
+  const tutor = rows[0];
+  if (!tutor) throw new ApiError('UNAUTHORIZED', 'Kredensial tidak valid', 401);
+  if (tutor.locked_until && new Date(tutor.locked_until) > new Date()) {
+    throw new ApiError('TOO_MANY_REQUESTS', 'Akun dikunci sementara, coba lagi nanti', 429);
+  }
+  if (isTurnstileEnabled()
+      && !await verifyTurnstile(String(req.body?.cf_turnstile_token ?? ''), req.ip)) {
+    throw new ApiError('VALIDATION_ERROR', 'Verifikasi anti-bot gagal. Muat ulang halaman dan coba lagi.');
+  }
+  const valid = await verifyPassword(password, tutor.password_hash);
+  if (!valid) {
+    const updated = await query(
+      `UPDATE tutors SET
+         failed_login_count = failed_login_count + 1,
+         locked_until = CASE
+           WHEN failed_login_count + 1 >= $2
+           THEN now() + make_interval(mins => $3) ELSE locked_until END
+       WHERE id = $1
+       RETURNING failed_login_count`,
+      [tutor.id, config.auth.maxFailedLogin, config.auth.lockMinutes]
+    );
+    const attempts = updated.rows[0].failed_login_count;
+    throw new ApiError('UNAUTHORIZED',
+      attempts >= config.auth.maxFailedLogin
+        ? 'Akun dikunci sementara karena terlalu banyak percobaan'
+        : 'Kredensial tidak valid', 401);
+  }
+  await query(
+    `UPDATE tutors SET failed_login_count = 0, locked_until = NULL WHERE id = $1`,
+    [tutor.id]
+  );
+  const refreshToken = newRefreshToken();
+  const inserted = await query(
+    `INSERT INTO tutor_sessions (tutor_id, refresh_hash, expires_at, last_used_at)
+     VALUES ($1, $2, now() + make_interval(days => $3), now())
+     RETURNING id`,
+    [tutor.id, hashToken(refreshToken), config.auth.refreshTtlDays]
+  );
+  const sessionId = inserted.rows[0].id;
+  setTutorCookies(res, tutorAccessToken(tutor.id, sessionId), refreshToken);
+  res.json({
+    ok: true,
+    data: {
+      user: {
+        id: Number(tutor.id),
+        username: tutor.username,
+        display_name: tutor.name,
+        must_change_password: Boolean(tutor.must_change_password)
+      }
+    },
+    meta: nowMeta()
+  });
+}));
+
+tutorRouter.post('/refresh', asyncHandler(async (req, res) => {
+  const refreshToken = parseCookies(req.get('cookie')).refresh_token;
+  if (!refreshToken) throw new ApiError('UNAUTHORIZED', 'Refresh token tidak ditemukan', 401);
+  const { rows } = await query(
+    `SELECT ts.id, ts.tutor_id
+       FROM tutor_sessions ts
+       JOIN tutors t ON t.id = ts.tutor_id AND t.is_active = true
+      WHERE ts.refresh_hash = $1 AND ts.revoked_at IS NULL AND ts.expires_at > now()`,
+    [hashToken(refreshToken)]
+  );
+  const session = rows[0];
+  if (!session) throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
+  const nextRefresh = newRefreshToken();
+  await query(
+    'UPDATE tutor_sessions SET refresh_hash = $2, last_used_at = now() WHERE id = $1 AND revoked_at IS NULL',
+    [session.id, nextRefresh]
+  );
+  setTutorCookies(res, tutorAccessToken(session.tutor_id, session.id), nextRefresh);
+  res.json({ ok: true, data: { tutor_id: Number(session.tutor_id) }, meta: nowMeta() });
+}));
+
+tutorRouter.post('/logout', asyncHandler(async (req, res) => {
+  const refreshToken = parseCookies(req.get('cookie')).refresh_token;
+  if (refreshToken) {
+    await query(
+      'UPDATE tutor_sessions SET revoked_at = now() WHERE refresh_hash = $1 AND revoked_at IS NULL',
+      [hashToken(refreshToken)]
+    );
+  }
+  clearTutorCookies(res);
+  res.json({ ok: true, data: { logged_out: true }, meta: nowMeta() });
+}));
+
+tutorRouter.post('/change-password', requireTutor, asyncHandler(async (req, res) => {
+  const currentPassword = String(req.body?.current_password ?? '');
+  const newPassword = String(req.body?.new_password ?? '');
+  const confirmPassword = req.body?.confirm_password;
+  if (!currentPassword || !newPassword) {
+    throw new ApiError('VALIDATION_ERROR', 'Password saat ini dan password baru wajib diisi');
+  }
+  if (newPassword.length < 8) {
+    throw new ApiError('VALIDATION_ERROR', 'Password baru minimal 8 karakter');
+  }
+  if (confirmPassword !== undefined && String(confirmPassword) !== newPassword) {
+    throw new ApiError('VALIDATION_ERROR', 'Konfirmasi password tidak cocok');
+  }
+  if (newPassword === currentPassword) {
+    throw new ApiError('VALIDATION_ERROR', 'Password baru harus berbeda dari password saat ini');
+  }
+  const { rows } = await query(
+    'SELECT password_hash FROM tutors WHERE id = $1 AND is_active = true',
+    [req.tutor.tutorId]
+  );
+  if (!rows[0] || !await verifyPassword(currentPassword, rows[0].password_hash)) {
+    throw new ApiError('UNAUTHORIZED', 'Password saat ini tidak tepat', 401);
+  }
+  const newHash = await hashPassword(newPassword);
+  await query(
+    `UPDATE tutors
+        SET password_hash = $2, must_change_password = false,
+            failed_login_count = 0, locked_until = NULL, updated_at = now()
+      WHERE id = $1`,
+    [req.tutor.tutorId, newHash]
+  );
+  res.json({ ok: true, data: { changed: true, must_change_password: false }, meta: nowMeta() });
+}));
+
+tutorRouter.get('/me', requireTutor, asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT id, name, username, email, phone, fee_mode, fee_amount, per_session_rate,
+            must_change_password, is_active
+       FROM tutors WHERE id = $1`,
+    [req.tutor.tutorId]
+  );
+  if (!rows[0]) throw new ApiError('UNAUTHORIZED', 'Akun tutor tidak aktif', 401);
+  res.json({
+    ok: true,
+    data: {
+      tutor: { ...rows[0], id: Number(rows[0].id), must_change_password: Boolean(rows[0].must_change_password) }
+    },
+    meta: nowMeta()
+  });
+}));
+
+tutorRouter.get('/schedules', requireTutor, asyncHandler(async (req, res) => {
+  await assertTutorPasswordChanged(req.tutor.tutorId);
+  const { rows } = await query(
+    `SELECT s.id, s.session_date::text AS session_date,
+            s.start_time::text AS start_time, s.end_time::text AS end_time,
+            s.status, s.meeting_url, p.name AS program_name, r.name AS room_name,
+            (SELECT count(*)::int FROM bimbel_session_students ss WHERE ss.session_id = s.id) AS student_count,
+            a.status AS attendance_status
+       FROM bimbel_sessions s
+       JOIN program_belajar p ON p.id = s.program_id
+       JOIN rooms r ON r.id = s.room_id
+       LEFT JOIN bimbel_attendance a
+         ON a.session_id = s.id AND a.kind = 'tutor'
+      WHERE s.tutor_id = $1
+        AND ((s.session_date >= CURRENT_DATE AND s.session_date < CURRENT_DATE + INTERVAL '30 days'
+              AND s.status IN ('scheduled', 'rescheduled'))
+             OR (s.session_date < CURRENT_DATE AND s.session_date >= CURRENT_DATE - INTERVAL '90 days'))
+      ORDER BY s.session_date, s.start_time, s.id
+      LIMIT 40`,
+    [req.tutor.tutorId]
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  const mapped = rows.map((row) => ({ ...row, id: Number(row.id) }));
+  res.json({
+    ok: true,
+    data: {
+      upcoming: mapped.filter((row) => row.session_date >= today).slice(0, 20),
+      recent: mapped.filter((row) => row.session_date < today).slice(-10).reverse()
+    },
+    meta: nowMeta()
+  });
+}));
+
+tutorRouter.get('/payouts', requireTutor, asyncHandler(async (req, res) => {
+  await assertTutorPasswordChanged(req.tutor.tutorId);
+  const { rows } = await query(
+    `SELECT po.id, po.period_month::text AS period_month, po.fee_mode, po.amount,
+            po.performed_sessions, po.status,
+            COALESCE(paid.total, 0) AS paid_total,
+            GREATEST(po.amount - COALESCE(paid.total, 0), 0) AS remaining,
+            po.created_at, po.updated_at
+       FROM tutor_payouts po
+       LEFT JOIN (
+         SELECT payout_id, SUM(amount) AS total FROM tutor_payout_payments GROUP BY payout_id
+       ) paid ON paid.payout_id = po.id
+      WHERE po.tutor_id = $1
+      ORDER BY po.period_month DESC, po.id DESC
+      LIMIT 24`,
+    [req.tutor.tutorId]
+  );
+  const payouts = rows.map((row) => ({ ...row, id: Number(row.id) }));
+  res.json({
+    ok: true,
+    data: {
+      payouts,
+      summary: {
+        total_paid: payouts.reduce((sum, row) => sum + Number(row.paid_total ?? 0), 0),
+        outstanding: payouts.reduce((sum, row) => sum + Number(row.remaining ?? 0), 0)
+      }
+    },
+    meta: nowMeta()
+  });
+}));

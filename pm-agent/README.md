@@ -120,6 +120,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6ar-backlog.md` | Backlog Fase 6ar: wali multi-anak di portal/AUD-16 lanjutan (ADR-041) |
 | `tasks/phase6as-backlog.md` | Backlog Fase 6as: meeting URL & feed iCal/AUD-20 lite (ADR-042, migrasi 058) |
 | `tasks/phase6at-backlog.md` | Backlog Fase 6at: outbox WhatsApp/AUD-10 lanjutan (ADR-043, migrasi 059) |
+| `tasks/phase6au-backlog.md` | Backlog Fase 6au: portal tutor/AUD-16 lanjutan (ADR-044, migrasi 060) |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -169,6 +170,8 @@ Fase 6ar dikerjakan dan ter-deploy 2026-12-23 (AUD-16 lanjutan): portal orang tu
 Fase 6as dikerjakan dan ter-deploy 2026-12-23 (AUD-20 lite): `meeting_url` per sesi bimbel (form manual BO + duplikasi + portal) dan feed iCal langganan bertoken HMAC untuk kalender keluarga, tanpa kredensial Google. QA-61 lulus termasuk integrasi ICS; `REL-50` GO. Sinkronisasi Google dua arah tetap menunggu kredensial OAuth pemilik.
 
 Fase 6at dikerjakan dan ter-deploy 2026-12-23 (AUD-10 lanjutan): outbox WhatsApp (`notification_outbox`, migrasi `059`) dengan sender generik — dry-run sampai env `WA_API_BASE_URL`/`WA_API_TOKEN` diisi pemilik — pemicu konfirmasi registrasi & generate tagihan, endpoint daftar/proses, dan halaman Antrean WhatsApp. QA-62 lulus termasuk integrasi dry-run; `REL-51` GO untuk infrastruktur (pengiriman nyata menunggu kredensial provider).
+
+Fase 6au dikerjakan dan ter-deploy 2026-12-23 (AUD-16 lanjutan): akun login tutor opsional (migrasi `060`, sesi `tutor_sessions` terpisah) dengan portal tutor read-only di `tutor.hanyadi.web.id` — jadwal mengajar dan payout sendiri, gerbang wajib ganti password sama seperti peserta. QA-63 lulus termasuk integrasi; `REL-52` GO dan DNS publik portal tutor terverifikasi. Sekalian `REL-38` dinyatakan selesai pada level aset+API (smoke sesi QA-49, lihat status board 6au).
 
 ## Ritme Kerja
 

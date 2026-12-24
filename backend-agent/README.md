@@ -281,3 +281,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Tabel `notification_outbox` (migrasi `059`) + `waNotify.js`: `enqueueWhatsApp` (normalisasi nomor ke format `62…`) dan `processWhatsAppOutbox` (POST `{to, body}` Bearer ke `${WA_API_BASE_URL}/messages`). Tanpa env `WA_API_BASE_URL`/`WA_API_TOKEN`, proses menandai baris `dry_run` dan tidak ada pesan terkirim — isi kedua env di service backend untuk mengaktifkan provider apa pun yang kompatibel kontrak itu.
 - Pemicu: konfirmasi registrasi tryout untuk akun baru (pesan kredensial) dan generate tagihan bulanan (pengingat). Endpoint `GET /notifications/outbox` + `POST /notifications/process` (guard `reports.read`) dan halaman Antrean WhatsApp di BO.
+
+## Fase 6au (2026-12-23) — Portal Tutor
+
+- Kredensial tutor opsional pada tabel `tutors` (`username` unik, `password_hash`, `must_change_password`, lockout; migrasi `060`) diatur dari form Tutor BO; sesi memakai tabel terpisah `tutor_sessions` dengan JWT `account_type='tutor'`.
+- Router `/api/v1/tutor`: `POST /login`, `/refresh`, `/logout`, `/change-password`, `GET /me`, `GET /schedules`, `GET /payouts` — hanya data tutor pemilik sesi; data jadwal/payout tertutup gerbang wajib ganti password. Frontend statis di `tutor-agent/` (`tutor.hanyadi.web.id`, DNS oleh pemilik).

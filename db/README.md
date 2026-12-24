@@ -443,3 +443,4 @@ Semua perubahan wajib diperbarui di file ini, dicatat di `pm-agent/decisions/` (
 - Migrasi `057` (Fase 6ap/ADR-039) menambah `questions.stimulus TEXT` opsional untuk stimulus bersama kelompok soal; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre057-20261223.dump`.
 - Migrasi `058` (Fase 6as/ADR-042) menambah `bimbel_sessions.meeting_url TEXT` untuk tautan kelas online per sesi; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre058-20261224.dump`.
 - Migrasi `059` (Fase 6at/ADR-043) membuat tabel `notification_outbox` untuk antrean pesan WhatsApp (pola outbox, status queued/sent/failed/dry_run); backup pra-migrasi `/tmp/opencode/bank_soal_db-pre059-20261224.dump`.
+- Migrasi `060` (Fase 6au/ADR-044) menambah kredensial login pada `tutors` (username unik case-insensitive, password_hash, must_change_password, penghitung gagal login) dan tabel `tutor_sessions`; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre060-20261224.dump`.

@@ -2957,6 +2957,77 @@ paths:
           description: Hasil proses (processed/sent/failed/dryRun)
         '403':
           description: Memerlukan reports.read
+  /api/v1/tutor/login:
+    post:
+      summary: Login portal tutor dengan username/password tutor (Fase 6au)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                cf_turnstile_token: {type: string}
+      responses:
+        '200':
+          description: Sesi tutor diterbitkan; user.must_change_password menandakan gerbang ganti password
+        '401':
+          description: Kredensial tidak valid
+  /api/v1/tutor/me:
+    get:
+      summary: Profil tutor yang sedang login
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Profil tutor + fee
+        '401':
+          description: Sesi tutor tidak valid
+  /api/v1/tutor/schedules:
+    get:
+      summary: Jadwal mengajar tutor (mendatang + terakhir)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: upcoming + recent untuk tutor pemilik sesi
+        '403':
+          description: PASSWORD_CHANGE_REQUIRED bila password wajib diganti
+  /api/v1/tutor/payouts:
+    get:
+      summary: Riwayat payout tutor pemilik sesi
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar payout + ringkasan terbayar/sisa
+        '403':
+          description: PASSWORD_CHANGE_REQUIRED bila password wajib diganti
+  /api/v1/tutor/change-password:
+    post:
+      summary: Ganti password tutor (wajib pada login pertama)
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string}
+                new_password: {type: string, minLength: 8}
+                confirm_password: {type: string}
+      responses:
+        '200':
+          description: Password diganti dan must_change_password menjadi false
+        '401':
+          description: Password saat ini tidak tepat atau sesi tidak valid
   /api/v1/participant-account/change-password:
     post:
       summary: Ganti password peserta (wajib pada login pertama, Fase 6ak)

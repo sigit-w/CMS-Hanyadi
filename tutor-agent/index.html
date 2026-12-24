@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Portal Tutor Hanyadi — jadwal mengajar dan rekap payout pengajar.">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' rx='48' fill='%230f172a'/%3E%3Ctext x='150' y='188' font-family='Arial,sans-serif' font-size='120' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EPT%3C/text%3E%3C/svg%3E">
+  <title>Portal Tutor — Hanyadi</title>
+  <link rel="stylesheet" href="/styles.css?v=1">
+</head>
+<body>
+  <div id="loginGate" class="login-gate">
+    <div class="login-shell">
+      <div class="login-brand">
+        <div class="brand-mark">PT</div>
+        <h1>Portal Tutor</h1>
+        <p class="muted">Lihat jadwal mengajar dan rekap payout Anda.</p>
+      </div>
+      <form id="loginForm" class="login-card">
+        <h2>Login Tutor</h2>
+        <p class="muted">Gunakan username dan password yang diberikan administrator bimbel.</p>
+        <p id="loginError" class="alert error" hidden></p>
+        <label>
+          Username
+          <input id="loginUsername" required type="text" autocomplete="username">
+        </label>
+        <label>
+          Password
+          <input id="loginPassword" required type="password" autocomplete="current-password">
+        </label>
+        <div id="turnstileLogin" class="turnstile-box" hidden></div>
+        <button type="submit" id="loginButton">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="passwordGate" class="login-gate" hidden>
+    <div class="login-shell">
+      <div class="login-brand">
+        <div class="brand-mark">PT</div>
+        <h1>Ganti Password</h1>
+        <p class="muted">Password awal wajib diganti sebelum portal dapat digunakan.</p>
+      </div>
+      <form id="passwordForm" class="login-card">
+        <p id="passwordError" class="alert error" hidden></p>
+        <label>
+          Password saat ini
+          <input id="currentPassword" required type="password" autocomplete="current-password">
+        </label>
+        <label>
+          Password baru (minimal 8 karakter)
+          <input id="newPassword" required type="password" minlength="8" autocomplete="new-password">
+        </label>
+        <label>
+          Konfirmasi password baru
+          <input id="confirmPassword" required type="password" minlength="8" autocomplete="new-password">
+        </label>
+        <button type="submit" id="passwordButton">Simpan &amp; Lanjutkan</button>
+      </form>
+    </div>
+  </div>
+
+  <header id="appHeader" class="topbar" hidden>
+    <div class="brand">
+      <div class="brand-mark">PT</div>
+      <div>
+        <h1>Portal Tutor</h1>
+        <p id="tutorLabel">Memuat…</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="logoutButton" type="button" class="small">Keluar</button>
+    </div>
+  </header>
+
+  <main id="appMain" class="layout" hidden>
+    <section class="panel">
+      <div class="panel-header"><h2>Profil &amp; Fee</h2></div>
+      <div class="panel-body" id="profileBody">Memuat profil…</div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><h2>Jadwal Mengajar</h2></div>
+      <div class="panel-body" id="scheduleBody">Memuat jadwal…</div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><h2>Payout</h2></div>
+      <div class="panel-body" id="payoutBody">Memuat payout…</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js?v=1" defer></script>
+</body>
+</html>
