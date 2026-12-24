@@ -2923,6 +2923,40 @@ paths:
           description: Dokumen text/calendar (90 hari ke depan)
         '403':
           description: Token tidak valid
+  /api/v1/notifications/outbox:
+    get:
+      summary: Daftar antrean pesan WhatsApp (Fase 6at)
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: status
+        in: query
+        schema: {type: string, enum: ['', queued, sent, failed, dry_run]}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+      responses:
+        '200':
+          description: Daftar pesan antrean terbaru
+        '403':
+          description: Memerlukan reports.read
+  /api/v1/notifications/process:
+    post:
+      summary: Proses antrean WhatsApp (dry-run bila env provider kosong)
+      security:
+      - cookieAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit: {type: integer, minimum: 1, maximum: 200}
+      responses:
+        '200':
+          description: Hasil proses (processed/sent/failed/dryRun)
+        '403':
+          description: Memerlukan reports.read
   /api/v1/participant-account/change-password:
     post:
       summary: Ganti password peserta (wajib pada login pertama, Fase 6ak)

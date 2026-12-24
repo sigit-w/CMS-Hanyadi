@@ -37,5 +37,9 @@ export const config = {
     lockMinutes: Number(process.env.AUTH_LOCK_MINUTES || 15),
     turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || '',
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || ''
+  },
+  wa: {
+    apiBaseUrl: process.env.WA_API_BASE_URL || '',
+    apiToken: process.env.WA_API_TOKEN || ''
   }
 };

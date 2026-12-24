@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { generateParticipantUsername } from './identity.js';
 import { logAudit } from './audit.js';
+import { enqueueWhatsApp } from './waNotify.js';
 import { parseId, requireJenjangCode, requireMapelCode, requireMapelCodes } from './validate.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { generateTryoutSlug } from './auth.js';
@@ -696,12 +697,16 @@ tryoutRouter.get('/tryouts/:id/registrations', readTryouts, asyncHandler(async (
 tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', updateTryouts, asyncHandler(async (req, res) => {
   const tryoutId = parseId(req.params.id);
   const registrationId = parseId(req.params.registrationId, 'registration_id');
+  let createdCredentials = null;
+  let firstSessionSlug = null;
   const result = await withTransaction(async (client) => {
     const run = client.query.bind(client);
     const eventId = await eventIdFor(run, tryoutId);
     if (eventId === null) throw new ApiError('NOT_FOUND', 'Tryout tidak ditemukan', 404);
     const sessionIds = await sessionIdsFor(run, tryoutId);
     if (sessionIds.length === 0) throw new ApiError('NOT_FOUND', 'Tryout tidak memiliki sesi', 404);
+    const firstSlugResult = await client.query('SELECT slug FROM tryout_sessions WHERE id = $1', [sessionIds[0]]);
+    firstSessionSlug = firstSlugResult.rows[0]?.slug ?? null;
 
     const found = await client.query(
       `SELECT r.*, e.jenjang_id, j.kode AS jenjang_kode
@@ -737,6 +742,13 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', updateTr
          reg.wa_orang_tua, reg.jenjang_id, username, reg.id]
       );
       participantId = Number(insert.rows[0].id);
+      createdCredentials = {
+        nama: reg.nama,
+        wa: reg.wa_orang_tua,
+        username: insert.rows[0].username,
+        secret: insert.rows[0].pin_plain ?? insert.rows[0].password_plain,
+        label: insert.rows[0].pin_plain ? 'PIN' : 'Password'
+      };
       await client.query(
         `UPDATE tryout_registrations
          SET participant_id = $2, payment_status = 'confirmed', confirmed_at = now(),
@@ -769,6 +781,14 @@ tryoutRouter.post('/tryouts/:id/registrations/:registrationId/confirm', updateTr
   await logAudit(req, 'tryout.registration.confirm', 'tryout_registration', registrationId, {
     participant_id: result.registration.participant_id ?? null
   });
+  if (createdCredentials?.secret) {
+    await enqueueWhatsApp({
+      toWa: createdCredentials.wa,
+      templateKey: 'tryout.credentials',
+      messageText: `Halo ${createdCredentials.nama}, pendaftaran tryout Anda telah dikonfirmasi.\n${firstSessionSlug ? `${config.publicTryoutBaseUrl}/${firstSessionSlug}\n` : ''}username: ${createdCredentials.username}\n${createdCredentials.label}: ${createdCredentials.secret}\nMohon simpan pesan ini dan ganti password/PIN Anda saat login pertama.`,
+      payload: { registration_id: registrationId, participant_id: result.registration.participant_id ?? null }
+    });
+  }
   res.json({ ok: true, data: result, meta: nowMeta() });
 }));
 

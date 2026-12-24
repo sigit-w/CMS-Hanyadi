@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import {
-  LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight, ScrollText
+  LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight, ScrollText, MessageCircle
 } from 'lucide-react';
 import LoginView from './components/LoginView.jsx';
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -15,6 +15,7 @@ const TryoutReport = lazy(() => import('./pages/TryoutReport.jsx'));
 const EssayGrading = lazy(() => import('./pages/EssayGrading.jsx'));
 const QuestionAnalysis = lazy(() => import('./pages/QuestionAnalysis.jsx'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs.jsx'));
+const NotificationOutbox = lazy(() => import('./pages/NotificationOutbox.jsx'));
 const StudentProgressReport = lazy(() => import('./pages/StudentProgressReport.jsx'));
 const UserManagement = lazy(() => import('./pages/UserManagement.jsx'));
 const TryoutManagement = lazy(() => import('./pages/TryoutManagement.jsx'));
@@ -90,7 +91,8 @@ const NAV_GROUPS = [
       { path: '/research-query-config', hash: '#/research-query-config', label: 'Query Research Agent', permission: 'research_queries.read', icon: Settings },
       { path: '/roles', hash: '#/roles', label: 'Kelola Role', permission: 'roles.read', icon: Shield },
       { path: '/reports/system', hash: '#/reports/system', label: 'Laporan Sistem', permission: 'reports.read', icon: FileText },
-      { path: '/audit-logs', hash: '#/audit-logs', label: 'Log Aktivitas', permission: 'reports.read', icon: ScrollText }
+      { path: '/audit-logs', hash: '#/audit-logs', label: 'Log Aktivitas', permission: 'reports.read', icon: ScrollText },
+      { path: '/notifications/outbox', hash: '#/notifications/outbox', label: 'Antrean WhatsApp', permission: 'reports.read', icon: MessageCircle }
     ]
   }
 ];
@@ -275,6 +277,8 @@ export default function App() {
     page = <SystemReport />;
   } else if (activePath === '/tryout-gradings') {
     page = <EssayGrading />;
+  } else if (activePath === '/notifications/outbox') {
+    page = <NotificationOutbox />;
   } else if (activePath === '/audit-logs') {
     page = <AuditLogs />;
   } else if (activePath === '/reports/student-progress') {

@@ -264,6 +264,10 @@ export const downloadTryoutReportExcel = (sessionId, tryoutName, jenjangId) =>
   }));
 export const getStudentAttendance = (siswaId) =>
   request(withQuery('/bimbel/reports/student-attendance', { siswa_id: siswaId }));
+export const getNotificationOutbox = (params = {}) =>
+  request(withQuery('/notifications/outbox', params));
+export const processNotificationOutbox = (limit = 50) =>
+  request('/notifications/process', { method: 'POST', body: JSON.stringify({ limit }) });
 export const getAuditLogs = (params = {}) =>
   request(withQuery('/audit-logs', params));
 export const getRemedialRecommendations = (participantId) =>

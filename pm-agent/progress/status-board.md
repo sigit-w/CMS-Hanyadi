@@ -900,3 +900,19 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan bagian A
 | REL-50 | Release | P0 | done / GO | QA-61, DOC-31 | Deploy 2026-12-23: backup DB pre-`058`, migrasi `058`, restart `bank-soal-api`, build FE+portal; rollback = revert commit (kolom aditif dibiarkan) |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6at — Outbox WhatsApp (AUD-10 lanjutan) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini membangun infrastruktur outbox WhatsApp (AUD-10) karena kredensial provider belum tersedia: pesan dibuat sebagai baris antrean pada konfirmasi registrasi dan generate tagihan, sender generik memproses antrean (dry-run tanpa env provider; POST Bearer bila `WA_API_BASE_URL`/`WA_API_TOKEN` diisi pemilik). Keputusan di `ADR-043`; backlog di `pm-agent/tasks/phase6at-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-50 | PM | P1 | done | - | ADR-043, backlog 6at, status board & README |
+| BE-68 | Backend | P0 | done | PM-50 | Migrasi `059` setelah backup `/tmp/opencode/bank_soal_db-pre059-20261224.dump`; config WA env; `waNotify.js`; hook registrasi & tagihan |
+| BE-69 | Backend | P0 | done | BE-68 | `GET /notifications/outbox` + `POST /notifications/process` (guard `reports.read`) |
+| FE-66 | Frontend | P0 | done | BE-69 | Halaman Antrean WhatsApp BO (daftar + Proses Antrean) |
+| QA-62 | QA | P0 | done | BE-68, FE-66 | `phase6at.mjs` 3/3 termasuk integrasi dry-run (enqueue ternormalisasi 62…, proses menandai dry_run, endpoint terdaftar) dengan admin QA sementara lalu dibersihkan |
+| DOC-32 | Dokumentasi | P1 | done | QA-62 | OpenAPI 145 path, README backend/db, ADR-043, status board |
+| REL-51 | Release | P0 | done / GO | QA-62, DOC-32 | Deploy 2026-12-23: backup DB pre-`059`, migrasi `059`, restart `bank-soal-api`, build FE; rollback = revert commit (tabel aditif dibiarkan). **Pengiriman nyata menunggu env provider dari pemilik.** |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

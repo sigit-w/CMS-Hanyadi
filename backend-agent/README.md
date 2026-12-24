@@ -276,3 +276,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - `bimbel_sessions.meeting_url` (migrasi `058`) dapat diisi pada form sesi manual BO, mewarisi duplikasi sesi, dan tampil di jadwal portal serta kalender sesi.
 - `GET /api/v1/parent/calendar-link` (sesi portal) menerbitkan URL feed iCal bertoken HMAC per anak efektif; `GET /api/v1/parent/calendar.ics` menyajikan VCALENDAR 90 hari ke depan untuk langganan Google/Apple/Outlook tanpa OAuth. Sinkronisasi Google dua arah tetap menunggu kredensial pemilik.
+
+## Fase 6at (2026-12-23) — Outbox WhatsApp
+
+- Tabel `notification_outbox` (migrasi `059`) + `waNotify.js`: `enqueueWhatsApp` (normalisasi nomor ke format `62…`) dan `processWhatsAppOutbox` (POST `{to, body}` Bearer ke `${WA_API_BASE_URL}/messages`). Tanpa env `WA_API_BASE_URL`/`WA_API_TOKEN`, proses menandai baris `dry_run` dan tidak ada pesan terkirim — isi kedua env di service backend untuk mengaktifkan provider apa pun yang kompatibel kontrak itu.
+- Pemicu: konfirmasi registrasi tryout untuk akun baru (pesan kredensial) dan generate tagihan bulanan (pengingat). Endpoint `GET /notifications/outbox` + `POST /notifications/process` (guard `reports.read`) dan halaman Antrean WhatsApp di BO.

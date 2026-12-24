@@ -6,6 +6,7 @@ import { authorize, authorizeAny } from './authMiddleware.js';
 import { parseId, requireCalendarDate } from './validate.js';
 import { getBillingModel } from './services/billingModel.js';
 import { logAudit } from './audit.js';
+import { enqueueWhatsApp } from './waNotify.js';
 
 export const bimbelRouter = Router();
 
@@ -969,6 +970,30 @@ bimbelRouter.post('/bimbel/billing/generate', createBilling, asyncHandler(async 
   const list = await query(
     `${INVOICE_SELECT} WHERE i.kind='monthly' AND i.period_month=$1 ORDER BY i.id`, [period]
   );
+  try {
+    const recipientIds = [...new Set(rows.map((row) => row.siswa_id).filter(Boolean))];
+    if (recipientIds.length) {
+      const recipients = await query(
+        'SELECT id, nama, wa_orang_tua FROM siswa WHERE id = ANY($1::bigint[])',
+        [recipientIds]
+      );
+      const byId = new Map(recipients.rows.map((row) => [String(row.id), row]));
+      for (const invoice of rows) {
+        const student = byId.get(String(invoice.siswa_id));
+        if (!student?.wa_orang_tua) continue;
+        const total = Number(invoice.amount ?? 0) - Number(invoice.discount_amount ?? 0);
+        const dueText = invoice.due_date ? String(invoice.due_date).slice(0, 10) : '-';
+        await enqueueWhatsApp({
+          toWa: student.wa_orang_tua,
+          templateKey: 'billing.reminder',
+          messageText: `Halo, tagihan bimbel untuk ${student.nama} periode ${String(invoice.period_month).slice(0, 10)} sebesar Rp${Math.max(0, total).toLocaleString('id-ID', { maximumFractionDigits: 0 })} jatuh tempo ${dueText}. Terima kasih.`,
+          payload: { invoice_id: invoice.id, siswa_id: invoice.siswa_id }
+        });
+      }
+    }
+  } catch (error) {
+    console.error('enqueue tagihan WA gagal:', error?.message ?? error);
+  }
   res.json({ ok: true, data: { created, invoices: list.rows }, meta: nowMeta() });
 }));
 
