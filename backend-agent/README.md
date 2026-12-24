@@ -271,3 +271,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 ## Fase 6ar (2026-12-23) — Wali Multi-Anak di Portal
 
 - Sesi portal menyelesaikan anak efektif per request: header `x-child-id` divalidasi ke keluarga WA orang tua yang sama (normalisasi digit, prefiks `+62` = `0`); tanpa header memakai pemilik sesi. Semua endpoint data portal memakai anak efektif dan `GET /parent/me` menyertakan daftar `children`.
+
+## Fase 6as (2026-12-23) — Meeting URL & Feed iCal
+
+- `bimbel_sessions.meeting_url` (migrasi `058`) dapat diisi pada form sesi manual BO, mewarisi duplikasi sesi, dan tampil di jadwal portal serta kalender sesi.
+- `GET /api/v1/parent/calendar-link` (sesi portal) menerbitkan URL feed iCal bertoken HMAC per anak efektif; `GET /api/v1/parent/calendar.ics` menyajikan VCALENDAR 90 hari ke depan untuk langganan Google/Apple/Outlook tanpa OAuth. Sinkronisasi Google dua arah tetap menunggu kredensial pemilik.

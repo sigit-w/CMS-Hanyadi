@@ -884,3 +884,19 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan bagian w
 | REL-49 | Release | P0 | done / GO | QA-60, DOC-30 | Deploy 2026-12-23: restart `bank-soal-api`, build aset portal; tanpa migrasi; rollback = revert commit |
 
 Catatan PM 2026-12-24: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Sisa pending besar: AUD-04 selesai (6aq), AUD-10 WA API (butuh provider), AUD-20 kalender/video (butuh kredensial Google), portal tutor (lanjutan AUD-16), AUD-18 multi-cabang (keputusan pemilik), regresi penuh di staging.
+
+## Fase 6as — Meeting URL & Feed iCal (AUD-20 lite) — 2026-12-23
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan bagian AUD-20 yang tidak membutuhkan kredensial eksternal: kolom `bimbel_sessions.meeting_url` (migrasi `058`) pada form sesi manual + duplikasi, tautan meeting di jadwal portal, dan feed iCal langganan (token HMAC per anak efektif) untuk Google/Apple/Outlook. Sinkronisasi Google dua arah tetap menunggu kredensial OAuth pemilik. Keputusan di `ADR-042`; backlog di `pm-agent/tasks/phase6as-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-49 | PM | P1 | done | - | ADR-042, backlog 6as, status board & README |
+| BE-67 | Backend | P0 | done | PM-49 | Migrasi `058` setelah backup `/tmp/opencode/bank_soal_db-pre058-20261224.dump`; validasi meeting_url create/update/duplicate; `calendar-link` + `calendar.ics` |
+| FE-64 | Frontend | P0 | done | BE-67 | Field Tautan meeting pada form Buat Sesi BO |
+| FE-65 | Frontend | P0 | done | BE-67 | Portal: tautan meeting per sesi + link Tambahkan ke Kalender (.ics); aset `app.js?v=5` ber-hash live |
+| QA-61 | QA | P0 | done | BE-67, FE-65 | `phase6as.mjs` 3/3 termasuk integrasi (meeting_url tampil di jadwal, ICS valid berisi UID/SUMMARY/meeting, token salah 403) dengan admin QA sementara lalu dibersihkan |
+| DOC-31 | Dokumentasi | P1 | done | QA-61 | OpenAPI 143 path, README backend/db, ADR-042, status board |
+| REL-50 | Release | P0 | done / GO | QA-61, DOC-31 | Deploy 2026-12-23: backup DB pre-`058`, migrasi `058`, restart `bank-soal-api`, build FE+portal; rollback = revert commit (kolom aditif dibiarkan) |
+
+Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.

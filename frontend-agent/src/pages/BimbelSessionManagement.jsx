@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Field, SESSION_STATUSES, ATT, useBimbelData } from '../hooks/useBimbelData.jsx';
 
-const EMPTY_SESSION = { program_id: '', schedule_id: '', tutor_id: '', room_id: '', session_date: '', start_time: '08:00', end_time: '10:00', status: 'scheduled', siswa_ids: [], notes: '' };
+const EMPTY_SESSION = { program_id: '', schedule_id: '', tutor_id: '', room_id: '', session_date: '', start_time: '08:00', end_time: '10:00', status: 'scheduled', siswa_ids: [], notes: '', meeting_url: '' };
 const EMPTY_GENERATE = { program_id: '', schedule_id: '', tutor_id: '', room_id: '', start_date: '', end_date: '' };
 const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -170,6 +170,8 @@ export default function BimbelSessionManagement() {
           {SESSION_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </SelectNative></Field>
       </div>
+      <Field label="Tautan meeting (opsional, kelas online)"><Input type="url" value={sessionForm.meeting_url ?? ''} placeholder="https://meet.example.com/kelas"
+        onChange={(e) => setSessionForm({ ...sessionForm, meeting_url: e.target.value })} /></Field>
       <Field label={`Siswa (min. 1)${selectedRoom ? ` — kapasitas ${selectedRoom.capacity}` : ''}`}>
         <div className="max-h-32 overflow-y-auto rounded-md border p-2 text-sm">
           {siswa.map((s) => <label key={s.id} className="flex items-center gap-2">
@@ -185,7 +187,7 @@ export default function BimbelSessionManagement() {
           program_id: Number(sessionForm.program_id), tutor_id: Number(sessionForm.tutor_id), room_id: Number(sessionForm.room_id),
           ...(sessionForm.schedule_id ? { schedule_id: Number(sessionForm.schedule_id) } : {}),
           session_date: sessionForm.session_date, start_time: sessionForm.start_time, end_time: sessionForm.end_time,
-          status: sessionForm.status, siswa_ids: selectedSiswa.map(Number), notes: sessionForm.notes || null
+          status: sessionForm.status, siswa_ids: selectedSiswa.map(Number), notes: sessionForm.notes || null, meeting_url: sessionForm.meeting_url?.trim() ? sessionForm.meeting_url.trim() : null
         }), 'Sesi dibuat').then(() => setSessionForm(EMPTY_SESSION))}>Buat Sesi</Button>
     </CardContent></Card>
 

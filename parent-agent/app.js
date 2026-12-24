@@ -248,18 +248,20 @@
           <span class="badge neutral">${escapeHtml(row.start_time || '')}–${escapeHtml(row.end_time || '')}</span>
         </div>
         <div class="schedule-meta">${escapeHtml(row.program_name || '')} · Pengajar ${escapeHtml(row.tutor_name || '—')} · ${escapeHtml(row.room_name || '—')}</div>
+        ${row.meeting_url ? `<div><a class="tryout-link" href="${escapeHtml(row.meeting_url)}" target="_blank" rel="noreferrer">Buka tautan meeting</a></div>` : ''}
         ${attendance}
       </div>`;
   }
 
-  function renderSchedules(data) {
+  function renderSchedules(data, calendarUrl) {
     const upcoming = data.upcoming ?? [];
     const recent = data.recent ?? [];
     elements.scheduleBody.innerHTML = `
       <p class="section-subtitle">Sesi mendatang (30 hari)</p>
       ${upcoming.length ? upcoming.map((row) => scheduleRow(row, false)).join('') : '<p class="muted">Belum ada jadwal mendatang.</p>'}
       <p class="section-subtitle">Sesi terakhir</p>
-      ${recent.length ? recent.map((row) => scheduleRow(row, true)).join('') : '<p class="muted">Belum ada sesi yang telah berjalan.</p>'}`;
+      ${recent.length ? recent.map((row) => scheduleRow(row, true)).join('') : '<p class="muted">Belum ada sesi yang telah berjalan.</p>'}
+      ${calendarUrl ? `<p style="margin-top:8px"><a class="tryout-link" href="${escapeHtml(calendarUrl)}">Tambahkan ke Kalender (.ics)</a></p>` : ''}`;
   }
 
   function renderResults(data) {
@@ -306,7 +308,8 @@
     ]);
     renderProfile(me);
     renderInvoices(invoices);
-    renderSchedules(schedules);
+    const calendarLink = await api('/calendar-link').catch(() => null);
+    renderSchedules(schedules, calendarLink?.url);
     renderResults(results);
     renderRemedial();
   }

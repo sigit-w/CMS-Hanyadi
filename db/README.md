@@ -441,3 +441,4 @@ Semua perubahan wajib diperbarui di file ini, dicatat di `pm-agent/decisions/` (
 - Migrasi `055` (Fase 6ak/ADR-034) menambah `must_change_password` pada `siswa` dan `prospektus`, backfill akun berkredensial menjadi wajib ganti, dan memuat kolom baru di akhir view `tryout_participants`; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre055-20261223.dump`.
 - Migrasi `056` (Fase 6am/ADR-036) membuat tabel append-only `audit_logs` (aktor, aksi, entitas, detail JSONB, IP, waktu) + index waktu/entitas/aktor; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre056-20261223.dump`.
 - Migrasi `057` (Fase 6ap/ADR-039) menambah `questions.stimulus TEXT` opsional untuk stimulus bersama kelompok soal; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre057-20261223.dump`.
+- Migrasi `058` (Fase 6as/ADR-042) menambah `bimbel_sessions.meeting_url TEXT` untuk tautan kelas online per sesi; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre058-20261224.dump`.

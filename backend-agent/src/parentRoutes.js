@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { config } from './config.js';
 import { query } from './db.js';
@@ -287,7 +288,7 @@ parentRouter.get('/invoices', requireParent, asyncHandler(async (req, res) => {
 parentRouter.get('/schedules', requireParent, asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT s.id, s.session_date::text AS session_date,
-            s.start_time::text AS start_time, s.end_time::text AS end_time, s.status,
+            s.start_time::text AS start_time, s.end_time::text AS end_time, s.status, s.meeting_url,
             p.name AS program_name, t.name AS tutor_name, r.name AS room_name,
             a.status AS attendance_status
        FROM bimbel_sessions s
@@ -376,4 +377,101 @@ parentRouter.get('/results', requireParent, asyncHandler(async (req, res) => {
     };
   });
   res.json({ ok: true, data: { results }, meta: nowMeta() });
+}));
+
+// ---------------- Feed kalender iCal (Fase 6as) ----------------
+function calendarToken(participantId) {
+  return crypto.createHmac('sha256', config.auth.jwtSecret)
+    .update(`parent-calendar:${participantId}`)
+    .digest('hex');
+}
+
+function icsEscape(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+function icsDateTime(dateText, timeText) {
+  const date = String(dateText).slice(0, 10);
+  const time = String(timeText ?? '00:00').slice(0, 5);
+  const local = new Date(`${date}T${time}:00+07:00`);
+  if (Number.isNaN(local.getTime())) return null;
+  return local.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+
+parentRouter.get('/calendar-link', requireParent, asyncHandler(async (req, res) => {
+  const participantId = req.parent.effectiveChildId;
+  const token = calendarToken(participantId);
+  res.json({
+    ok: true,
+    data: {
+      participant_id: participantId,
+      token,
+      url: `https://portal.hanyadi.web.id/api/v1/parent/calendar.ics?participant_id=${participantId}&token=${token}`
+    },
+    meta: nowMeta()
+  });
+}));
+
+parentRouter.get('/calendar.ics', asyncHandler(async (req, res) => {
+  const participantId = Number(req.query.participant_id ?? 0);
+  const token = String(req.query.token ?? '');
+  const expected = participantId ? calendarToken(participantId) : '';
+  const given = Buffer.from(token);
+  const want = Buffer.from(expected);
+  if (!participantId || given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+    throw new ApiError('FORBIDDEN', 'Token kalender tidak valid', 403);
+  }
+  const { rows } = await query(
+    `SELECT s.id, s.session_date::text AS session_date,
+            s.start_time::text AS start_time, s.end_time::text AS end_time,
+            s.meeting_url, p.name AS program_name, t.name AS tutor_name, r.name AS room_name
+       FROM bimbel_sessions s
+       JOIN bimbel_session_students ss ON ss.session_id = s.id AND ss.siswa_id = $1
+       JOIN program_belajar p ON p.id = s.program_id
+       JOIN tutors t ON t.id = s.tutor_id
+       JOIN rooms r ON r.id = s.room_id
+      WHERE s.status IN ('scheduled', 'rescheduled')
+        AND s.session_date >= CURRENT_DATE - INTERVAL '7 days'
+        AND s.session_date < CURRENT_DATE + INTERVAL '90 days'
+      ORDER BY s.session_date, s.start_time, s.id`,
+    [participantId]
+  );
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Hanyadi//Portal Orang Tua//ID',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:Jadwal Bimbel Hanyadi'
+  ];
+  for (const row of rows) {
+    const start = icsDateTime(row.session_date, row.start_time);
+    const end = icsDateTime(row.session_date, row.end_time);
+    if (!start || !end) continue;
+    const location = [row.room_name, row.meeting_url].filter(Boolean).join(' · ');
+    const description = [
+      `Pengajar: ${row.tutor_name || '-'}`,
+      row.meeting_url ? `Tautan meeting: ${row.meeting_url}` : null
+    ].filter(Boolean).join('\n');
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${row.id}@hanyadi.web.id`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      `SUMMARY:${icsEscape(`${row.program_name || 'Bimbel'} - ${row.tutor_name || ''}`)}`,
+      `LOCATION:${icsEscape(location)}`,
+      `DESCRIPTION:${icsEscape(description)}`,
+      'END:VEVENT'
+    );
+  }
+  lines.push('END:VCALENDAR');
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="jadwal-bimbel.ics"');
+  res.status(200).send(`${lines.join('\r\n')}\r\n`);
 }));

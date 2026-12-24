@@ -2895,6 +2895,34 @@ paths:
       responses:
         '200':
           description: Sesi dicabut dan cookie dibersihkan
+  /api/v1/parent/calendar-link:
+    get:
+      summary: URL feed iCal jadwal bimbel anak efektif (Fase 6as)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: URL feed bertoken HMAC untuk langganan kalender
+        '401':
+          description: Sesi portal tidak valid
+  /api/v1/parent/calendar.ics:
+    get:
+      summary: Feed iCal jadwal bimbel (token, tanpa cookie)
+      security: []
+      parameters:
+      - name: participant_id
+        in: query
+        required: true
+        schema: {type: integer}
+      - name: token
+        in: query
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Dokumen text/calendar (90 hari ke depan)
+        '403':
+          description: Token tidak valid
   /api/v1/participant-account/change-password:
     post:
       summary: Ganti password peserta (wajib pada login pertama, Fase 6ak)
