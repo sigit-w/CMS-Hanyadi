@@ -869,3 +869,18 @@ Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan AUD-04: 
 | REL-48 | Release | P0 | done / GO | QA-59, DOC-29 | Deploy 2026-12-23: build FE (termasuk perbaikan deps tercatat), build aset tryout+vendor, reload nginx; backend tidak berubah; rollback = revert commit |
 
 Catatan PM 2026-12-23: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan.
+
+## Fase 6ar — Wali Multi-Anak di Portal (AUD-16 lanjutan) — 2026-12-23/24
+
+Pemilik meminta semua task pending dilanjutkan. Batch ini menyelesaikan bagian wali multi-anak dari AUD-16: satu login orang tua dapat berpindah antar-anak yang WA orang tuanya sama (normalisasi digit, `+62` = `0`). Keputusan di `ADR-041`; backlog di `pm-agent/tasks/phase6ar-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-48 | PM | P1 | done | - | ADR-041, backlog 6ar, status board & README |
+| BE-66 | Backend | P0 | done | PM-48 | `requireParent` menyelesaikan anak efektif via header `x-child-id` tervalidasi keluarga WA; semua endpoint data portal memakai anak efektif; `/parent/me` menyertakan `children` |
+| FE-63 | Frontend | P0 | done | BE-66 | Pemilih anak di portal (tersimpan di perangkat) + header `x-child-id` pada request data; aset `app.js?v=4`/`styles.css?v=3` ber-hash live |
+| QA-60 | QA | P0 | done | BE-66, FE-63 | `phase6ar.mjs` 3/3 termasuk integrasi (anak kedua dengan format +62 terdeteksi sekeluarga, di luar keluarga 403) dengan admin QA sementara lalu dibersihkan |
+| DOC-30 | Dokumentasi | P1 | done | QA-60 | README backend, ADR-041, status board |
+| REL-49 | Release | P0 | done / GO | QA-60, DOC-30 | Deploy 2026-12-23: restart `bank-soal-api`, build aset portal; tanpa migrasi; rollback = revert commit |
+
+Catatan PM 2026-12-24: `REL-34` tetap open, `REL-38` tetap menunggu smoke sesi QA-49, gate lama tidak dibuka ulang, dan Fase 7 tetap dibatalkan. Sisa pending besar: AUD-04 selesai (6aq), AUD-10 WA API (butuh provider), AUD-20 kalender/video (butuh kredensial Google), portal tutor (lanjutan AUD-16), AUD-18 multi-cabang (keputusan pemilik), regresi penuh di staging.

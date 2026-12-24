@@ -181,7 +181,35 @@ const requireParent = asyncHandler(async (req, res, next) => {
   if (accountRows[0].must_change_password) {
     throw new ApiError('PASSWORD_CHANGE_REQUIRED', 'Password harus diganti terlebih dahulu', 403);
   }
-  req.parent = { participantId: Number(session.participant_id), sessionId: session.id };
+  const sessionParticipantId = Number(session.participant_id);
+  const { rows: siblings } = await query(
+    `WITH norm AS (
+       SELECT s.id, s.nama, s.kelas, s.sekolah,
+              CASE WHEN regexp_replace(coalesce(s.wa_orang_tua, ''), '\\D', '', 'g') LIKE '62%'
+                   THEN '0' || substr(regexp_replace(coalesce(s.wa_orang_tua, ''), '\\D', '', 'g'), 3)
+                   ELSE regexp_replace(coalesce(s.wa_orang_tua, ''), '\\D', '', 'g') END AS wa_norm
+         FROM siswa s
+        WHERE s.jenis = 'siswa' AND s.is_active = true
+     )
+     SELECT id, nama, kelas, sekolah FROM norm
+      WHERE wa_norm <> ''
+        AND wa_norm = COALESCE((SELECT wa_norm FROM norm WHERE id = $1 LIMIT 1), '')
+      ORDER BY nama, id`,
+    [sessionParticipantId]
+  );
+  const siblingIds = siblings.map((row) => Number(row.id));
+  const requestedChild = Number(req.get('x-child-id') || sessionParticipantId);
+  if (!Number.isInteger(requestedChild)
+      || (siblingIds.length && !siblingIds.includes(requestedChild))
+      || (!siblingIds.length && requestedChild !== sessionParticipantId)) {
+    throw new ApiError('FORBIDDEN', 'Anak tidak ditemukan untuk akun ini', 403);
+  }
+  req.parent = {
+    participantId: sessionParticipantId,
+    sessionId: session.id,
+    effectiveChildId: requestedChild,
+    siblings
+  };
   next();
 });
 
@@ -192,7 +220,7 @@ parentRouter.get('/me', requireParent, asyncHandler(async (req, res) => {
        FROM siswa s
        LEFT JOIN jenjang j ON j.id = s.jenjang_id
       WHERE s.id = $1 AND s.is_active = true`,
-    [req.parent.participantId]
+    [req.parent.effectiveChildId]
   );
   if (!rows[0]) throw new ApiError('UNAUTHORIZED', 'Akun peserta didik tidak aktif', 401);
   const programs = await query(
@@ -204,12 +232,13 @@ parentRouter.get('/me', requireParent, asyncHandler(async (req, res) => {
       WHERE e.siswa_id = $1
       ORDER BY e.created_at DESC
       LIMIT 5`,
-    [req.parent.participantId]
+    [req.parent.effectiveChildId]
   );
   res.json({
     ok: true,
     data: {
       student: { ...rows[0], id: Number(rows[0].id) },
+      children: req.parent.siblings,
       programs: programs.rows.map((row) => ({ ...row, id: Number(row.id) }))
     },
     meta: nowMeta()
@@ -232,7 +261,7 @@ parentRouter.get('/invoices', requireParent, asyncHandler(async (req, res) => {
       WHERE i.siswa_id = $1
       ORDER BY i.created_at DESC, i.id DESC
       LIMIT 24`,
-    [req.parent.participantId]
+    [req.parent.effectiveChildId]
   );
   const bank = await query(
     `SELECT value FROM app_settings WHERE key = 'bank_account'`
@@ -273,7 +302,7 @@ parentRouter.get('/schedules', requireParent, asyncHandler(async (req, res) => {
          OR (s.session_date < CURRENT_DATE AND s.session_date >= CURRENT_DATE - INTERVAL '90 days')
       ORDER BY s.session_date, s.start_time, s.id
       LIMIT 40`,
-    [req.parent.participantId]
+    [req.parent.effectiveChildId]
   );
   const today = new Date().toISOString().slice(0, 10);
   const mapped = rows.map((row) => ({ ...row, id: Number(row.id) }));
@@ -288,7 +317,7 @@ parentRouter.get('/schedules', requireParent, asyncHandler(async (req, res) => {
 }));
 
 parentRouter.get('/results', requireParent, asyncHandler(async (req, res) => {
-  const participantId = req.parent.participantId;
+  const participantId = req.parent.effectiveChildId;
   const { rows } = await query(
     `SELECT s.id AS session_id, s.name AS session_name, s.slug AS session_slug,
             e.name AS event_name, s.session_date::text AS session_date,

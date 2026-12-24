@@ -94,6 +94,10 @@ button.small:hover { background: hsl(var(--muted)); }
 .turnstile-box { margin: 0 0 14px; min-height: 65px; }
 .login-card label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 12px; }
 .login-card input { display: block; width: 100%; margin-top: 6px; }
+.child-select {
+  border: 1px solid hsl(var(--input)); background: #fff; border-radius: calc(var(--radius) - 4px);
+  padding: 8px 12px; font-size: 14px; color: hsl(var(--foreground)); max-width: 320px; width: 100%;
+}
 .login-card button { width: 100%; margin-top: 4px; }
 .alert { padding: 10px 12px; border-radius: calc(var(--radius) - 4px); font-size: 13px; margin-bottom: 14px; }
 .alert.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }

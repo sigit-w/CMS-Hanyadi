@@ -80,7 +80,12 @@
   }
 
   async function rawApi(path, options = {}) {
-    const response = await fetch(`${API}${path}`, { credentials: 'include', ...options });
+    const headers = { ...(options.headers ?? {}) };
+    const childId = window.localStorage.getItem('portal-child-id');
+    if (childId && !['/login', '/refresh', '/logout'].includes(path)) {
+      headers['x-child-id'] = childId;
+    }
+    const response = await fetch(`${API}${path}`, { credentials: 'include', ...options, headers });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
@@ -167,7 +172,14 @@
     const programs = (data.programs ?? []).map((program) => (
       `<span class="badge">${escapeHtml(program.name)} · ${escapeHtml(program.status || '')}</span>`
     )).join('');
+    const children = data.children ?? [];
+    const childPicker = children.length > 1 ? `
+      <p class="section-subtitle">Pilih anak</p>
+      <p><select id="childSelect" class="child-select">
+        ${children.map((child) => `<option value="${escapeHtml(child.id)}" ${String(child.id) === String(student.id) ? 'selected' : ''}>${escapeHtml(child.nama || '—')}</option>`).join('')}
+      </select></p>` : '';
     elements.profileBody.innerHTML = `
+      ${childPicker}
       <dl class="kv">
         <dt>Nama</dt><dd>${escapeHtml(student.nama || '—')}</dd>
         <dt>Username</dt><dd>${escapeHtml(student.username || '—')}</dd>
@@ -177,6 +189,13 @@
       </dl>
       <p class="section-subtitle">Program bimbel</p>
       ${programs ? `<div class="program-list">${programs}</div>` : '<p class="muted">Belum ada program bimbel yang terdaftar.</p>'}`;
+    const childSelect = document.getElementById('childSelect');
+    if (childSelect) {
+      childSelect.addEventListener('change', () => {
+        window.localStorage.setItem('portal-child-id', childSelect.value);
+        window.location.reload();
+      });
+    }
   }
 
   function renderInvoices(data) {
@@ -370,6 +389,7 @@
     try {
       await rawApi('/logout', { method: 'POST' });
     } catch { /* sesi berakhir di sisi klien apa pun hasilnya */ }
+    window.localStorage.removeItem('portal-child-id');
     showLogin();
   });
 

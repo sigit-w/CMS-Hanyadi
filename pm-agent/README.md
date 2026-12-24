@@ -117,6 +117,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6ao-backlog.md` | Backlog Fase 6ao: hub sesi peserta/AUD-14 (ADR-038) |
 | `tasks/phase6ap-backlog.md` | Backlog Fase 6ap: stimulus bersama/AUD-17 (ADR-039, migrasi 057) |
 | `tasks/phase6aq-backlog.md` | Backlog Fase 6aq: editor matematika KaTeX/AUD-04 (ADR-040) |
+| `tasks/phase6ar-backlog.md` | Backlog Fase 6ar: wali multi-anak di portal/AUD-16 lanjutan (ADR-041) |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -160,6 +161,8 @@ Fase 6ao dikerjakan dan ter-deploy 2026-12-23 (AUD-14): login hub sesi-netral pe
 Fase 6ap dikerjakan dan ter-deploy 2026-12-23 (AUD-17): kolom `questions.stimulus` (migrasi `057`) dengan field pada form manual/edit/impor BO, blok stimulus di atas stem pada pengerjaan dan panel hasil Tryout, serta stimulus tercetak pada PDF. QA-58 lulus termasuk integrasi; `REL-47` GO.
 
 Fase 6aq dikerjakan dan ter-deploy 2026-12-23 (AUD-04): rumus LaTeX `$…$`/`$$…$$` pada teks soal di-render KaTeX di BO (komponen `MathText`, pratinjau + tombol sisip pada form manual/edit) dan di Tryout memakai vendor lokal self-hosted; PDF tetap menampilkan sumber LaTeX pada v1. Sekalian deps BO yang sebelumnya ad-hoc (`lucide-react`, `clsx`, `tailwind-merge`, `class-variance-authority`) dicatat permanen di `package.json`. QA-59 lulus; `REL-48` GO.
+
+Fase 6ar dikerjakan dan ter-deploy 2026-12-23 (AUD-16 lanjutan): portal orang tua dapat berpindah antar-anak sekeluarga (WA orang tua sama, header `x-child-id` tervalidasi server) dari satu login. QA-60 lulus termasuk integrasi; `REL-49` GO.
 
 ## Ritme Kerja
 

@@ -267,3 +267,7 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Kolom `questions.stimulus` (migrasi `057`): teks stimulus bersama untuk kelompok soal, dapat diisi lewat form manual/edit BO dan kolom opsional `stimulus` pada impor (template diperbarui).
 - Stimulus tampil sebagai blok terpisah di atas stem pada Tryout (CBT & non-CBT) dan panel hasil, ikut payload presentation service, serta tercetak sebelum stem pada PDF unduhan (soal, soal+kunci, lembar).
+
+## Fase 6ar (2026-12-23) — Wali Multi-Anak di Portal
+
+- Sesi portal menyelesaikan anak efektif per request: header `x-child-id` divalidasi ke keluarga WA orang tua yang sama (normalisasi digit, prefiks `+62` = `0`); tanpa header memakai pemilik sesi. Semua endpoint data portal memakai anak efektif dan `GET /parent/me` menyertakan daftar `children`.
