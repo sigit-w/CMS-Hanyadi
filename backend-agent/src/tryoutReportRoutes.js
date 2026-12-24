@@ -908,7 +908,7 @@ tryoutReportRouter.get('/reports/student-progress/students', authorize('tryout_r
         AND ($3::int IS NULL OR p.kelas = $3)
       GROUP BY p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama
       ORDER BY p.nama
-      LIMIT 100`,
+      LIMIT 25`,
     [search, jenjangId, kelas]
   );
   res.json({ ok: true, data: { students: rows }, meta: nowMeta() });

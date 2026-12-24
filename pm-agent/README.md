@@ -123,6 +123,8 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6au-backlog.md` | Backlog Fase 6au: portal tutor/AUD-16 lanjutan (ADR-044, migrasi 060) |
 | `tasks/phase6av-backlog.md` | Backlog Fase 6av: regresi penuh & penutupan REL-34 |
 | `qa-agent/reports/phase6av-report.md` | Laporan regresi penuh 2026-12-24 (346 pass / 0 fail) |
+| `tasks/phase6aw-backlog.md` | Backlog Fase 6aw: picker siswa skala ratusan |
+| `tasks/phase6ax-backlog.md` | Backlog Fase 6ax: pindah menu Download ke Pengaturan Umum |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -176,6 +178,8 @@ Fase 6at dikerjakan dan ter-deploy 2026-12-23 (AUD-10 lanjutan): outbox WhatsApp
 Fase 6au dikerjakan dan ter-deploy 2026-12-23 (AUD-16 lanjutan): akun login tutor opsional (migrasi `060`, sesi `tutor_sessions` terpisah) dengan portal tutor read-only di `tutor.hanyadi.web.id` — jadwal mengajar dan payout sendiri, gerbang wajib ganti password sama seperti peserta. QA-63 lulus termasuk integrasi; `REL-52` GO dan DNS publik portal tutor terverifikasi. Sekalian `REL-38` dinyatakan selesai pada level aset+API (smoke sesi QA-49, lihat status board 6au).
 
 Fase 6av dikerjakan 2026-12-24: regresi penuh 50 suite dijalankan di DB UAT (pemilik menyatakan data boleh ditimpa tanpa backup) — run pertama 281/65, setelah perbaikan marker/fixture/ekspektasi dan satu bug asli (`eventIdFor` tidak deterministik + penolakan `mapel_code` top-level) run terakhir **346 pass / 0 fail / 1 skipped**, sehingga `REL-34` ditutup GO. Rincian di `qa-agent/reports/phase6av-report.md`.
+
+Fase 6aw dikerjakan dan ter-deploy 2026-12-24: daftar siswa Progres dibatasi 25 hasil server-side, ketikan picker diteruskan ke pencarian server (debounce sama), dan siswa terpilih disematkan pada pilihan — halaman tetap nyaman pada ratusan siswa. QA-65 lulus termasuk integrasi batas 25 + pencarian menemukan siswa ke-30; `REL-53` GO.
 
 ## Ritme Kerja
 

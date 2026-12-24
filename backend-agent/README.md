@@ -286,3 +286,7 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Kredensial tutor opsional pada tabel `tutors` (`username` unik, `password_hash`, `must_change_password`, lockout; migrasi `060`) diatur dari form Tutor BO; sesi memakai tabel terpisah `tutor_sessions` dengan JWT `account_type='tutor'`.
 - Router `/api/v1/tutor`: `POST /login`, `/refresh`, `/logout`, `/change-password`, `GET /me`, `GET /schedules`, `GET /payouts` — hanya data tutor pemilik sesi; data jadwal/payout tertutup gerbang wajib ganti password. Frontend statis di `tutor-agent/` (`tutor.hanyadi.web.id`, DNS oleh pemilik).
+
+## Fase 6aw (2026-12-24) — Picker Siswa Progres
+
+- `GET /reports/student-progress/students` kini membatasi hasil ke 25 siswa pertama; ketikan di picker Progres Siswa diteruskan ke pencarian server yang sama (debounce), dan siswa terpilih tetap disematkan pada pilihan walau tak ada di hasil filter terbaru.

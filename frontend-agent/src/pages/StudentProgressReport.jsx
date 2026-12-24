@@ -256,6 +256,16 @@ export default function StudentProgressReport() {
     return () => { active = false; };
   }, [selectedId]);
 
+  const pickerOptions = useMemo(() => {
+    if (!selectedId) return studentOptions;
+    if (studentOptions.some((option) => String(option.value) === String(selectedId))) return studentOptions;
+    const person = detail?.participant;
+    const label = person
+      ? [person.nama, person.sekolah, person.jenjang_kode ? `(${person.jenjang_kode})` : null].filter(Boolean).join(' — ')
+      : `Siswa #${selectedId}`;
+    return [{ value: String(selectedId), label }, ...studentOptions];
+  }, [studentOptions, selectedId, detail]);
+
   async function handleAssignRemedial() {
     if (!selectedId) return;
     setRemedialAssigning(true);
@@ -411,12 +421,14 @@ export default function StudentProgressReport() {
                   id="student-progress-picker"
                   value={selectedId}
                   onChange={setSelectedId}
-                  options={studentOptions}
-                  placeholder="Cari nama siswa atau sekolah"
-                  emptyMessage="Tidak ada siswa yang cocok dengan filter"
+                  onQueryChange={setSearch}
+                  options={pickerOptions}
+                  placeholder="Ketik nama siswa atau sekolah untuk mencari"
+                  emptyMessage="Tidak ada siswa yang cocok — coba kata lain"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Pilihan siswa mengikuti filter jenjang/kelas di atas. Ubah filter bila siswa yang dicari tidak muncul.
+                  Pilihan siswa mengikuti filter jenjang/kelas di atas. Mengetik di kotak ini langsung mencari ke server;
+                  {studentOptions.length >= 25 ? ' hanya 25 hasil pertama yang ditampilkan, persempit dengan kata kunci atau filter untuk menemukan siswa lainnya.' : ' ubah filter bila siswa yang dicari tidak muncul.'}
                 </p>
               </div>
             </CardContent>

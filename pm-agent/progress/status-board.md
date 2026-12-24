@@ -947,3 +947,17 @@ Pemilik menyatakan data saat ini adalah data testing UAT yang boleh ditimpa tanp
 | REL-34 | PM | P0 | **done / GO** | QA-64 | Gate lama sejak Fase 6ab ditutup berdasarkan run penuh 2026-12-24 di DB UAT |
 
 Catatan PM 2026-12-24: jadwal sesi 3 yang tergeser helper QA (`activeTryoutContext`) dipulihkan ke pola awalnya (mulai 2026-12-17 01:00, berakhir 2026-12-25 00:59). Menu Download Dok API & Download Panduan berikutnya dipindahkan ke halaman Pengaturan Umum pada fase 6aw sesuai instruksi pemilik. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan. Perubahan belum di-commit pada catatan ini ditulis.
+
+## Fase 6aw — Picker Siswa Progres Skala Ratusan — 2026-12-24
+
+Atas catatan pemilik bahwa pemilih siswa pada halaman Progres Siswa akan jelek bila siswa berjumlah besar (mis. 100), endpoint daftar siswa dibatasi 25 hasil pertama dan ketikan di picker diteruskan ke pencarian server yang sudah ada (debounce yang sama dengan kotak filter), sehingga siswa mana pun tetap dapat ditemukan tanpa memuat seluruh daftar; siswa terpilih disematkan pada pilihan agar labelnya tidak hilang saat filter berubah. Backlog di `pm-agent/tasks/phase6aw-backlog.md`; tanpa migrasi.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-54 | PM | P1 | done | - | Backlog 6aw, status board & README |
+| BE-71 | Backend | P1 | done | PM-54 | `LIMIT 25` pada endpoint students |
+| FE-69 | Frontend | P1 | done | BE-71 | `onQueryChange` Combobox + wiring picker Progres Siswa + opsi terpilih disematkan |
+| QA-65 | QA | P0 | done | BE-71, FE-69 | `phase6aw.mjs` 3/3 termasuk integrasi 30 siswa fixture (daftar maks 25; pencarian menemukan siswa ke-30) dengan admin QA sementara lalu dibersihkan; 6u/6v tetap hijau |
+| REL-53 | Release | P0 | done / GO | QA-65 | Deploy 2026-12-24: restart `bank-soal-api`, build FE; rollback = revert commit |
+
+Catatan PM 2026-12-24: interupsi sesi ini bukan reboot VM (uptime 33 hari, satu boot sejak 2026-12-05, tanpa catatan OOM-killer di journal); yang restart adalah proses OpenCode pukul 10:37 CST di tengah tekanan memori (swap terpakai ~937 MiB, load sempat 24) — proses lanjutan dijalankan sekuensial dengan pemeriksaan memori di antaranya. Pemindahan menu Download ke Pengaturan Umum dikerjakan berikutnya sebagai Fase 6ax. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.

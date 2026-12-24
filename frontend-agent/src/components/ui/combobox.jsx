@@ -21,6 +21,7 @@ export function Combobox({
   allowFreeText = false,
   emptyMessage = 'Tidak ada opsi',
   onKeyDown,
+  onQueryChange,
   ...inputProps
 }) {
   const [query, setQuery] = useState(() => String(allowFreeText ? value ?? '' : options.find((option) => sameValue(option.value, value))?.label ?? ''));
@@ -136,6 +137,7 @@ export function Combobox({
         onChange={(event) => {
           const next = event.target.value;
           setQuery(next);
+          onQueryChange?.(next);
           setActiveIndex(-1);
           setOpen(true);
           if (allowFreeText) onChange?.(next);
