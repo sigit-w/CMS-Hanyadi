@@ -24,7 +24,7 @@ const EMPTY_JENJANG_FORM = { kode: '', nama: '', deskripsi: '' };
 const EMPTY_JENJANG_EDIT = { kode: '', nama: '', deskripsi: '', is_active: true };
 const EMPTY_BANK = { bank_name: '', account_name: '', account_number: '' };
 
-export default function MapelManagement() {
+export default function MapelManagement({ can } = {}) {
   const [mapels, setMapels] = useState([]);
   const { pagedRows, pagination } = usePagination(mapels, 'vobs:page-size:mapels');
   const [form, setForm] = useState(EMPTY_FORM);
@@ -463,6 +463,27 @@ export default function MapelManagement() {
       </Card>
       {confirmDialog}
       <BrandingSection />
+
+      {can?.('docs.read') && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Dokumentasi</CardTitle>
+            <CardDescription>Dokumen acuan API dan panduan penggunaan dashboard. Khusus admin (permission docs.read).</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              <a href="/api/v1/docs/openapi.pdf" target="_blank" rel="noreferrer"
+                className="inline-flex items-center rounded-md border bg-background px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent">
+                Download Dok API
+              </a>
+              <a href="/api/v1/docs/panduan-cms.pdf" target="_blank" rel="noreferrer"
+                className="inline-flex items-center rounded-md border bg-background px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent">
+                Download Panduan Dashboard
+              </a>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

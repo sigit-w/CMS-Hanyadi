@@ -961,3 +961,16 @@ Atas catatan pemilik bahwa pemilih siswa pada halaman Progres Siswa akan jelek b
 | REL-53 | Release | P0 | done / GO | QA-65 | Deploy 2026-12-24: restart `bank-soal-api`, build FE; rollback = revert commit |
 
 Catatan PM 2026-12-24: interupsi sesi ini bukan reboot VM (uptime 33 hari, satu boot sejak 2026-12-05, tanpa catatan OOM-killer di journal); yang restart adalah proses OpenCode pukul 10:37 CST di tengah tekanan memori (swap terpakai ~937 MiB, load sempat 24) — proses lanjutan dijalankan sekuensial dengan pemeriksaan memori di antaranya. Pemindahan menu Download ke Pengaturan Umum dikerjakan berikutnya sebagai Fase 6ax. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
+
+## Fase 6ax — Menu Download Pindah ke Pengaturan Umum — 2026-12-24
+
+Atas instruksi pemilik (2026-12-23), section Dokumentasi di sidebar dihapus dan kedua tautan unduhan (Dok API & Panduan Dashboard) dipindahkan ke kartu Dokumentasi tersendiri di halaman Pengaturan Umum, tetap digerbang permission `docs.read` (`can` diteruskan dari App ke `MapelManagement`); endpoint dokumen dan guard backend tidak berubah — terverifikasi live masih menjawab 401 tanpa login. Nomor fase 6ax (bukan 6aw) karena slot 6aw dipakai perbaikan picker Progres Siswa. Backlog di `pm-agent/tasks/phase6ax-backlog.md`; tanpa migrasi.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-55 | PM | P1 | done | - | Backlog 6ax, status board & README |
+| FE-70 | Frontend | P1 | done | PM-55 | Section sidebar dihapus dari `App.jsx`; kartu Dokumentasi baru di Pengaturan Umum dengan gate `docs.read` |
+| QA-66 | QA | P0 | done | FE-70 | `phase6ax.mjs` 2/2 statis; regresi `auth-rbac` 17 pass / 1 skipped (skip lama); admin QA sementara dibuat lalu dibersihkan |
+| REL-54 | Release | P0 | done / GO | QA-66 | Build FE 2026-12-24 sukses; chunk utama 0 tautan dokumen, chunk MapelManagement memuat keduanya; rollback = revert commit |
+
+Catatan PM 2026-12-25: pekerjaan yang masih pending dari sesi sebelumnya hanya finalisasi Fase 6ax ini (kode & build sudah ter-deploy 2026-12-24, dokumentasi & commit menyusul). Item terblokir eksternal tidak berubah: pengiriman WhatsApp nyata menunggu env provider pemilik, sinkronisasi Google Calendar dua arah menunggu OAuth Google, multi-cabang menunggu keputusan pemilik. Payment gateway tetap dibatalkan. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.

@@ -181,6 +181,8 @@ Fase 6av dikerjakan 2026-12-24: regresi penuh 50 suite dijalankan di DB UAT (pem
 
 Fase 6aw dikerjakan dan ter-deploy 2026-12-24: daftar siswa Progres dibatasi 25 hasil server-side, ketikan picker diteruskan ke pencarian server (debounce sama), dan siswa terpilih disematkan pada pilihan — halaman tetap nyaman pada ratusan siswa. QA-65 lulus termasuk integrasi batas 25 + pencarian menemukan siswa ke-30; `REL-53` GO.
 
+Fase 6ax dikerjakan dan ter-deploy 2026-12-24: menu Download Dok API & Download Panduan Dashboard dipindahkan dari sidebar ke kartu Dokumentasi tersendiri di halaman Pengaturan Umum, tetap digerbang `docs.read` dan endpoint yang sama (live tanpa login tetap 401). QA-66 lulus (`phase6ax.mjs` 2/2 + regresi `auth-rbac`); `REL-54` GO.
+
 ## Ritme Kerja
 
 1. Pastikan setiap task punya ID, owner, prioritas, dependency, dan acceptance criteria.
