@@ -294,3 +294,8 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 ## Fase 6ay (2026-12-25) — Isolasi Cookie Sesi per Aplikasi (ADR-045)
 
 - BO/CMS tetap memakai cookie `access_token`/`refresh_token`; portal memakai `portal_access_token`/`portal_refresh_token`, tutor memakai `tutor_access_token`/`tutor_refresh_token`, tryout/peserta memakai `tryout_access_token`/`tryout_refresh_token` (termasuk presentation service). Semua pembaca menerima fallback nama lama agar sesi sebelum rilis tetap berlaku sampai refresh berikutnya. Login di satu aplikasi tidak lagi menimpa sesi aplikasi lain pada domain `.hanyadi.web.id` yang sama. Endpoint bersama `/auth/refresh` dan `/auth/logout` menerima header `x-auth-scope: tryout` dari aplikasi tryout.
+
+## Fase 6az (2026-12-25) — Topik Lemah per Mapel & Progres Portal
+
+- Respons progres siswa (`GET /reports/student-progress`) kini menyertakan `weak_topics` dan `weak_topics_by_mapel`: seluruh topik berakurasi <60% (dinilai, `v1`, topik terisi, minimal 2 soal — definisi sama dengan remedial) dikelompokkan per mapel, terlemah lebih dulu; ekspor XLSX mendapat seksi "TOPIK PERLU DITINGKATKAN PER MAPEL".
+- Endpoint baru `GET /parent/progress` untuk portal orang tua: progres tryout anak efektif dengan pembedaan `kind` = `terdaftar` (enrollment bimbel aktif — disertai `extras` berisi program aktif, rekap kehadiran per status, dan ringkasan tagihan terbuka) atau `tryout_saja` (tanpa enrollment aktif — `extras` null, progres tryout tetap tersedia).

@@ -990,3 +990,19 @@ Atas laporan pemilik bahwa login sebagai siswa di portal menghilangkan akses adm
 | REL-55 | Release | P0 | done / GO | QA-67 | Deploy 2026-12-25: restart `bank-soal-api` + `bank-soal-presentation`, build BO/portal/tutor/tryout; rollback = revert commit |
 
 Catatan PM 2026-12-25: pengguna yang sudah login di banyak aplikasi akan menerima nama cookie baru pada refresh/login berikutnya; tidak ada sesi yang terputus paksa. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
+
+## Fase 6az — Topik Lemah per Mapel & Progres Siswa di Portal — 2026-12-25
+
+Atas permintaan pemilik: (1) catatan otomatis laporan Progres Siswa kini menyebut **seluruh topik lemah untuk setiap mapel** (bukan hanya satu mapel terlemah) — definisi mengikuti remedial ADR-035 (jawaban dinilai `v1`, topik terisi, akurasi <60%, minimal 2 soal), dikembalikan API sebagai `weak_topics_by_mapel` dan ditampilkan pada catatan otomatis, seksi penguasaan per mapel, dan seksi baru ekspor XLSX; (2) panel **Progres Belajar** ditambahkan di portal orang tua melalui `GET /parent/progress` dengan pembedaan `kind`: siswa **terdaftar** (enrollment bimbel aktif) berlabel laporan lengkap dan menerima `extras` (program aktif, rekap kehadiran, ringkasan tunggakan), siswa **tryout saja** menerima progres tryout yang sama dengan `extras` null — jenis laporan tambahan lain untuk siswa terdaftar dinyatakan dapat ditambahkan bertahap karena pemilik belum memikirkan laporan apa lagi. Tanpa migrasi; backlog di `pm-agent/tasks/phase6az-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-57 | PM | P1 | done | - | Backlog 6az, status board & README |
+| BE-73 | Backend | P0 | done | PM-57 | `weak_topics_by_mapel` pada `loadStudentProgress` (diekspor untuk portal) + seksi XLSX |
+| BE-74 | Backend | P0 | done | BE-73 | `GET /parent/progress` dengan `kind` terdaftar/tryout_saja + `extras` |
+| FE-72 | Frontend | P1 | done | BE-73 | Catatan otomatis per mapel menyebut semua topik lemah + daftar di kartu Penguasaan per Mapel |
+| FE-73 | Frontend | P1 | done | BE-74 | Panel Progres Belajar portal (ringkasan, per mapel, topik lemah, extras sesuai kind) |
+| QA-68 | QA | P0 | done | BE-73, BE-74, FE-72, FE-73 | `phase6az.mjs` 3/3 termasuk integrasi: dua topik lemah satu mapel + mapel kedua terdeteksi, topik kuat tidak ikut; kedua kind portal terverifikasi; fixture dibersihkan |
+| REL-56 | Release | P0 | done / GO | QA-68 | Deploy 2026-12-25: restart `bank-soal-api`, build BO + portal; portal `/progress` tanpa login 401; rollback = revert commit |
+
+Catatan PM 2026-12-25: definisi "siswa terdaftar" pada batch ini adalah siswa dengan enrollment bimbel berstatus `active`; bila pemilik ingin definisi lain (mis. pernah terdaftar), endpoint cukup menyesuaikan predikatnya. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.

@@ -148,12 +148,25 @@ function trendClass(delta) {
 function buildAutoNotes(detail) {
   if (!detail) return [];
   const notes = [];
-  const { summary, mastery_mapel: masteryMapel, mastery_difficulty: masteryDifficulty } = detail;
+  const { summary, mastery_mapel: masteryMapel, mastery_difficulty: masteryDifficulty, weak_topics_by_mapel: weakTopicsByMapel } = detail;
 
-  const mapelCandidates = (masteryMapel ?? []).filter((row) => Number(row.total ?? 0) >= 5);
-  if (mapelCandidates.length) {
-    const weakest = [...mapelCandidates].sort((a, b) => Number(a.pct) - Number(b.pct))[0];
-    notes.push(`Mapel terlemah: ${weakest.mapel} (${Number(weakest.pct).toFixed(1)}% dari ${weakest.total} soal) — pertimbangkan latihan tambahan untuk mapel ini.`);
+  // Fase 6az: sebutkan semua topik lemah untuk setiap mapel, bukan hanya mapel terlemah.
+  if (Array.isArray(weakTopicsByMapel) && weakTopicsByMapel.length) {
+    for (const group of weakTopicsByMapel) {
+      const topics = group.topics ?? [];
+      if (!topics.length) continue;
+      const shown = topics.slice(0, 5)
+        .map((topic) => `${topic.topic} (${Number(topic.pct).toFixed(1)}% dari ${topic.total} soal)`)
+        .join(', ');
+      const extra = topics.length > 5 ? `, dan ${topics.length - 5} topik lain di bawah 60%` : '';
+      notes.push(`Mapel ${group.mapel} — topik yang perlu ditingkatkan: ${shown}${extra}.`);
+    }
+  } else {
+    const mapelCandidates = (masteryMapel ?? []).filter((row) => Number(row.total ?? 0) >= 5);
+    if (mapelCandidates.length) {
+      const weakest = [...mapelCandidates].sort((a, b) => Number(a.pct) - Number(b.pct))[0];
+      notes.push(`Mapel terlemah: ${weakest.mapel} (${Number(weakest.pct).toFixed(1)}% dari ${weakest.total} soal) — pertimbangkan latihan tambahan untuk mapel ini.`);
+    }
   }
 
   const byDifficulty = new Map((masteryDifficulty ?? []).map((row) => [row.difficulty, row]));
@@ -585,6 +598,17 @@ export default function StudentProgressReport() {
                   <CardHeader><CardTitle className="text-base">Penguasaan per Mapel</CardTitle></CardHeader>
                   <CardContent>
                     <MasteryBars rows={detail.mastery_mapel ?? []} labelOf={(row) => row.mapel} />
+                    {Array.isArray(detail.weak_topics_by_mapel) && detail.weak_topics_by_mapel.length > 0 && (
+                      <div className="mt-4 space-y-2 border-t pt-3">
+                        <p className="text-sm font-medium">Topik perlu ditingkatkan per mapel</p>
+                        {detail.weak_topics_by_mapel.map((group) => (
+                          <p key={group.mapel_id} className="text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">{group.mapel}:</span>{' '}
+                            {(group.topics ?? []).map((topic) => `${topic.topic} (${Number(topic.pct).toFixed(1)}%)`).join(', ')}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
                 <Card>

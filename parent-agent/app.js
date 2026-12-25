@@ -16,6 +16,7 @@
     bankInfo: document.getElementById('bankInfo'),
     scheduleBody: document.getElementById('scheduleBody'),
     resultBody: document.getElementById('resultBody'),
+    progressBody: document.getElementById('progressBody'),
     toast: document.getElementById('toast')
   };
 
@@ -299,12 +300,68 @@
     }).join('');
   }
 
+  function renderProgress(data) {
+    if (!data) {
+      elements.progressBody.innerHTML = '<p class="empty">Progres tidak dapat dimuat.</p>';
+      return;
+    }
+    const registered = data.kind === 'terdaftar';
+    const kindBadge = registered
+      ? '<span class="badge">Siswa Terdaftar — laporan lengkap</span>'
+      : '<span class="badge neutral">Siswa Tryout Saja — laporan tryout</span>';
+    const progress = data.progress || {};
+    const summary = progress.summary || {};
+    const mastery = progress.mastery_mapel ?? [];
+    const weakGroups = progress.weak_topics_by_mapel ?? [];
+    const trend = summary.score_trend === null || summary.score_trend === undefined
+      ? '' : ` · tren ${Number(summary.score_trend) > 0 ? '+' : ''}${escapeHtml(summary.score_trend)} poin`;
+    const masteryRows = mastery.length
+      ? mastery.map((row) => `<div class="schedule-meta">${escapeHtml(row.mapel || '—')} — ${escapeHtml(row.pct ?? '—')}% (${escapeHtml(row.correct ?? 0)}/${escapeHtml(row.total ?? 0)} soal)</div>`).join('')
+      : '<p class="muted">Belum ada data penguasaan.</p>';
+    const weakRows = weakGroups.length
+      ? weakGroups.map((group) => {
+          const topics = (group.topics ?? []).map((topic) => `${escapeHtml(topic.topic)} (${escapeHtml(topic.pct ?? '—')}%)`).join(', ');
+          return `<div class="schedule-meta"><strong>${escapeHtml(group.mapel || '—')}</strong> — topik perlu ditingkatkan: ${topics}</div>`;
+        }).join('')
+      : '<p class="muted">Tidak ada topik lemah yang menonjol saat ini.</p>';
+    let extrasHtml;
+    if (registered && data.extras) {
+      const programs = (data.extras.programs ?? []).map((program) => `<span class="badge">${escapeHtml(program.name || 'Program')}</span>`).join(' ');
+      const attendance = data.extras.attendance_by_status || {};
+      const attendanceText = Object.entries(attendance).length
+        ? Object.entries(attendance).map(([status, count]) => `${escapeHtml(status)}: ${escapeHtml(count)}`).join(' · ')
+        : 'belum tercatat';
+      const unpaid = data.extras.unpaid || {};
+      extrasHtml = `
+        <p class="section-subtitle">Program aktif</p>
+        <div class="program-list">${programs || '<span class="muted">—</span>'}</div>
+        <p class="section-subtitle">Kehadiran bimbel</p>
+        <div class="schedule-meta">${attendanceText}</div>
+        <p class="section-subtitle">Tagihan</p>
+        <div class="schedule-meta">${escapeHtml(unpaid.open_invoices ?? 0)} tagihan terbuka · sisa ${rupiah(unpaid.remaining_amount ?? 0)}</div>`;
+    } else {
+      extrasHtml = '<p class="muted" style="margin-top:8px">Laporan bimbel (program aktif, kehadiran, dan tagihan) tersedia untuk siswa yang terdaftar pada program bimbel.</p>';
+    }
+    elements.progressBody.innerHTML = `
+      <p>${kindBadge}</p>
+      <dl class="kv" style="margin-top:10px">
+        <dt>Sesi tryout</dt><dd>${escapeHtml(summary.total_sessions ?? 0)}</dd>
+        <dt>Soal dinilai</dt><dd>${escapeHtml(summary.total_questions ?? 0)} soal · ${escapeHtml(summary.pct_correct ?? '—')}% benar${trend}</dd>
+      </dl>
+      <p class="section-subtitle">Penguasaan per mapel</p>
+      ${masteryRows}
+      <p class="section-subtitle">Topik perlu ditingkatkan</p>
+      ${weakRows}
+      ${extrasHtml}`;
+  }
+
   async function loadAll() {
-    const [me, invoices, schedules, results] = await Promise.all([
+    const [me, invoices, schedules, results, progress] = await Promise.all([
       api('/me'),
       api('/invoices'),
       api('/schedules'),
-      api('/results')
+      api('/results'),
+      api('/progress').catch(() => null)
     ]);
     renderProfile(me);
     renderInvoices(invoices);
@@ -312,6 +369,7 @@
     renderSchedules(schedules, calendarLink?.url);
     renderResults(results);
     renderRemedial();
+    renderProgress(progress);
   }
 
   function renderRemedial() {

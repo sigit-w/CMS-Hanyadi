@@ -8,6 +8,7 @@ import {
   newRefreshToken, hashToken, ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
 } from './auth.js';
 import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
+import { loadStudentProgress } from './tryoutReportRoutes.js';
 
 export const parentRouter = Router();
 
@@ -390,6 +391,75 @@ parentRouter.get('/results', requireParent, asyncHandler(async (req, res) => {
     };
   });
   res.json({ ok: true, data: { results }, meta: nowMeta() });
+}));
+
+// ---------------- Progres belajar (Fase 6az) ----------------
+// Siswa terdaftar (enrollment bimbel aktif) mendapat laporan lebih lengkap
+// daripada siswa tryout saja (akun siswa tanpa enrollment aktif).
+parentRouter.get('/progress', requireParent, asyncHandler(async (req, res) => {
+  const participantId = req.parent.effectiveChildId;
+  const granted = await Promise.all([
+    loadStudentProgress(participantId),
+    query(
+      `SELECT p.id, p.name, e.status, e.started_at::text AS started_at, e.ended_at::text AS ended_at
+         FROM bimbel_enrollments e
+         JOIN program_belajar p ON p.id = e.program_id
+        WHERE e.siswa_id = $1 AND e.status = 'active'
+        ORDER BY e.created_at DESC
+        LIMIT 5`,
+      [participantId]
+    )
+  ]);
+  const [progress, programs] = granted;
+  const kind = programs.rows.length ? 'terdaftar' : 'tryout_saja';
+  let extras = null;
+  if (kind === 'terdaftar') {
+    const [attendance, unpaid] = await Promise.all([
+      query(
+        `SELECT a.status, count(*)::int AS total
+           FROM bimbel_attendance a
+          WHERE a.siswa_id = $1 AND a.kind = 'siswa'
+          GROUP BY a.status`,
+        [participantId]
+      ),
+      query(
+        `SELECT count(*)::int AS open_invoices,
+                COALESCE(SUM(GREATEST(i.amount - i.discount_amount - COALESCE(paid.total, 0), 0)), 0)::text AS remaining_amount
+           FROM bimbel_invoices i
+           LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM bimbel_payments GROUP BY invoice_id) paid
+             ON paid.invoice_id = i.id
+          WHERE i.siswa_id = $1 AND i.status IN ('unpaid', 'partial')`,
+        [participantId]
+      )
+    ]);
+    const attendanceByStatus = {};
+    for (const row of attendance.rows) attendanceByStatus[row.status] = Number(row.total ?? 0);
+    extras = {
+      programs: programs.rows.map((row) => ({ ...row, id: Number(row.id) })),
+      attendance_by_status: attendanceByStatus,
+      unpaid: {
+        open_invoices: Number(unpaid.rows[0]?.open_invoices ?? 0),
+        remaining_amount: unpaid.rows[0]?.remaining_amount ?? '0'
+      }
+    };
+  }
+  res.json({
+    ok: true,
+    data: {
+      kind,
+      child_id: participantId,
+      progress: {
+        summary: progress.summary,
+        mastery_mapel: progress.mastery_mapel,
+        mastery_difficulty: progress.mastery_difficulty,
+        weak_topics_by_mapel: progress.weak_topics_by_mapel,
+        history: progress.history.slice(0, 12)
+      },
+      extras,
+      meta: nowMeta()
+    },
+    meta: nowMeta()
+  });
 }));
 
 // ---------------- Feed kalender iCal (Fase 6as) ----------------

@@ -126,6 +126,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6aw-backlog.md` | Backlog Fase 6aw: picker siswa skala ratusan |
 | `tasks/phase6ax-backlog.md` | Backlog Fase 6ax: pindah menu Download ke Pengaturan Umum |
 | `tasks/phase6ay-backlog.md` | Backlog Fase 6ay: isolasi cookie sesi per aplikasi (ADR-045), toggle password, WA_API_PATH |
+| `tasks/phase6az-backlog.md` | Backlog Fase 6az: topik lemah per mapel + progres siswa di portal (dua kind) |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -185,6 +186,8 @@ Fase 6aw dikerjakan dan ter-deploy 2026-12-24: daftar siswa Progres dibatasi 25 
 Fase 6ax dikerjakan dan ter-deploy 2026-12-24: menu Download Dok API & Download Panduan Dashboard dipindahkan dari sidebar ke kartu Dokumentasi tersendiri di halaman Pengaturan Umum, tetap digerbang `docs.read` dan endpoint yang sama (live tanpa login tetap 401). QA-66 lulus (`phase6ax.mjs` 2/2 + regresi `auth-rbac`); `REL-54` GO.
 
 Fase 6ay dikerjakan dan ter-deploy 2026-12-25: nama cookie sesi dipisah per aplikasi (`portal_*`, `tutor_*`, `tryout_*`; BO tetap lama, ADR-045) sehingga login siswa di portal tidak lagi menimpa sesi admin di BO, tombol mata pada semua input password, dan path WA diatur via `WA_API_PATH`. QA-67 lulus termasuk integrasi kedua sesi hidup bersamaan; `REL-55` GO.
+
+Fase 6az dikerjakan dan ter-deploy 2026-12-25: laporan Progres Siswa kini menyebut seluruh topik lemah per mapel (beberapa topik per mapel, definisi sama dengan remedial), dan portal orang tua mendapat panel Progres Belajar dengan dua kind — siswa terdaftar (enrollment aktif, laporan lengkap + extras program/kehadiran/tagihan) vs siswa tryout saja (progres tryout saja). QA-68 lulus termasuk integrasi kedua kind; `REL-56` GO.
 
 ## Ritme Kerja
 

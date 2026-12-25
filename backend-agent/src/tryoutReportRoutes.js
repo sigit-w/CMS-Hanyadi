@@ -732,7 +732,7 @@ tryoutReportRouter.get('/reports/tryout', authorize('tryout_reports.read'), asyn
 }));
 
 // ---------------- Progres siswa ----------------
-async function loadStudentProgress(participantId) {
+export async function loadStudentProgress(participantId) {
   const participantRows = await query(
     `SELECT p.id, p.nama, p.sekolah, p.kelas, p.jenjang_kode, p.jenjang_nama, p.program_belajar_id
        FROM tryout_participants p
@@ -742,7 +742,7 @@ async function loadStudentProgress(participantId) {
   const participant = participantRows.rows[0];
   if (!participant) throw new ApiError('NOT_FOUND', 'Peserta tidak ditemukan', 404);
 
-  const [totalsRows, historyRows, mapelRows, difficultyRows, violationRows] = await Promise.all([
+  const [totalsRows, historyRows, mapelRows, difficultyRows, violationRows, topicRows] = await Promise.all([
     query(
       `SELECT count(DISTINCT ts.session_id)::int AS total_sessions,
               count(ts.id)::int AS total_questions,
@@ -834,6 +834,20 @@ async function loadStudentProgress(participantId) {
          JOIN tryout_attempts a ON a.id = v.attempt_id
         WHERE a.participant_id = $1`,
       [participantId]
+    ),
+    query(
+      `SELECT q.topic, m.id AS mapel_id, m.code AS mapel_code, m.name AS mapel,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE ts.is_correct)::int AS correct,
+              round(100.0 * count(*) FILTER (WHERE ts.is_correct) / nullif(count(*), 0), 1) AS pct
+         FROM tryout_submissions ts
+         JOIN questions q ON q.id = ts.question_id
+         JOIN mapels m ON m.id = q.mapel_id
+        WHERE ts.participant_id = $1 AND ts.version = 'v1'
+          AND ts.grading_status <> 'pending'
+          AND q.topic IS NOT NULL AND q.topic <> ''
+        GROUP BY q.topic, m.id, m.code, m.name`,
+      [participantId]
     )
   ]);
 
@@ -868,6 +882,40 @@ async function loadStudentProgress(participantId) {
   const lastScore = trend.length ? trend[trend.length - 1].score : null;
   const prevScore = trend.length > 1 ? trend[trend.length - 2].score : null;
 
+  // Topik lemah per mapel (Fase 6az): semua topik berakurasi <60% dengan
+  // minimal 2 soal dinilai — beberapa topik per mapel, terlemah lebih dulu.
+  const weakTopics = topicRows.rows
+    .map((row) => ({
+      topic: row.topic,
+      mapel_id: Number(row.mapel_id),
+      mapel_code: row.mapel_code,
+      mapel: row.mapel,
+      total: Number(row.total ?? 0),
+      correct: Number(row.correct ?? 0),
+      pct: row.pct === null ? null : Number(row.pct)
+    }))
+    .filter((row) => row.pct !== null && row.pct < 60 && row.total >= 2)
+    .sort((a, b) => a.pct - b.pct || b.total - a.total || a.topic.localeCompare(b.topic));
+  const weakByMapelMap = new Map();
+  for (const row of weakTopics) {
+    if (!weakByMapelMap.has(row.mapel_id)) {
+      weakByMapelMap.set(row.mapel_id, {
+        mapel_id: row.mapel_id,
+        mapel: row.mapel,
+        mapel_code: row.mapel_code,
+        topics: []
+      });
+    }
+    weakByMapelMap.get(row.mapel_id).topics.push({
+      topic: row.topic,
+      total: row.total,
+      correct: row.correct,
+      pct: row.pct
+    });
+  }
+  const weak_topics_by_mapel = [...weakByMapelMap.values()]
+    .sort((a, b) => a.topics[0].pct - b.topics[0].pct || a.mapel.localeCompare(b.mapel));
+
   return {
     participant,
     summary: {
@@ -888,7 +936,9 @@ async function loadStudentProgress(participantId) {
     trend,
     history,
     mastery_mapel: mapelRows.rows,
-    mastery_difficulty: difficultyRows.rows
+    mastery_difficulty: difficultyRows.rows,
+    weak_topics: weakTopics,
+    weak_topics_by_mapel
   };
 }
 
@@ -923,12 +973,13 @@ tryoutReportRouter.get('/reports/student-progress', authorize('tryout_reports.re
 tryoutReportRouter.get('/reports/student-progress/export.xlsx', authorize('tryout_reports.read'), asyncHandler(async (req, res) => {
   const participantId = parseId(req.query.participant_id, 'participant_id');
   const progress = await loadStudentProgress(participantId);
-  const { participant, summary, history, masteryMapel, masteryDifficulty } = {
+  const { participant, summary, history, masteryMapel, masteryDifficulty, weakTopicsByMapel } = {
     participant: progress.participant,
     summary: progress.summary,
     history: progress.history,
     masteryMapel: progress.mastery_mapel,
-    masteryDifficulty: progress.mastery_difficulty
+    masteryDifficulty: progress.mastery_difficulty,
+    weakTopicsByMapel: progress.weak_topics_by_mapel ?? []
   };
 
   const workbook = new ExcelJS.Workbook();
@@ -1005,6 +1056,32 @@ tryoutReportRouter.get('/reports/student-progress/export.xlsx', authorize('tryou
       cell.font = reportFont('Calibri', 11, false);
       cell.border = reportBorder();
     }
+  }
+
+  sheet.addRow([]);
+  const weakTitle = sheet.addRow(['TOPIK PERLU DITINGKATKAN PER MAPEL']);
+  weakTitle.font = reportFont('Calibri', 12, true);
+  const weakHeader = sheet.addRow(['MAPEL', 'TOPIK', 'SOAL DINILAI', 'BENAR', '% BENAR']);
+  for (let column = 1; column <= weakHeader.cellCount; column += 1) {
+    const cell = weakHeader.getCell(column);
+    cell.font = reportFont('Calibri', 11, true);
+    cell.fill = reportFill();
+    cell.border = reportBorder();
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  }
+  if (weakTopicsByMapel.length) {
+    for (const group of weakTopicsByMapel) {
+      for (const topic of group.topics) {
+        const cells = sheet.addRow([group.mapel, topic.topic, Number(topic.total ?? 0), Number(topic.correct ?? 0), Number(topic.pct ?? 0)]);
+        for (let column = 1; column <= cells.cellCount; column += 1) {
+          const cell = cells.getCell(column);
+          cell.font = reportFont('Calibri', 11, false);
+          cell.border = reportBorder();
+        }
+      }
+    }
+  } else {
+    sheet.addRow(['Tidak ada topik lemah (semua topik terisi berakurasi >= 60% atau soal dinilai kurang dari 2 per topik).']);
   }
 
   sheet.addRow([]);
