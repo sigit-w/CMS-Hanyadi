@@ -708,6 +708,11 @@ router.post('/api/v1/presentation/attempts/submit-all', requireTryoutSession(), 
         gradeSubmissionPayload(question, payload)
       );
     }
+    // Draft server sesi ini tidak lagi diperlukan setelah submit resmi (ADR-046).
+    await client.query(
+      'DELETE FROM tryout_answer_drafts WHERE owner_id = $1 AND session_id = $2',
+      [ownerId, session.id]
+    );
     await client.query('COMMIT');
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch {}
@@ -838,6 +843,76 @@ router.post('/api/v1/presentation/cbt/attempt/autosave', requireTryoutSession(),
     data: { question_id: questionId, saved_at: new Date().toISOString() },
     meta: nowMeta()
   });
+}));
+
+// Draft jawaban server untuk sesi non-CBT (Fase 6bd, ADR-046).
+router.get('/api/v1/presentation/drafts', requireTryoutSession(), asyncHandler(async (req, res) => {
+  await assertPasswordChanged(req.auth);
+  const session = await resolvePresentationSession(req.auth, requestedSessionId(req));
+  assertEventOpen(session);
+  const { rows } = await pool.query(
+    `SELECT question_id, answer, saved_value, updated_at
+       FROM tryout_answer_drafts
+      WHERE owner_id = $1 AND session_id = $2
+      ORDER BY question_id`,
+    [assignmentOwnerId(req.auth), session.id]
+  );
+  res.json({
+    ok: true,
+    data: {
+      drafts: rows.map((row) => ({
+        question_id: Number(row.question_id),
+        payload: row.answer,
+        saved_value: row.saved_value,
+        updated_at: row.updated_at
+      }))
+    },
+    meta: nowMeta()
+  });
+}));
+
+router.post('/api/v1/presentation/drafts', requireTryoutSession(), asyncHandler(async (req, res) => {
+  await assertPasswordChanged(req.auth);
+  const session = await resolvePresentationSession(req.auth, requestedSessionId(req));
+  assertEventOpen(session);
+  if (session.cbt_enabled) {
+    throw new ApiError('CONFLICT', 'Draft non-CBT tidak tersedia untuk sesi CBT; gunakan autosave attempt', 409);
+  }
+  const entries = req.body?.answers;
+  if (!Array.isArray(entries) || entries.length < 1 || entries.length > 100) {
+    throw new ApiError('VALIDATION_ERROR', 'answers wajib berupa array 1 sampai 100 entri');
+  }
+  const assigned = await sessionQuestions(session.id);
+  const assignedIds = new Set(assigned.map((row) => Number(row.question_id)));
+  const ownerId = assignmentOwnerId(req.auth);
+  const seen = new Set();
+  let saved = 0;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new ApiError('VALIDATION_ERROR', 'Setiap draft wajib berupa objek');
+    }
+    const questionId = parseId(entry.question_id);
+    if (seen.has(questionId)) {
+      throw new ApiError('VALIDATION_ERROR', 'question_id tidak boleh duplikat');
+    }
+    seen.add(questionId);
+    if (!assignedIds.has(questionId)) {
+      throw new ApiError('FORBIDDEN', 'Soal tidak termasuk daftar tryout ini', 403);
+    }
+    const question = await approvedQuestion(questionId);
+    const draft = validateDraft(question, entry);
+    const storedPayload = question.question_type === 'true_false' ? { answers: draft } : draft;
+    await pool.query(
+      `INSERT INTO tryout_answer_drafts (owner_id, session_id, question_id, answer, saved_value, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, now())
+       ON CONFLICT (owner_id, session_id, question_id)
+       DO UPDATE SET answer = EXCLUDED.answer, saved_value = EXCLUDED.saved_value, updated_at = now()`,
+      [ownerId, session.id, questionId, JSON.stringify(storedPayload),
+       entry.saved_value === undefined ? null : JSON.stringify(entry.saved_value)]
+    );
+    saved += 1;
+  }
+  res.json({ ok: true, data: { saved }, meta: nowMeta() });
 }));
 
 router.post('/api/v1/presentation/cbt/attempt/flag', requireTryoutSession(), asyncHandler(async (req, res) => {

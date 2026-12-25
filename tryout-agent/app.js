@@ -44,6 +44,10 @@
     timerId: null,
     fullscreenArmed: false,
     pendingSaves: new Set(),
+    dirtyServerDrafts: new Map(),
+    unsentCbtDrafts: new Map(),
+    serverDraftTimer: null,
+    localDraftSavedAt: 0,
     lastFocusLossAt: 0,
     suppressFocusViolations: false,
     suppressViolations: false,
@@ -640,6 +644,11 @@
     state.locked = false;
     state.fullscreenArmed = false;
     state.pendingSaves = new Set();
+    state.dirtyServerDrafts = new Map();
+    state.unsentCbtDrafts = new Map();
+    window.clearTimeout(state.serverDraftTimer);
+    state.serverDraftTimer = null;
+    state.localDraftSavedAt = 0;
     state.lastFocusLossAt = 0;
     state.suppressViolations = false;
     elements.timerDisplay.hidden = true;
@@ -756,6 +765,7 @@
       state.total = data.pagination.total;
       state.page = page;
       if (restoreLocalDraft()) setSaveStatus('Draft sebelumnya dipulihkan');
+      await restoreServerDrafts();
       renderFinalizeButton();
       if (!state.activeId && state.questions.length) {
         await openQuestion(questionId(state.questions[0]));
@@ -863,16 +873,20 @@
     const key = localDraftKey();
     if (!key) return;
     try {
+      state.localDraftSavedAt = Date.now();
       window.localStorage.setItem(key, JSON.stringify({
         answers: state.answers,
         answerPayloads: state.answerPayloads,
         answerMeta: state.answerMeta,
-        savedAt: Date.now()
+        savedAt: state.localDraftSavedAt
       }));
     } catch { /* penyimpanan lokal tidak tersedia di perangkat ini */ }
   }
 
   function clearLocalDraft() {
+    window.clearTimeout(state.serverDraftTimer);
+    state.serverDraftTimer = null;
+    state.dirtyServerDrafts = new Map();
     const key = localDraftKey();
     if (!key) return;
     try { window.localStorage.removeItem(key); } catch { /* abaikan */ }
@@ -886,6 +900,7 @@
       if (!raw) return false;
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return false;
+      state.localDraftSavedAt = Number(saved.savedAt ?? 0);
       const known = new Set(state.questions.map((q) => String(questionId(q))));
       let restored = false;
       for (const [qid, value] of Object.entries(saved.answers || {})) {
@@ -903,6 +918,7 @@
 
   async function saveDraft(id, payload, savedValue) {
     state.answers[String(id)] = savedValue;
+    state.unsentCbtDrafts.set(String(id), payload);
     renderList();
     setSaveStatus('Menyimpan jawaban…');
     let failed = false;
@@ -915,6 +931,7 @@
       setSaveStatus('Gagal menyimpan jawaban', true);
       toast(error.message, true);
     }).finally(() => {
+      if (state.unsentCbtDrafts.get(String(id)) === payload) state.unsentCbtDrafts.delete(String(id));
       state.pendingSaves.delete(request);
       if (!failed && state.pendingSaves.size === 0 && !state.locked) {
         setSaveStatus(`Jawaban tersimpan ${saveStamp()}`);
@@ -933,12 +950,99 @@
     };
     renderList();
     persistLocalDraft();
+    state.dirtyServerDrafts.set(String(id), { payload: collected.payload, savedValue: collected.savedValue });
+    scheduleServerDraftSync();
     setSaveStatus(`Tersimpan di perangkat ini ${saveStamp()}`);
   }
 
   async function flushDrafts() {
     await Promise.all([...state.pendingSaves]);
   }
+
+  // Autosave draft non-CBT ke server + pemulihan lintas perangkat (Fase 6bd, ADR-046)
+  function scheduleServerDraftSync() {
+    if (isCbt()) return;
+    window.clearTimeout(state.serverDraftTimer);
+    state.serverDraftTimer = window.setTimeout(() => { syncServerDrafts().catch(() => {}); }, 4000);
+  }
+
+  async function syncServerDrafts() {
+    window.clearTimeout(state.serverDraftTimer);
+    state.serverDraftTimer = null;
+    if (isCbt() || !state.dirtyServerDrafts.size || state.locked) return;
+    const batch = [...state.dirtyServerDrafts.entries()].map(([qid, value]) => ({
+      question_id: Number(qid), ...value.payload, saved_value: value.savedValue ?? null
+    }));
+    try {
+      await api('/presentation/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withSession({ answers: batch }))
+      });
+      for (const entry of batch) {
+        const qid = String(entry.question_id);
+        const current = state.dirtyServerDrafts.get(qid);
+        if (current && current.payload === state.answerPayloads[qid]) {
+          state.dirtyServerDrafts.delete(qid);
+        }
+      }
+    } catch { /* draft lokal tetap ada; pagehide akan mencoba lewat beacon */ }
+  }
+
+  async function restoreServerDrafts() {
+    if (isCbt()) return;
+    try {
+      const data = await api(`/presentation/drafts${sessionQuery('?')}`);
+      const drafts = data.drafts ?? [];
+      if (!drafts.length) return;
+      const known = new Map(state.questions.map((q) => [String(questionId(q)), q]));
+      let restored = false;
+      for (const draft of drafts) {
+        const qid = String(draft.question_id);
+        const question = known.get(qid);
+        if (!question) continue;
+        const serverTime = draft.updated_at ? Date.parse(draft.updated_at) : 0;
+        if (state.answerPayloads[qid] && serverTime <= (state.localDraftSavedAt || 0)) continue;
+        state.answerPayloads[qid] = draft.payload;
+        if (draft.saved_value !== null && draft.saved_value !== undefined) {
+          state.answers[qid] = draft.saved_value;
+        }
+        if (!state.answerMeta[qid]) {
+          state.answerMeta[qid] = {
+            question_type: question.question_type,
+            statement_count: Array.isArray(draft.payload?.answers) ? draft.payload.answers.length : 0
+          };
+        }
+        restored = true;
+      }
+      if (restored) {
+        persistLocalDraft();
+        setSaveStatus('Draft server dipulihkan');
+      }
+    } catch { /* draft lokal tetap berlaku */ }
+  }
+
+  function beaconDrafts() {
+    if (state.locked) return;
+    try {
+      if (isCbt()) {
+        for (const [qid, payload] of state.unsentCbtDrafts) {
+          const body = JSON.stringify(withSession({ question_id: Number(qid), ...payload }));
+          navigator.sendBeacon(`${API}/presentation/cbt/attempt/autosave`, new Blob([body], { type: 'application/json' }));
+        }
+        return;
+      }
+      if (state.dirtyServerDrafts.size) {
+        const answers = [...state.dirtyServerDrafts.entries()].map(([qid, value]) => ({
+          question_id: Number(qid), ...value.payload, saved_value: value.savedValue ?? null
+        }));
+        const body = JSON.stringify(withSession({ answers }));
+        navigator.sendBeacon(`${API}/presentation/drafts`, new Blob([body], { type: 'application/json' }));
+      }
+    } catch { /* abaikan: sesi yang berakhir tidak dapat menyimpan lagi */ }
+  }
+
+  window.addEventListener('pagehide', beaconDrafts);
 
   async function toggleFlag(id, button) {
     if (state.locked) return;

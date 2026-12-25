@@ -1047,3 +1047,17 @@ Atas permintaan pemilik, ketiga dokumentasi diperbarui sekali lagi agar mencakup
 | REL-59 | Release | P0 | done / GO | DOC-36 | Build FE ter-deploy; deck live 41 slide; kedua endpoint dokumen 401 tanpa login; rollback = revert commit |
 
 Catatan PM 2026-12-25: data simulasi Fase 6bb tetap dipertahankan apa adanya sesuai instruksi pemilik (siswa id 564). Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
+
+## Fase 6bd — AUD-09 Lanjutan: Draft Server Non-CBT & Flush Beacon — 2026-12-25
+
+Sisa AUD-09 dari audit 6ag diselesaikan: jawaban sesi non-CBT kini **ter-autosave ke server** (tabel baru `tryout_answer_drafts`, migrasi `061`, endpoint presentation `POST/GET /presentation/drafts` dengan validasi yang sama seperti autosave CBT) selain draft lokal yang sudah ada, sehingga dapat dilanjutkan dari perangkat/browser lain; saat sesi dimuat, draft server yang lebih baru digabungkan. Pada `pagehide`, jawaban yang belum terkirim dikirim via `navigator.sendBeacon` — CBT ke autosave attempt per soal, non-CBT ke drafts massal. Submit-all sukses menghapus draft server sesi tersebut; draft tidak pernah masuk skor/laporan (ADR-046). Backlog di `pm-agent/tasks/phase6bd-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-61 | PM | P1 | done | - | Backlog 6bd, ADR-046, status board & README |
+| BE-76 | Backend | P1 | done | PM-61 | Migrasi 061 + endpoint drafts + cleanup saat submit-all (presentation service) |
+| TRY-31 | Tryout | P1 | done | BE-76 | Autosave server non-CBT (debounce), restore gabungan, beacon `pagehide` CBT & non-CBT |
+| QA-70 | QA | P0 | done | BE-76, TRY-31 | `phase6bd.mjs` 3/3 termasuk integrasi: draft tersimpan, terpulihkan, ter-upsert, terhapus setelah submit-all; fixture dibersihkan |
+| REL-60 | Release | P0 | done / GO | QA-70 | Deploy 2026-12-25: backup pra-061, migrasi 061, restart `bank-soal-presentation`, build tryout; rollback = revert commit (tabel aditif dibiarkan) |
+
+Catatan PM 2026-12-25: draft server hanya berlaku selama sesi masih dapat dikerjakan (guard sesi terbuka yang sama seperti submit); setelah submit resmi draft dihapus server maupun klien. Gate lain tidak dibuka ulang, Fase 7 tetap dibatalkan, dan data simulasi 6bb tetap dipertahankan.

@@ -130,6 +130,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6ba-backlog.md` | Backlog Fase 6ba: pembaruan Panduan Dashboard & Dok API (PDF regenerasi) |
 | `tasks/phase6bb-backlog.md` | Backlog Fase 6bb: AUD-08 dashboard beranda berbasis role + data simulasi dipertahankan |
 | `tasks/phase6bc-backlog.md` | Backlog Fase 6bc: pembaruan Laporan Sistem, Dok API & Panduan (putaran 2) |
+| `tasks/phase6bd-backlog.md` | Backlog Fase 6bd: AUD-09 lanjutan — draft server non-CBT + sendBeacon (ADR-046) |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -197,6 +198,8 @@ Fase 6ba dikerjakan 2026-12-25: Panduan Dashboard dan Dok API (OpenAPI v0.5.0) d
 Fase 6bb dikerjakan dan ter-deploy 2026-12-25: AUD-08 dashboard beranda berbasis role menjadi landing default BO (widget agregat digerbang permission per area + badge sidebar), disertai data simulasi tryout yang dipertahankan atas instruksi pemilik ("Siswa Simulasi Topik Lemah", siswa id 564) untuk melihat topik lemah per mapel secara langsung. QA-69 lulus termasuk konsistensi angka widget dengan sumbernya; `REL-58` GO.
 
 Fase 6bc dikerjakan 2026-12-25: Laporan Sistem diperbarui menjadi 41 slide (dua slide update Fase 6ah–6bb), Panduan mendapat subbab Beranda, dan OpenAPI v0.5.1 memuat `/dashboard/summary`; kedua PDF dokumentasi dibuat ulang. `REL-59` GO.
+
+Fase 6bd dikerjakan dan ter-deploy 2026-12-25: sisa AUD-09 ditutup — jawaban non-CBT ter-autosave ke server (migrasi `061`, endpoint drafts presentation, ADR-046) dan dapat dipulihkan lintas perangkat, plus flush `sendBeacon` saat `pagehide` untuk jawaban CBT/non-CBT yang belum terkirim. QA-70 lulus termasuk siklus draft→submit→terhapus; `REL-60` GO.
 
 ## Ritme Kerja
 
