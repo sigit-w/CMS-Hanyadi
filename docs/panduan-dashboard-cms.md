@@ -2,7 +2,7 @@
 
 **Bank Soal — Hanyadi Virtual Office**
 
-Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal, lembar soal, tryout (termasuk CBT dan pendaftar mandiri berbayar), laporan hasil tryout, serta modul Bimbel (siswa, program belajar, tutor, ruangan, jadwal, tagihan, dan fee pengajar). Bagian akhir memuat matriks hak akses dan alur kerja ujung ke ujung.
+Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal, lembar soal, tryout (termasuk CBT dan pendaftar mandiri berbayar), laporan hasil tryout, serta modul Bimbel (siswa, program belajar, tutor, ruangan, jadwal, tagihan, dan fee pengajar). Bagian akhir memuat matriks hak akses dan alur kerja ujung ke ujung. Panduan ini juga mencakup penilaian esai, analisis soal, paket remedial, portal orang tua dan portal tutor, serta antrean notifikasi WhatsApp.
 
 ---
 
@@ -14,6 +14,8 @@ Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal
 - Menu di sidebar dikelompokkan menjadi **Manajemen Soal**, **Manajemen Tryout**, **Manajemen Bimbel**, dan **Setting**. Menu yang tidak Anda miliki izinnya tidak akan tampil — hak akses (RBAC) diatur per operasi CRUD (lihat Lampiran A).
 - Gunakan menu **Buat User** / **Kelola Role** (hanya admin) untuk mengelola akun pengguna CMS dan role.
 - Untuk keluar, gunakan tombol **Log Out** di sidebar. Sesi login berakhir otomatis bila ditutup administrator atau password diubah.
+- Satu browser dapat dipakai bersamaan untuk login di BO, portal orang tua, portal tutor, dan aplikasi tryout — sesi tiap aplikasi terpisah dan tidak saling menimpa (Fase 6ay).
+- Setiap input password memiliki tombol mata untuk menampilkan/menyembunyikan isi ketikan.
 
 ### 1.2 Istilah penting
 
@@ -23,6 +25,8 @@ Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal
 - **Tryout**: satu event/package ujian yang berisi beberapa **sesi** (satu sesi = satu mapel di satu jadwal).
 - **CBT**: mode ujian online di aplikasi tryout peserta (dengan pengacakan soal/opsi, mode layar penuh, dan pencatatan pelanggaran bila diatur).
 - **Snapshot**: harga/komposisi yang dikunci saat siswa mendaftar Bimbel; perubahan tarif kemudian tidak memengaruhi siswa lama.
+- **Topik**: label materi pada soal (mis. *Pecahan*); dipakai untuk analisis penguasaan per topik dan paket remedial.
+- **Stimulus**: teks pengantar yang tampil sebelum stem pada soal-soal yang berbagi konteks yang sama.
 
 ---
 
@@ -42,6 +46,7 @@ Halaman ini memiliki dua tab: **Buat Soal** dan **Daftar Soal**.
    - Jawaban Singkat
    - Esai/Uraian
 2. Tulis **stem** (pertanyaan), opsi/pernyataan beserta tanda mana yang benar, **kunci**, dan **pembahasan**. Gambar soal dapat diunggah (PNG/JPG/WebP).
+3. Isi **topik** soal (teks bebas, mis. *Pecahan*, *Bangun Datar*) — topik dipakai pada analisis hasil dan rekomendasi remedial. Soal dapat diberi **stimulus** (teks konteks bersama yang tampil sebelum stem di aplikasi peserta, hasil, dan PDF). Rumus matematika dapat ditulis dengan notasi LaTeX `$...$` (sebaris) atau `$$...$$` (tampilan) dan dirender otomatis di dashboard maupun aplikasi tryout; pada PDF rumus masih tercetak sebagai teks LaTeX.
 3. Simpan. Soal manual dari CMS masuk ke antrean **Need Review** sebelum terbit di bank soal.
 
 **Impor soal**
@@ -69,6 +74,11 @@ Halaman ini memiliki dua tab: **Buat Soal** dan **Daftar Soal**.
 3. Simpan, lalu lembar siap dipakai pada sesi tryout.
 4. Dari daftar lembar, unduh **PDF lembar soal tanpa kunci**. Unduhan berisi kunci hanya tersedia dengan permission khusus `tryout_questions.key_export`.
 
+### 2.4 Analisis Soal (`#/reports/question-analysis`)
+
+- Metrik kualitas tiap butir soal dari jawaban yang **sudah dinilai** saja (jawaban esai yang masih menunggu tidak dihitung): jumlah penggunaan pada lembar aktif, jumlah pengerjaan, % benar, dan indeks daya beda sederhana (perbandingan kelompok atas–bawah).
+- Saring dengan pencarian, mapel, jenjang, topik bebas, dan tingkat kesulitan untuk menandai soal yang terlalu mudah/sulit atau mulai usang.
+
 ---
 
 ## 3. Manajemen Tryout
@@ -80,8 +90,9 @@ Halaman ini memiliki dua tab: **Buat Soal** dan **Daftar Soal**.
 1. Isi nama tryout, **jenjang**, jadwal mulai–selesai, dan **biaya pendaftaran** (0 = gratis).
 2. Tambahkan satu sesi per mapel: nama sesi, mapel, dan lembar soal yang dipakai. Satu sesi tepat satu mapel.
 3. Atur sesi bila perlu: pengacakan soal/opsi, wajib layar penuh, durasi CBT, dan batas pelanggaran.
-4. Pilih peserta awal bila sudah ada (dapat ditambah kemudian).
-5. Simpan. Tautan pendaftaran publik (`/daftar/{slug}`) dibangkitkan otomatis — gunakan tombol salin untuk membagikannya.
+4. Atur **visibilitas hasil** sesi: apa yang boleh dilihat peserta setelah selesai — hanya administrator (bawaan), skor saja, atau skor + pembahasan/kunci — dan **waktu rilis hasil** (hasil ditahan sampai waktu itu tiba). Jawaban esai/jawaban singkat yang belum dinilai tidak masuk skor sampai dinilai di halaman Penilaian Esai.
+**5. Pilih peserta awal bila sudah ada (dapat ditambah kemudian).
+6. Simpan. Tautan pendaftaran publik (`/daftar/{slug}`) dibangkitkan otomatis — gunakan tombol salin untuk membagikannya.
 
 **Daftar tryout**
 
@@ -128,9 +139,15 @@ Halaman ini dibuka dari daftar tryout. Isinya dua bagian:
 ### 3.5 Progres Siswa (`#/reports/student-progress`)
 
 - Saring siswa dengan **Nama/Sekolah**, **Jenjang**, dan **Kelas** (filter bekerja di server, tetap ringan untuk ribuan siswa).
-- Tab **Detail Siswa**: pilih siswa untuk melihat KPI (total sesi, total soal, % benar, rata-rata, skor terakhir, pelanggaran), **benchmark kohort** sejenjang-sekelas, **catatan otomatis** (mapel terlemah, pola soal sulit, tren, pelanggaran berulang), **grafik tren skor per mapel** (garis berwarna per mapel; arahkan kursor ke titik untuk detail), penguasaan per mapel dan per tingkat kesulitan, serta tabel riwayat per sesi lengkap dengan peringkat di sesi.
+- Tab **Detail Siswa**: pilih siswa untuk melihat KPI (total sesi, total soal, % benar, rata-rata, skor terakhir, pelanggaran), **benchmark kohort** sejenjang-sekelas, **catatan otomatis** (untuk setiap mapel, **seluruh topik lemah**nya — beberapa topik per mapel — lengkap dengan persentase dan jumlah soal; pola soal sulit, tren, pelanggaran berulang), **grafik tren skor per mapel** (garis berwarna per mapel; arahkan kursor ke titik untuk detail), penguasaan per mapel (termasuk daftar topik perlu ditingkatkan per mapel) dan per tingkat kesulitan, kartu **Remedial Adaptif** untuk membuat paket latihan dari topik lemah siswa, serta tabel riwayat per sesi lengkap dengan peringkat di sesi.
 - Tab **Daftar Kohort**: tabel semua siswa sesuai filter (sesi, soal, % benar, rata-rata, skor terakhir, tren, pelanggaran), dapat diurutkan; klik nama untuk membuka detailnya.
-- **Unduh Excel** mengunduh riwayat satu siswa terpilih.
+- **Unduh Excel** mengunduh riwayat satu siswa terpilih beserta seksi topik perlu ditingkatkan per mapel.
+
+### 3.6 Penilaian Esai (`#/tryout-gradings`)
+
+- Antrean jawaban esai dan jawaban singkat yang belum dinilai, per sesi. Jawaban yang masuk antrean berstatus *pending* dan **tidak dihitung sebagai salah** — denominator skor laporan hanya berasal dari jawaban yang sudah dinilai.
+- Beri nilai **Benar/Belum tepat** beserta catatan penilaian; penilai dan waktunya tercatat. Peserta mengerjakan ulang (mode non-CBT) membuat penilaian manual terdahulu kembali ke status otomatis/pending.
+- Halaman ini hanya tampil dengan permission `tryout_grading.manage` (bawaan hanya admin).
 
 ---
 
@@ -150,7 +167,7 @@ Saat siswa mendaftar, **harga dan komposisi mapel dikunci (snapshot)** pada enro
 - **Tambah Siswa**: isi nama, email, kelas, sekolah, jenjang, lalu pilih **program belajar dan sesi jadwal**. Berikutnya muncul pilihan pembayaran sesuai mode global: pada mode Paket pilih Tenor (isi jumlah tenor) atau Full Upfront — nominal billing terisi otomatis dari biaya paket dan dapat diubah admin; pada mode Bulanan tagihan otomatis berjumlah tarif mapel paket.
 - **Diskon**: isi nominal diskon (terpisah dari nominal tagihan) beserta **alasan** (wajib bila diskon > 0). Diskon ini menjadi default dan tersalin ke setiap tagihan baru siswa.
 - **Tanggal Mulai/Jatuh Tempo** dapat diisi untuk mengatur awal billing.
-- Password awal siswa mengikuti digit nomor WA orang tua dan dapat diganti kemudian.
+- Password awal siswa dibuat **acak oleh sistem** (bukan dari nomor WA) dan **wajib diganti saat login pertama** di aplikasi tryout maupun portal; sampai diganti, soal dan data portal belum dapat dibuka. Password/PIN awal tetap tampil di dashboard sampai login pertama terjadi.
 - **Daftar Siswa**: saring nama/jenjang; ubah data, reset password, dan buat billing susulan lewat popup **Create Billing** untuk siswa yang sudah terdaftar (nominal terisi otomatis dari tagihan terakhir/paket).
 
 Catatan: siswa yang di sini adalah peserta didik bimbel. Pendaftar tryout mandiri yang belum dikonfirmasi tidak masuk daftar ini.
@@ -172,6 +189,7 @@ Catatan: siswa yang di sini adalah peserta didik bimbel. Pendaftar tryout mandir
 
 - Buat tutor: nama, kontak, catatan, **mode fee** — *flat bulanan* (nominal tetap) atau *per sesi* (tarif per sesi terlaksana) — dan nominalnya.
 - Daftar tutor dapat diubah/dihapus dan dinonaktifkan.
+- Tutor dapat diberi **username + password portal** (opsional): tutor login di portal tutor (`tutor.hanyadi.web.id`) dan wajib mengganti password pada login pertama. Portal tutor hanya menampilkan jadwal mengajar dan payout miliknya sendiri.
 
 ### 4.6 Ruang Kelas (`#/bimbel/ruang-kelas`)
 
@@ -186,6 +204,7 @@ Ada dua hal berbeda yang sama-sama disebut "sesi": **template jadwal mingguan** 
 - **Daftar Sesi**: ubah status sesi (mis. terlaksana/batal), isi **absensi** tutor dan siswa, hapus sesi, atau **Salin +7 hari** untuk menduplikasi sesi ke minggu berikutnya.
 - **Kalender Mingguan**: tab kalender menampilkan sesi satu minggu penuh (navigasi minggu lalu/berikutnya/hari ini) berisi jam, program, tutor, ruang, status, dan jumlah siswa. Klik sesi untuk melompat ke detail dan kehadirannya di daftar.
 - Payout tutor hanya menghitung sesi yang berstatus terlaksana; kehadiran tutor terekam per sesi.
+- **Tautan meeting**: sesi dapat dilengkapi `meeting_url` (mis. Google Meet) lewat form sesi manual atau duplikasi ("Salin +7 hari"); tautan tampil pada jadwal di portal orang tua untuk sesi terkait dan dapat dilanggan lewat feed kalender `.ics` per anak (lihat 7.1).
 
 ### 4.8 Keuangan / Tagihan Paket (`#/bimbel/tagihan-paket`)
 
@@ -206,13 +225,14 @@ Ada dua hal berbeda yang sama-sama disebut "sesi": **template jadwal mingguan** 
 
 ### 5.1 Pengaturan Umum (`#/mapels`)
 
-Berisi lima kartu:
+Berisi enam kartu:
 
 1. **Metode Tagihan Bimbel** — pilih *Paket* (tenor/upfront) atau *Bulanan per mapel* untuk seluruh sistem. Perubahan meminta konfirmasi dan hanya memengaruhi pendaftaran baru.
 2. **Rekening Pembayaran Tryout** — nama bank, nama pemilik, dan nomor rekening yang tampil di halaman pendaftaran tryout **berbayar**.
 3. **Kelola Mapel** — tambah/ubah mapel. Kode tepat 4 karakter (huruf kapital/angka) dan unik; dipakai di filter soal, impor, tryout, dan kode lembar soal.
 4. **Jenjang Pendidikan** — tambah/ubah jenjang (kode dan nama) serta status aktifnya.
 5. **Branding** — nama dan logo **CMS** (sidebar/login/judul) dan **Tryout** (aplikasi peserta), terpisah. Logo PNG/JPG/WebP maks 2 MB, disajikan 300×300; kosongkan untuk kembali ke default.
+6. **Dokumentasi** — tombol **Download Dok API** dan **Download Panduan Dashboard** (hanya tampil dengan permission `docs.read`, bawaan hanya admin). Kedua dokumen dilindungi login dan permission yang sama.
 
 ### 5.2 Query Research Agent (`#/research-query-config`)
 
@@ -234,6 +254,16 @@ Berisi lima kartu:
 - Presentasi inventarisasi sistem (server, database, agen, domain, CMS) tertanam di halaman.
 - Gunakan tombol **Sebelumnya/Berikutnya** atau tombol panah keyboard; tombol **Buka di tab baru** membuka versi satu halaman penuh.
 
+### 5.6 Log Aktivitas (`#/audit-logs`)
+
+- Catatan append-only aksi sensitif (perubahan diskon, pembayaran, payout, persetujuan soal, reset password, unduh kunci, dan sejenisnya): siapa, kapan, dan nilai lama → baru. Log tidak dapat diubah dari dashboard.
+- Memerlukan permission `reports.read`.
+
+### 5.5 Antrean WhatsApp (`#/notifications/outbox`)
+
+- Daftar pesan WhatsApp yang masuk antrean (konfirmasi registrasi dan pengingat tagihan) beserta statusnya: *queued*, *terkirim*, *gagal*, atau *dry-run*.
+- **Proses Antrean** mengirim pesan yang masih *queued* melalui provider WA yang dikonfigurasi administrator server (`WA_API_BASE_URL`, `WA_API_TOKEN`, dan `WA_API_PATH` — bawaan `/messages`, payload `{to, body}` dengan header Bearer). Selama provider belum dikonfigurasi, pesan ditandai **dry-run** dan tidak ada pesan yang benar-benar terkirim.
+
 ---
 
 ## 6. Alur Kerja Ujung ke Ujung
@@ -245,7 +275,7 @@ Berisi lima kartu:
 3. Buat **tryout** dengan sesi-sesi dari lembar soal; tentukan gratis/berbayar dan jadwal.
 4. Bagikan tautan pendaftaran publik. Pendaftar publik tercatat sebagai *pending* sampai admin **mengonfirmasi** (atau ditolak) pada halaman peserta tryout. Pendaftar yang pengenalnya cocok tertaut ke akun siswa bimbel yang sudah ada.
 5. Peserta mengerjakan sesi pada aplikasi tryout; jawaban masuk menjadi submission/attempt.
-6. Pantau hasil di **Laporan Tryout** dan perkembangan tiap siswa di **Progres Siswa**; unduh Excel bila perlu dibagikan.
+6. Nilai jawaban esai/jawaban singkat di **Penilaian Esai**, lalu pantau hasil di **Laporan Tryout** dan perkembangan tiap siswa di **Progres Siswa** (termasuk topik lemah per mapel dan pembuatan paket remedial); unduh Excel bila perlu dibagikan. Peserta melihat hasil sesuai visibilitas sesi dan waktu rilisnya.
 
 ### 6.2 Bimbel
 
@@ -255,6 +285,29 @@ Berisi lima kartu:
 4. Jadwalkan dan laksanakan sesi di **Sesi & Jadwal**, isi absensi, tandai terlaksana.
 5. Tagihan bulanannya terbit otomatis (H-7) di **Keuangan**; catat pembayaran dan diskon bila perlu (alasan wajib).
 6. **Generate payout** tutor per periode, periksa rekonsiliasi, lalu catat pembayarannya.
+
+---
+
+## 7. Portal & Aplikasi Peserta
+
+### 7.1 Portal Orang Tua (`portal.hanyadi.web.id`)
+
+- Login hanya untuk akun **siswa aktif** (username + password peserta didik yang sama dengan login tryout), bukan akun CMS/admin dan bukan peserta umum. Satu login orang tua dapat berpindah antar-anak bila nomor WA orang tua sama (menu **Pilih anak**).
+- Panel: **Profil & Program**, **Tagihan** (lengkap dengan info rekening dan cara konfirmasi), **Jadwal Bimbel** (termasuk tautan meeting dan status kehadiran), **Hasil Tryout** (mengikuti visibilitas dan waktu rilis per sesi), tombol **Latihan remedial**, dan **Progres Belajar**.
+- **Progres Belajar** membedakan jenis siswa: *Siswa Terdaftar* (memiliki enrollment bimbel aktif) melihat laporan lengkap — ringkasan tryout, penguasaan per mapel, topik perlu ditingkatkan per mapel, program aktif, rekap kehadiran, dan ringkasan tunggakan tagihan. *Siswa Tryout Saja* (akun siswa tanpa enrollment bimbel aktif) melihat progres tryout-nya saja.
+- **Kalender**: tautan langganan `.ics` per anak dapat dipasang ke Google/Apple/Outlook Calendar sehingga jadwal bimbel tampil di kalender pribadi.
+
+### 7.2 Portal Tutor (`tutor.hanyadi.web.id`)
+
+- Login dengan username + password portal tutor (dibuat dari halaman Tutor/Pengajar, wajib diganti pada login pertama).
+- Hanya menampilkan **jadwal mengajar** dan **payout** milik tutor yang login.
+
+### 7.3 Aplikasi Tryout Peserta (`tryout.hanyadi.web.id`)
+
+- Peserta login dengan username + password/PIN akunnya, lalu memilih sesi yang tersedia dari **hub peserta** (satu login untuk semua sesi yang ditugaskan; tombol lanjut ke sesi berikutnya bila jadwal induk masih aktif).
+- Di dalam sesi tersedia **navigator nomor soal**, indikator status simpan jawaban CBT, dan draft lokal otomatis untuk mode non-CBT (jawaban tidak hilang saat halaman dimuat ulang).
+- Login pertama peserta **wajib mengganti password/PIN** sebelum soal atau data apa pun tampil.
+- Hasil yang dilihat peserta mengikuti pengaturan visibilitas sesi (3.1): administrator / skor / skor + pembahasan, sesudah waktu rilisnya.
 
 ---
 
@@ -275,6 +328,10 @@ Berisi lima kartu:
 | Kelola Role | `roles.read` | `roles.create/update/delete`, penugasan user `users.update` |
 | Buat User | `users.create` | — |
 | Laporan Sistem | `reports.read` | — (presentasi statis) |
+| Analisis Soal | `questions.read` | — (baca) |
+| Penilaian Esai | `tryout_grading.manage` | `tryout_grading.manage` (nilai) |
+| Log Aktivitas, Antrean WhatsApp | `reports.read` | proses antrean `reports.read` |
+| Dokumentasi (kartu di Pengaturan Umum) | `docs.read` | — (unduhan dokumen) |
 
 Setiap guard granular juga menerima payung lamanya (`<resource>.manage`), sehingga role custom lama tetap berfungsi. Matriks lengkap tersedia pada `x-rbac-matrix` di `openapi.yaml` dan ADR-028.
 
@@ -283,5 +340,5 @@ Setiap guard granular juga menerima payung lamanya (`<resource>.manage`), sehing
 - **Penghapusan bersifat permanen** untuk tryout, soal, program, dan sesi — periksa kembali sebelum menekan tombol hapus.
 - **Mode tagihan bersifat global**: mengganti mode hanya memengaruhi pendaftaran baru; enrollment lama memakai snapshot-nya masing-masing.
 - **Diskon tidak mengubah nominal**: `Total = Jumlah − Diskon`, dan alasan diskon selalu wajib bila nominal diskon > 0.
-- **Kredensial peserta**: peserta didik memakai username + password; peserta umum memakai username + PIN (digit WA). Kredensial pendaftar mandiri muncul setelah konfirmasi admin.
+- **Kredensial peserta**: peserta didik memakai username + password; peserta umum memakai username + PIN. Password/PIN awal dibuat acak oleh sistem (bukan dari nomor WA) dan wajib diganti pada login pertama. Kredensial pendaftar mandiri muncul setelah konfirmasi admin.
 - **Tryout berbayar**: bukti pembayaran wajib diunggah pendaftar; informasi rekening hanya tampil pada tryout berbayar.

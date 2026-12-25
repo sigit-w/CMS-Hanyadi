@@ -1,13 +1,13 @@
 openapi: 3.0.3
 info:
   title: Bank Soal CMS API
-  version: 0.4.0
+  version: 0.5.0
   description: Fase 6u/6v — tryout_events adalah induk banyak tryout_sessions; satu sesi tepat satu mapel. status terjadwal/berlangsung/selesai adalah field turunan API, bukan kolom fisik; deadline CBT
     = min(start_at sesi + durasi sesi, ends_at induk). Fase 6w / ADR-019 menambah jenjang SD/SMP/SMA, username dan kredensial WA 8–15 digit, login participant memakai username dengan fallback email/nama,
     serta ekspor XLSX tryout-only tanpa identitas/tanggal dan dengan WAKTU Asia/Jakarta dari submission terakhir. Fase 6x / ADR-020 menambah PATCH /tryouts/{id} hanya untuk name/starts_at/ends_at tanpa
     mengubah slug, serta unduhan satu ZIP berisi PDF per sesi; varian berkunci memakai permission tryout_questions.key_export. Fase 6aa / ADR-023 mewajibkan jenjang pada soal, lembar soal, tryout, dan program
     belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate
-    legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama.
+    legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama. Fase 6ay/ADR-045 memisahkan nama cookie sesi per aplikasi (portal_*, tutor_*, tryout_*; BO tetap access_token/refresh_token, fallback nama lama diterima) dan membuat path WA diatur via WA_API_PATH (bawaan /messages). Fase 6az menambah weak_topics_by_mapel pada respons progres siswa (seluruh topik berakurasi <60% per mapel, definisi sama dengan remedial) beserta seksi XLSX-nya, dan endpoint GET /api/v1/parent/progress dengan kind terdaftar/tryout_saja.
   x-rbac-matrix: |
     RBAC granular per operasi CRUD sejak migrasi 048 (ADR-028). Guard backend berbentuk
     authorizeAny('<resource>.<op>', '<resource>.manage') sehingga role lama pemegang
@@ -1262,7 +1262,7 @@ paths:
           type: integer
       responses:
         '200':
-          description: progress berisi participant, summary, trend, history, mastery_mapel, mastery_difficulty
+          description: progress berisi participant, summary, trend, history, mastery_mapel, mastery_difficulty, weak_topics, weak_topics_by_mapel (Fase 6az — semua topik <60% per mapel)
         '400':
           description: participant_id tidak valid
         '403':
@@ -3134,6 +3134,19 @@ paths:
       responses:
         '200':
           description: Daftar hasil (visible hanya bila level bukan admin, sudah rilis, dan selesai)
+        '401':
+          description: Sesi portal tidak valid
+        '403':
+          description: Bukan sesi portal orang tua
+  /api/v1/parent/progress:
+    get:
+      summary: Progres belajar anak efektif untuk portal orang tua (Fase 6az)
+      description: kind=terdaftar bila anak memiliki enrollment bimbel aktif (extras berisi program aktif, rekap kehadiran per status, ringkasan tagihan terbuka); kind=tryout_saja bila tidak (extras null). Keduanya menerima progres tryout (summary, mastery_mapel, weak_topics_by_mapel, history).
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Progres dengan pembedaan kind
         '401':
           description: Sesi portal tidak valid
         '403':

@@ -1006,3 +1006,15 @@ Atas permintaan pemilik: (1) catatan otomatis laporan Progres Siswa kini menyebu
 | REL-56 | Release | P0 | done / GO | QA-68 | Deploy 2026-12-25: restart `bank-soal-api`, build BO + portal; portal `/progress` tanpa login 401; rollback = revert commit |
 
 Catatan PM 2026-12-25: definisi "siswa terdaftar" pada batch ini adalah siswa dengan enrollment bimbel berstatus `active`; bila pemilik ingin definisi lain (mis. pernah terdaftar), endpoint cukup menyesuaikan predikatnya. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
+
+## Fase 6ba — Pembaruan Panduan Dashboard & Dok API — 2026-12-25
+
+Atas permintaan pemilik, Panduan Dashboard (`docs/panduan-dashboard-cms.md`) dan spesifikasi API (`backend-agent/openapi/openapi.yaml`, versi 0.5.0) diperbarui agar memuat fitur Fase 6ah–6az yang sebelumnya belum terdokumentasi: topik & stimulus soal, LaTeX, visibilitas hasil per sesi, Penilaian Esai, Analisis Soal, catatan topik lemah per mapel + Remedial Adaptif pada Progres Siswa, password portal tutor, tautan meeting sesi, Antrean WhatsApp (termasuk kontrak provider dan dry-run), Log Aktivitas, kartu Dokumentasi di Pengaturan Umum, bab baru portal orang tua/tutor dan aplikasi tryout peserta, serta koreksi teks usang (password awal kini acak dan wajib diganti, bukan digit WA). OpenAPI mendapat entri `GET /api/v1/parent/progress` dan catatan fase 6ay–6az. Kedua PDF dibuat ulang dengan generator yang ada (`generate-cms-guide-pdf.py`, `generate-openapi-pdf.py`) dan terverifikasi memuat konten baru; endpoint dokumen tetap 401 tanpa login. Tanpa perubahan kode aplikasi; backlog di `pm-agent/tasks/phase6ba-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-58 | PM | P1 | done | - | Backlog 6ba, status board & README |
+| DOC-35 | Dokumentasi | P1 | done | PM-58 | Panduan + openapi.yaml v0.5.0 diperbarui; kedua PDF diregenerasi |
+| REL-57 | Release | P0 | done / GO | DOC-35 | Smoke 2026-12-25: kedua endpoint dokumen 401 tanpa login, BO 200, teks PDF terverifikasi; rollback = revert commit |
+
+Catatan PM 2026-12-25: seluruh enam task pemilik pada batch ini (WA path config, progres portal dua kind, docs, topik lemah per mapel, perbaikan sesi login, toggle password) selesai sebagai Fase 6ay+6az+6ba. AUD-08 dashboard beranda berbasis role tetap backlog ready yang belum dikerjakan. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
