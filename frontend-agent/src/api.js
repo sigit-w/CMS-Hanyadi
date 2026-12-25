@@ -91,6 +91,7 @@ export const login = (username, password) =>
   rawRequest('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
 export const logout = () => rawRequest('/auth/logout', { method: 'POST' });
 export const getMe = () => request('/auth/me');
+export const getDashboardSummary = () => request('/dashboard/summary');
 export const getMapels = (params) => {
   const query = new URLSearchParams(params).toString();
   return request(`/mapels${query ? `?${query}` : ''}`);

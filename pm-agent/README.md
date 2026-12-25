@@ -128,6 +128,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6ay-backlog.md` | Backlog Fase 6ay: isolasi cookie sesi per aplikasi (ADR-045), toggle password, WA_API_PATH |
 | `tasks/phase6az-backlog.md` | Backlog Fase 6az: topik lemah per mapel + progres siswa di portal (dua kind) |
 | `tasks/phase6ba-backlog.md` | Backlog Fase 6ba: pembaruan Panduan Dashboard & Dok API (PDF regenerasi) |
+| `tasks/phase6bb-backlog.md` | Backlog Fase 6bb: AUD-08 dashboard beranda berbasis role + data simulasi dipertahankan |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -191,6 +192,8 @@ Fase 6ay dikerjakan dan ter-deploy 2026-12-25: nama cookie sesi dipisah per apli
 Fase 6az dikerjakan dan ter-deploy 2026-12-25: laporan Progres Siswa kini menyebut seluruh topik lemah per mapel (beberapa topik per mapel, definisi sama dengan remedial), dan portal orang tua mendapat panel Progres Belajar dengan dua kind — siswa terdaftar (enrollment aktif, laporan lengkap + extras program/kehadiran/tagihan) vs siswa tryout saja (progres tryout saja). QA-68 lulus termasuk integrasi kedua kind; `REL-56` GO.
 
 Fase 6ba dikerjakan 2026-12-25: Panduan Dashboard dan Dok API (OpenAPI v0.5.0) diperbarui memuat fitur 6ah–6az dan kedua PDF dibuat ulang; `REL-57` GO.
+
+Fase 6bb dikerjakan dan ter-deploy 2026-12-25: AUD-08 dashboard beranda berbasis role menjadi landing default BO (widget agregat digerbang permission per area + badge sidebar), disertai data simulasi tryout yang dipertahankan atas instruksi pemilik ("Siswa Simulasi Topik Lemah", siswa id 564) untuk melihat topik lemah per mapel secara langsung. QA-69 lulus termasuk konsistensi angka widget dengan sumbernya; `REL-58` GO.
 
 ## Ritme Kerja
 

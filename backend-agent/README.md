@@ -299,3 +299,7 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 - Respons progres siswa (`GET /reports/student-progress`) kini menyertakan `weak_topics` dan `weak_topics_by_mapel`: seluruh topik berakurasi <60% (dinilai, `v1`, topik terisi, minimal 2 soal — definisi sama dengan remedial) dikelompokkan per mapel, terlemah lebih dulu; ekspor XLSX mendapat seksi "TOPIK PERLU DITINGKATKAN PER MAPEL".
 - Endpoint baru `GET /parent/progress` untuk portal orang tua: progres tryout anak efektif dengan pembedaan `kind` = `terdaftar` (enrollment bimbel aktif — disertai `extras` berisi program aktif, rekap kehadiran per status, dan ringkasan tagihan terbuka) atau `tryout_saja` (tanpa enrollment aktif — `extras` null, progres tryout tetap tersedia).
+
+## Fase 6bb (2026-12-25) — Dashboard Beranda (AUD-08)
+
+- Endpoint baru `GET /dashboard/summary` (login CMS): widget agregat yang hanya disertakan untuk area yang permission-nya dimiliki pengguna — `sessions_today` (sesi bimbel hari ini + daftarnya), `registrations_pending`, `need_review`, `grading_pending`, `invoices_due` (jatuh tempo ≤7 hari + total sisa), `payouts_unpaid`. Halaman Beranda BO kini menjadi tujuan default (`#/`); sidebar menampilkan badge jumlah pada menu terkait.

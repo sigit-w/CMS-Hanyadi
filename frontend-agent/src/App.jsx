@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import {
-  LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight, ScrollText, MessageCircle
+  Home, LayoutDashboard, ClipboardList, ClipboardCheck, BarChart3, TrendingUp, Users, Shield, FileText, BookOpen, GraduationCap, Settings, LogOut, Menu, X, ChevronRight, ScrollText, MessageCircle
 } from 'lucide-react';
 import LoginView from './components/LoginView.jsx';
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const HomeDashboard = lazy(() => import('./pages/HomeDashboard.jsx'));
 const QuestionSheets = lazy(() => import('./pages/QuestionSheets.jsx'));
 const NeedReview = lazy(() => import('./pages/NeedReview.jsx'));
 const ResearchQueryConfig = lazy(() => import('./pages/ResearchQueryConfig.jsx'));
@@ -28,7 +29,7 @@ const BimbelBillingManagement = lazy(() => import('./pages/BimbelBillingManageme
 const BimbelSessionManagement = lazy(() => import('./pages/BimbelSessionManagement.jsx'));
 const BimbelPayoutManagement = lazy(() => import('./pages/BimbelPayoutManagement.jsx'));
 const BiayaMapelManagement = lazy(() => import('./pages/BiayaMapelManagement.jsx'));
-import { getMe, logout } from './api.js';
+import { getMe, getDashboardSummary, logout } from './api.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
@@ -101,9 +102,9 @@ const NAV_STANDALONE = [
   { path: '/users/new', hash: '#/users/new', label: 'Buat User', permission: 'users.create', icon: Users }
 ];
 
-const NAV_ITEMS = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_STANDALONE];
+const NAV_HOME = { path: '/', hash: '#/', label: 'Beranda', permission: null, icon: Home };
+const NAV_ITEMS = [NAV_HOME, ...NAV_GROUPS.flatMap((group) => group.items), ...NAV_STANDALONE];
 const ROUTE_ALIASES = {
-  '/': '/questions',
   '/questions/new': '/questions',
   '/question-sheets/new': '/question-sheets',
   '/tryouts/new': '/tryouts',
@@ -117,7 +118,7 @@ const ROUTE_ALIASES = {
 };
 const HASH_REDIRECT_ALIASES = { '/tryouts/prospektus': '/tryouts/peserta-umum' };
 
-function NavLink({ item, active, onNavigate }) {
+function NavLink({ item, active, onNavigate, badge }) {
   const Icon = item.icon;
   return (
     <a
@@ -130,6 +131,11 @@ function NavLink({ item, active, onNavigate }) {
     >
       <Icon className="h-4 w-4" />
       <span>{item.label}</span>
+      {Number(badge ?? 0) > 0 && (
+        <span className="ml-auto">
+          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{badge}</Badge>
+        </span>
+      )}
     </a>
   );
 }
@@ -141,6 +147,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [questionsRefresh, setQuestionsRefresh] = useState(0);
+  const [dashboardWidgets, setDashboardWidgets] = useState({});
   const route = useHashRoute();
   const participantsMatch = route.match(/^\/tryouts\/(\d+)\/peserta$/);
   const activePath = participantsMatch ? '/tryouts' : (ROUTE_ALIASES[route] ?? route);
@@ -155,6 +162,22 @@ export default function App() {
   }, []);
 
   useEffect(() => { setMobileOpen(false); }, [route]);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    getDashboardSummary()
+      .then((data) => { if (active) setDashboardWidgets(data.widgets ?? {}); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [session]);
+
+  const badgeForPath = (path) => ({
+    '/questions/need-review': dashboardWidgets.need_review?.count,
+    '/tryout-gradings': dashboardWidgets.grading_pending?.count,
+    '/bimbel/tagihan-paket': dashboardWidgets.invoices_due?.count,
+    '/bimbel/fee-payout-pengajar': dashboardWidgets.payouts_unpaid?.count
+  }[path] ?? 0);
 
   useEffect(() => { setBrandLogoFailed(false); }, [branding.logo_url]);
 
@@ -175,7 +198,7 @@ export default function App() {
     try {
       await logout();
     } finally {
-      window.location.hash = '/questions';
+      window.location.hash = '/';
       setSession(null);
     }
   }
@@ -199,9 +222,11 @@ export default function App() {
   let page;
   if (!current) {
     page = <div className="rounded-xl border bg-card p-6"><h2 className="text-lg font-semibold">Halaman tidak ditemukan</h2></div>;
-  } else if (!can(current.permission)) {
+  } else if (current.permission && !can(current.permission)) {
     page = <div className="rounded-xl border bg-card p-6"><h2 className="text-lg font-semibold">Akses ditolak</h2>
       <p className="mt-2 text-sm text-muted-foreground">Akun Anda tidak memiliki permission {current.permission}.</p></div>;
+  } else if (activePath === '/') {
+    page = <HomeDashboard session={session} />;
   } else if (participantsMatch) {
     page = (
       <TryoutParticipantsPage
@@ -308,12 +333,15 @@ export default function App() {
       </div>
       <Separator />
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+        <div>
+          <NavLink item={NAV_HOME} active={activePath === '/'} onNavigate={() => setMobileOpen(false)} />
+        </div>
         {visibleGroups.map((group) => (
           <div key={group.key}>
             <div className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">{group.label}</div>
             <div className="space-y-1">
               {group.items.map((item) => (
-                <NavLink key={item.path} item={item} active={activePath === item.path} onNavigate={() => setMobileOpen(false)} />
+                <NavLink key={item.path} item={item} active={activePath === item.path} onNavigate={() => setMobileOpen(false)} badge={badgeForPath(item.path)} />
               ))}
             </div>
           </div>

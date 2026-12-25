@@ -1018,3 +1018,20 @@ Atas permintaan pemilik, Panduan Dashboard (`docs/panduan-dashboard-cms.md`) dan
 | REL-57 | Release | P0 | done / GO | DOC-35 | Smoke 2026-12-25: kedua endpoint dokumen 401 tanpa login, BO 200, teks PDF terverifikasi; rollback = revert commit |
 
 Catatan PM 2026-12-25: seluruh enam task pemilik pada batch ini (WA path config, progres portal dua kind, docs, topik lemah per mapel, perbaikan sesi login, toggle password) selesai sebagai Fase 6ay+6az+6ba. AUD-08 dashboard beranda berbasis role tetap backlog ready yang belum dikerjakan. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
+
+## Fase 6bb — AUD-08: Dashboard Beranda Berbasis Role + Data Simulasi Dipertahankan — 2026-12-25
+
+AUD-08 dari backlog Fase 6ag akhirnya dikerjakan atas instruksi pemilik: halaman **Beranda** (`#/`, menu Beranda selalu terlihat di sidebar) menjadi tujuan default setelah login menggantikan redirect ke Daftar Soal. Endpoint agregat `GET /dashboard/summary` hanya menyertakan widget untuk area yang permission-nya dimiliki pengguna (admin: sesi bimbel hari ini + daftarnya, pendaftaran menunggu konfirmasi, antrean Need Review, penilaian esai menunggu, tagihan jatuh tempo ≤7 hari beserta total sisa, payout tutor belum dibayar beserta totalnya); setiap kartu tertaut ke halaman sumbernya dan sidebar menampilkan badge angka yang sama pada menu Need Review, Penilaian Esai, Keuangan, dan Fee & Payout. Tanpa migrasi; backlog di `pm-agent/tasks/phase6bb-backlog.md`.
+
+**Data simulasi dipertahankan (instruksi pemilik, jangan dibersihkan tanpa aba-aba):** siswa **"Siswa Simulasi Topik Lemah"** (`siswa.id=564`, email `simulasi.topik@qa.test`) dengan event "Simulasi Tryout Topik 6bb" (`id=209`), sesi MTKA 2026-12-22 (`id=279`, 15 soal) dan sesi BIND 2026-12-24 (`id=280`, 10 soal), total 25 submission. Hasil terverifikasi via API Progres Siswa: Matematika — Pecahan 0% (0/4), Geometri 25% (1/4), Pengukuran 33,3% (1/3), Bilangan 100% (tidak masuk lemah); Bahasa Indonesia — Kosakata 0% (0/3), Tata Bahasa 25% (1/4), Membaca Pemahaman 100% (tidak masuk lemah). Soal-soal simulasi berprefix stem `[SIMULASI 6bb]`. Untuk melihat: login BO → menu **Progres Siswa** → cari **"Simulasi"** pada pemilih siswa → catatan otomatis dan kartu Penguasaan per Mapel menampilkan topik lemah per mapel persis seperti di atas.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-59 | PM | P1 | done | - | Backlog 6bb, status board & README |
+| BE-75 | Backend | P1 | done | PM-59 | `dashboardRoutes.js` `GET /dashboard/summary` digerbang permission per widget |
+| FE-74 | Frontend | P1 | done | BE-75 | Beranda default `#/`, kartu widget, badge sidebar (`getDashboardSummary`) |
+| QA-69 | QA | P0 | done | BE-75, FE-74 | `phase6bb.mjs` 3/3 termasuk integrasi: admin menerima 6 widget dan angkanya sama dengan query sumber; tanpa login 401 |
+| SIM-01 | PM/QA | P1 | done — dipertahankan | BE-73 (6az) | Siswa simulasi id=564 + 25 submission dibuat dan terverifikasi via API; **data sengaja tidak dihapus** atas instruksi pemilik |
+| REL-58 | Release | P0 | done / GO | QA-69, SIM-01 | Deploy 2026-12-25: restart `bank-soal-api`, build FE; rollback = revert commit |
+
+Catatan PM 2026-12-25: hak akses Beranda mengikuti permission per widget di backend, sehingga role terbatas tetap mendarat di Beranda dengan kartu yang relevan saja. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
