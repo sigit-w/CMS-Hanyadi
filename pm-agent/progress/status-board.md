@@ -1035,3 +1035,15 @@ AUD-08 dari backlog Fase 6ag akhirnya dikerjakan atas instruksi pemilik: halaman
 | REL-58 | Release | P0 | done / GO | QA-69, SIM-01 | Deploy 2026-12-25: restart `bank-soal-api`, build FE; rollback = revert commit |
 
 Catatan PM 2026-12-25: hak akses Beranda mengikuti permission per widget di backend, sehingga role terbatas tetap mendarat di Beranda dengan kartu yang relevan saja. Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.
+
+## Fase 6bc — Pembaruan Laporan Sistem, Dok API & Panduan (putaran 2) — 2026-12-25
+
+Atas permintaan pemilik, ketiga dokumentasi diperbarui sekali lagi agar mencakup Fase 6bb yang terbit sesudah pembaruan 6ba: **Laporan Sistem** (deck statis) mendapat dua slide update 2026-12-25 (Fase 6ah–6az: penilaian esai & visibilitas hasil, portal orang tua/tutor, topik/analisis/remedial, keamanan kredensial & audit log; Fase 6an–6bb: hub peserta, performa aset, meeting/WA dry-run, isolasi cookie sesi ADR-045, Beranda AUD-08) sehingga menjadi **41 slide**, chip migrasi slide pembuka menjadi 060, dan badge halaman Laporan Sistem diselaraskan; **Panduan Dashboard** mendapat subbab 1.3 Beranda (`#/`); **OpenAPI** naik ke v0.5.1 dengan entri `GET /api/v1/dashboard/summary`. Kedua PDF dibuat ulang dari sumber terbaru dan teksnya terverifikasi memuat konten baru; endpoint dokumen tetap 401 tanpa login. Backlog di `pm-agent/tasks/phase6bc-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-60 | PM | P1 | done | - | Backlog 6bc, status board & README |
+| DOC-36 | Dokumentasi | P1 | done | PM-60 | Deck +2 slide (41), panduan 1.3 Beranda, openapi v0.5.1, PDF diregenerasi |
+| REL-59 | Release | P0 | done / GO | DOC-36 | Build FE ter-deploy; deck live 41 slide; kedua endpoint dokumen 401 tanpa login; rollback = revert commit |
+
+Catatan PM 2026-12-25: data simulasi Fase 6bb tetap dipertahankan apa adanya sesuai instruksi pemilik (siswa id 564). Gate lain tidak dibuka ulang dan Fase 7 tetap dibatalkan.

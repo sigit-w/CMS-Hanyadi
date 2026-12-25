@@ -28,6 +28,12 @@ Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal
 - **Topik**: label materi pada soal (mis. *Pecahan*); dipakai untuk analisis penguasaan per topik dan paket remedial.
 - **Stimulus**: teks pengantar yang tampil sebelum stem pada soal-soal yang berbagi konteks yang sama.
 
+### 1.3 Beranda Dashboard (`#/`)
+
+- Setelah login, Anda mendarat di **Beranda** (bukan lagi Daftar Soal). Menu **Beranda** di bagian atas sidebar selalu terlihat untuk semua pengguna yang sudah login.
+- Beranda menampilkan kartu ringkasan sesuai permission akun Anda: **Sesi Bimbel Hari Ini**, **Pendaftaran Menunggu Konfirmasi**, **Antrean Need Review**, **Penilaian Esai Menunggu**, **Tagihan Jatuh Tempo (≤ 7 hari)**, dan **Payout Tutor Belum Dibayar**. Kartu yang areanya tidak Anda miliki izinnya tidak ditampilkan maupun dihitung.
+- Setiap kartu tertaut ke halaman sumbernya; angka yang sama juga tampil sebagai **badge** pada menu sidebar terkait (Need Review, Penilaian Esai, Keuangan, Fee & Payout), sehingga pekerjaan yang menunggu terlihat tanpa membuka halaman.
+
 ---
 
 ## 2. Manajemen Soal

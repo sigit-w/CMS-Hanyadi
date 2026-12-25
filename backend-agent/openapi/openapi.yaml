@@ -1,13 +1,13 @@
 openapi: 3.0.3
 info:
   title: Bank Soal CMS API
-  version: 0.5.0
+  version: 0.5.1
   description: Fase 6u/6v — tryout_events adalah induk banyak tryout_sessions; satu sesi tepat satu mapel. status terjadwal/berlangsung/selesai adalah field turunan API, bukan kolom fisik; deadline CBT
     = min(start_at sesi + durasi sesi, ends_at induk). Fase 6w / ADR-019 menambah jenjang SD/SMP/SMA, username dan kredensial WA 8–15 digit, login participant memakai username dengan fallback email/nama,
     serta ekspor XLSX tryout-only tanpa identitas/tanggal dan dengan WAKTU Asia/Jakarta dari submission terakhir. Fase 6x / ADR-020 menambah PATCH /tryouts/{id} hanya untuk name/starts_at/ends_at tanpa
     mengubah slug, serta unduhan satu ZIP berisi PDF per sesi; varian berkunci memakai permission tryout_questions.key_export. Fase 6aa / ADR-023 mewajibkan jenjang pada soal, lembar soal, tryout, dan program
     belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate
-    legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama. Fase 6ay/ADR-045 memisahkan nama cookie sesi per aplikasi (portal_*, tutor_*, tryout_*; BO tetap access_token/refresh_token, fallback nama lama diterima) dan membuat path WA diatur via WA_API_PATH (bawaan /messages). Fase 6az menambah weak_topics_by_mapel pada respons progres siswa (seluruh topik berakurasi <60% per mapel, definisi sama dengan remedial) beserta seksi XLSX-nya, dan endpoint GET /api/v1/parent/progress dengan kind terdaftar/tryout_saja.
+    legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama. Fase 6ay/ADR-045 memisahkan nama cookie sesi per aplikasi (portal_*, tutor_*, tryout_*; BO tetap access_token/refresh_token, fallback nama lama diterima) dan membuat path WA diatur via WA_API_PATH (bawaan /messages). Fase 6az menambah weak_topics_by_mapel pada respons progres siswa (seluruh topik berakurasi <60% per mapel, definisi sama dengan remedial) beserta seksi XLSX-nya, dan endpoint GET /api/v1/parent/progress dengan kind terdaftar/tryout_saja. Fase 6bb menambah GET /api/v1/dashboard/summary (widget beranda AUD-08 yang digerbang permission per area) dan menjadikan Beranda landing default dashboard.
   x-rbac-matrix: |
     RBAC granular per operasi CRUD sejak migrasi 048 (ADR-028). Guard backend berbentuk
     authorizeAny('<resource>.<op>', '<resource>.manage') sehingga role lama pemegang
@@ -3151,6 +3151,17 @@ paths:
           description: Sesi portal tidak valid
         '403':
           description: Bukan sesi portal orang tua
+  /api/v1/dashboard/summary:
+    get:
+      summary: Agregat widget Beranda berbasis role (Fase 6bb, AUD-08)
+      description: Setiap widget hanya disertakan bila pengguna memiliki permission areanya (sessions_today=bimbel_schedule, registrations_pending=tryouts, need_review=questions.review, grading_pending=tryout_grading.manage, invoices_due=bimbel_billing, payouts_unpaid=bimbel_payout).
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Objek widgets berisi hanya area yang diizinkan
+        '401':
+          description: Sesi CMS tidak valid
   /api/v1/bimbel/reports/student-attendance:
     get:
       summary: Rekap kehadiran siswa per sesi (Fase 6an)

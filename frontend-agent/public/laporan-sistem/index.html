@@ -93,12 +93,12 @@
 <main id="deck">
 
 <section class="slide active">
-  <div class="kicker">Laporan Inventarisasi Sistem · diperbarui 2 Desember 2026 (Perbaikan Research Agent &amp; Tab Tryout)</div>
+  <div class="kicker">Laporan Inventarisasi Sistem · diperbarui 25 Desember 2026 (Portal, Beranda &amp; Dokumentasi Fase 6ay-6bb)</div>
   <h1>Kondisi Sistem Hanyadi<br>Virtual Office &amp; Bank Soal</h1>
   <p class="sub">Inventarisasi menyeluruh mulai dari server, database, peran agen, domain/subdomain, CMS dashboard, hingga halaman pengguna — disusun runtut untuk pengambilan keputusan manajemen.</p>
   <div class="chips">
     <span class="chip"><b>1</b> server</span>
-    <span class="chip"><b>041</b> migrasi database terakhir</span>
+    <span class="chip"><b>060</b> migrasi database terakhir</span>
     <span class="chip"><b>5</b> peran agen + n8n</span>
     <span class="chip"><b>5</b> layanan + 2 alias root</span>
     <span class="chip"><b>6af</b> research agent stabil</span>
@@ -111,7 +111,7 @@
   <h2>Ringkasan Eksekutif</h2>
   <div class="grid g2">
     <div class="card"><h4>Infrastruktur</h4><p>Satu VM Ubuntu 24.04.4 LTS (2 vCPU, 1,9 GiB RAM, 40 GB disk). Hanya port 22/80/443 yang terbuka publik; semua backend terikat di <code>127.0.0.1</code>.</p></div>
-    <div class="card"><h4>Data</h4><p>PostgreSQL 16.15 lokal dengan 3 database aplikasi; skema aktif <code>bank_soal_db</code> berasal dari migrasi <code>002…041</code>. Fase 6aa menambah <code>jenjang_id</code> wajib pada soal, lembar soal, tryout, dan program belajar. Fase 6ab menambah <code>research_submissions</code>, <code>research_query_config</code>, dan <code>research_agent_usage</code> untuk alur riset → <code>need_review</code> → <code>approved</code>/<code>rejected</code>. Fase 6ac menambah migrasi <code>038</code>, tipe <code>true_false_single</code>, draft manual, filter <code>usage</code>/<code>name</code>, pagination per halaman, dan notifikasi pop-up. Fase 6ae menambah migrasi <code>039</code> (biaya tryout, <code>tryout_registrations</code>, marker <code>sumber_pendaftaran='mandiri'</code>) dan <code>040</code> (<code>app_settings</code> rekening pembayaran). Perbaikan 2026-12-02 menambah migrasi <code>041</code> yang menaikkan batas <code>max_output_tokens</code> research agent dari 4000 menjadi 12000 agar token reasoning model Flint tidak menghabiskan output.</p></div>
+    <div class="card"><h4>Data</h4><p>PostgreSQL 16.15 lokal dengan 3 database aplikasi; skema aktif <code>bank_soal_db</code> berasal dari migrasi <code>002…041</code>. Fase 6aa menambah <code>jenjang_id</code> wajib pada soal, lembar soal, tryout, dan program belajar. Fase 6ab menambah <code>research_submissions</code>, <code>research_query_config</code>, dan <code>research_agent_usage</code> untuk alur riset → <code>need_review</code> → <code>approved</code>/<code>rejected</code>. Fase 6ac menambah migrasi <code>038</code>, tipe <code>true_false_single</code>, draft manual, filter <code>usage</code>/<code>name</code>, pagination per halaman, dan notifikasi pop-up. Fase 6ae menambah migrasi <code>039</code> (biaya tryout, <code>tryout_registrations</code>, marker <code>sumber_pendaftaran='mandiri'</code>) dan <code>040</code> (<code>app_settings</code> rekening pembayaran). Perbaikan 2026-12-02 menambah migrasi <code>041</code> yang menaikkan batas <code>max_output_tokens</code> research agent dari 4000 menjadi 12000 agar token reasoning model Flint tidak menghabiskan output. Migrasi berlanjut hingga <code>060</code>: billing dua model &amp; RBAC granular (046/048), menu dokumentasi <code>docs.read</code> (049), sesi portal (053), kredensial peserta (055), stimulus soal (057), meeting URL (058), outbox WhatsApp (059), dan akun portal tutor (060). Fase 6ay-6bb tidak memakai migrasi baru.</p></div>
     <div class="card"><h4>Agen &amp; proses</h4><p>5 peran agen operasional (PM, Backend, Frontend, QA, Tryout) + layanan Presentation/Infra dan workflow n8n. Gate <code>REL-01…REL-36</code> <span class="tag ok">GO</span>; <code>REL-34</code> masih <span class="tag warn">open</span> karena 16 deviasi regresi lama. Fase 6ae sudah terpasang di staging dengan smoke API lulus, sedangkan <code>REL-37</code> masih menunggu <code>QA-47</code> dan regresi penuh sebelum dinyatakan GO.</p></div>
     <div class="card"><h4>Jangkauan publik</h4><p>5 host layanan di balik Cloudflare + Nginx: <code>hanyadi.web.id</code>, <code>api.</code>, <code>cms.</code>, <code>tryout.</code>, <code>n8n.</code>. Fase 6ae menambah halaman pendaftaran publik <code>/daftar/{slug}</code> di <code>tryout.</code>; CMS memuat <b>Pengaturan Umum</b> (<code>#/mapels</code>) untuk rekening pembayaran, <code>#/questions/need-review</code>, dan <code>#/research-query-config</code>. Manajemen Tryout kini bertab dengan rute <code>#/tryouts</code> (Daftar Tryout) dan <code>#/tryouts/new</code> (Buat Tryout).</p></div>
   </div>
@@ -688,11 +688,33 @@ Jika ada yang gagal, laporkan sebagai BUG-xxx dengan severity; jangan langsung m
   </div>
 </section>
 
+<section class="slide">
+  <span class="kicker">Update 2026-12-25 · Fase 6ah-6az</span>
+  <h2>Penilaian, Portal &amp; Progres Siswa</h2>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h4>Hasil per sesi &amp; penilaian esai</h4><p>Visibilitas hasil diatur per sesi (<code>admin</code> / <code>score</code> / <code>score_explanation</code> + waktu rilis). Jawaban esai &amp; jawaban singkat masuk antrean <b>Penilaian Esai</b> berstatus <code>pending</code> dan tidak dihitung sebagai salah sampai dinilai manual (ADR-031).</p></div>
+    <div class="card"><h4>Portal orang tua &amp; tutor</h4><p><code>portal.hanyadi.web.id</code> untuk orang tua (login akun siswa aktif; multi-anak mengikuti WA orang tua yang sama; jadwal + tautan meeting, tagihan, hasil sesuai visibilitas, feed <code>.ics</code>) dan <code>tutor.hanyadi.web.id</code> read-only untuk jadwal &amp; payout tutor sendiri. Keduanya terpisah dari sesi tryout (ADR-032/041/042/044).</p></div>
+    <div class="card"><h4>Topik, analisis &amp; remedial</h4><p>Soal kini bertopik teks bebas dengan <b>stimulus bersama</b> dan render LaTeX (KaTeX). Analisis butir soal memakai jawaban dinilai saja. Laporan progres menyebut <b>seluruh topik lemah per mapel</b> (akurasi &lt;60%, definisi remedial ADR-035) dan dapat menerbitkan paket remedial adaptif (Fase 6az).</p></div>
+    <div class="card"><h4>Keamanan kredensial &amp; audit log</h4><p>Password/PIN awal peserta kini <b>acak</b> (bukan digit WA) dan wajib diganti pada login pertama di tryout maupun portal; Turnstile opsional di belakang env (migrasi 055, ADR-034). Aksi sensitif tercatat pada <code>audit_logs</code> append-only (Fase 6am).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <span class="kicker">Update 2026-12-25 · Fase 6an-6bb</span>
+  <h2>Performa, Notifikasi, Sesi &amp; Beranda</h2>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h4>Hub peserta &amp; performa</h4><p>Login peserta kini sesi-netral: satu pintu masuk menampilkan semua sesi yang ditugaskan lalu mengikat JWT per sesi (Fase 6ao). Bundle BO dipecah per rute (lazy/manual chunks) dan aset Tryout/Portal ber-hash; rekap kehadiran siswa tersedia (Fase 6an).</p></div>
+    <div class="card"><h4>Meeting &amp; WhatsApp</h4><p>Sesi bimbel memiliki <code>meeting_url</code> dan feed kalender <code>.ics</code> bertoken HMAC; sinkronisasi Google dua arah <b>ditunda</b> menunggu OAuth pemilik. Antrean WhatsApp (<code>notification_outbox</code>) berjalan <b>dry-run</b> sampai <code>WA_API_BASE_URL</code>/<code>WA_API_TOKEN</code> diisi — path kirim dapat diatur via <code>WA_API_PATH</code>, payload <code>{to, body}</code> Bearer (Fase 6at/6ay).</p></div>
+    <div class="card"><h4>Sesi per aplikasi (ADR-045)</h4><p>Nama cookie dipisah per aplikasi — <code>portal_*</code>, <code>tutor_*</code>, <code>tryout_*</code>; BO tetap <code>access_token</code> — sehingga login di satu subdomain tidak lagi menimpa sesi di subdomain lain. Semua input password memiliki toggle mata. Menu unduhan Dok API/Panduan pindah ke kartu Dokumentasi di Pengaturan Umum (6ax/6ay).</p></div>
+    <div class="card"><h4>Beranda &amp; dokumentasi</h4><p><b>Beranda AUD-08</b> menjadi landing default BO: widget sesi hari ini, pendaftaran pending, need review, penilaian pending, tagihan jatuh tempo, dan payout pending — hanya untuk area yang permission-nya dimiliki, plus badge pada menu terkait (Fase 6bb). Panduan Dashboard &amp; Dok API (OpenAPI v0.5.1) diperbarui dan PDF-nya dibuat ulang dari sumber yang sama (Fase 6ba/6bc).</p></div>
+  </div>
+</section>
+
 </main>
 
 <nav id="nav">
   <button id="prev">← Sebelumnya</button>
-  <span id="counter">1 / 39</span>
+  <span id="counter">1 / 41</span>
   <button id="next">Berikutnya →</button>
 </nav>
 
