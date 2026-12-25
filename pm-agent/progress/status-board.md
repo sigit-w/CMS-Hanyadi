@@ -1061,3 +1061,18 @@ Sisa AUD-09 dari audit 6ag diselesaikan: jawaban sesi non-CBT kini **ter-autosav
 | REL-60 | Release | P0 | done / GO | QA-70 | Deploy 2026-12-25: backup pra-061, migrasi 061, restart `bank-soal-presentation`, build tryout; rollback = revert commit (tabel aditif dibiarkan) |
 
 Catatan PM 2026-12-25: draft server hanya berlaku selama sesi masih dapat dikerjakan (guard sesi terbuka yang sama seperti submit); setelah submit resmi draft dihapus server maupun klien. Gate lain tidak dibuka ulang, Fase 7 tetap dibatalkan, dan data simulasi 6bb tetap dipertahankan.
+
+## Fase 6be — AUD-16 Lanjutan: Rapor PDF Portal & Slip Fee Tutor — 2026-12-25
+
+Scope AUD-16 yang tersisa dikerjakan: **rapor bulanan PDF** untuk portal orang tua (`GET /parent/report.pdf?period=YYYY-MM`, pemilih bulan di panel Progres Belajar) berisi identitas dan jenis siswa, aktivitas tryout pada periode terpilih dengan skor hanya untuk sesi yang lolos visibilitas dan waktu rilis (ADR-031), penguasaan dan topik lemah keseluruhan, serta — hanya untuk siswa terdaftar — program aktif, rekap kehadiran bulan itu, dan tagihan periode itu; dan **slip fee PDF** per payout di portal tutor (`GET /tutor/payouts/:id/slip.pdf`, terisolasi per tutor: payout tutor lain menjawab 404) berisi periode, mode fee, sesi terlaksana, nominal/terbayar/sisa, status, dan riwayat pembayaran. Keduanya memakai builder PDF existing `exportHelpers.buildPdf`. Temuan sampingan saat verifikasi: respons PDF pertama sempat ter-cache di edge CDN dengan TTL bawaan `.pdf` Cloudflare — diperbaiki dengan `Cache-Control: private, no-store` pada rapor, slip, dan endpoint dokumen (terverifikasi `cf-cache-status: BYPASS` sesudahnya; salinan cache lama hanya berisi rapor data simulasi dan kedaluwarsa dalam TTL bawaannya). Backlog di `pm-agent/tasks/phase6be-backlog.md`.
+
+| Task ID | Owner | Prioritas | Status | Dependency | Catatan |
+|---|---|---|---|---|---|
+| PM-62 | PM | P1 | done | - | Backlog 6be, status board & README |
+| BE-77 | Backend | P1 | done | PM-62 | `GET /parent/report.pdf` per periode dengan visibilitas sesi & extras terdaftar |
+| BE-78 | Backend | P1 | done | PM-62 | `GET /tutor/payouts/:id/slip.pdf` terisolasi per tutor |
+| FE-75 | Frontend | P1 | done | BE-77, BE-78 | Pemilih bulan + Unduh Rapor PDF di portal; tautan slip per payout di portal tutor |
+| QA-71 | QA | P0 | done | BE-77, BE-78, FE-75 | `phase6be.mjs` 3/3 termasuk integrasi: kedua PDF valid (`%PDF`), period invalid 400, slip tutor lain 404; rapor akun simulasi terverifikasi isinya; fixture dibersihkan |
+| REL-61 | Release | P0 | done / GO | QA-71 | Deploy 2026-12-25: restart `bank-soal-api`, build portal + tutor; tanpa login rapor 401 (di luar TTL cache lama berisi data simulasi) |
+
+Catatan PM 2026-12-25: dengan diperbaikinya header cache, tidak ada PDF terproteksi yang dapat ter-cache CDN lagi; dampak cache lama terbatas pada URL rapor persis sebelum perbaikan (data simulasi) dan kedaluwarsa mengikuti TTL bawaan. Gate lain tidak dibuka ulang, Fase 7 tetap dibatalkan, data simulasi 6bb tetap dipertahankan.

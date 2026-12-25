@@ -19,6 +19,7 @@ docsRouter.get('/docs/:file', authorize('docs.read'), asyncHandler(async (req, r
     throw new ApiError('NOT_FOUND', 'Dokumen tidak ditemukan', 404);
   }
   res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Disposition', `attachment; filename="${req.params.file}"`);
   fs.createReadStream(filePath).pipe(res);
 }));

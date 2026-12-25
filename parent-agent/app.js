@@ -352,7 +352,20 @@
       ${masteryRows}
       <p class="section-subtitle">Topik perlu ditingkatkan</p>
       ${weakRows}
-      ${extrasHtml}`;
+      ${extrasHtml}
+      <p class="section-subtitle">Unduh rapor</p>
+      <p><input type="month" id="reportPeriod"> <a class="tryout-link" id="reportDownload" href="#" target="_blank" rel="noreferrer">Unduh Rapor PDF</a></p>`;
+    const periodInput = document.getElementById('reportPeriod');
+    const downloadLink = document.getElementById('reportDownload');
+    const nowDate = new Date();
+    const currentPeriod = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+    if (periodInput && downloadLink) {
+      periodInput.value = currentPeriod;
+      downloadLink.href = `/api/v1/parent/report.pdf?period=${currentPeriod}&v=2`;
+      periodInput.addEventListener('change', () => {
+        if (periodInput.value) downloadLink.href = `/api/v1/parent/report.pdf?period=${periodInput.value}&v=2`;
+      });
+    }
   }
 
   async function loadAll() {

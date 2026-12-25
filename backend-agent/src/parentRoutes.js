@@ -9,6 +9,7 @@ import {
 } from './auth.js';
 import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
 import { loadStudentProgress } from './tryoutReportRoutes.js';
+import { exportHelpers } from './tryoutExport.js';
 
 export const parentRouter = Router();
 
@@ -460,6 +461,177 @@ parentRouter.get('/progress', requireParent, asyncHandler(async (req, res) => {
     },
     meta: nowMeta()
   });
+}));
+
+// ---------------- Rapor PDF per periode (Fase 6be, AUD-16 lanjutan) ----------------
+const MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function reportMonthLabel(period) {
+  const [year, month] = period.split('-').map(Number);
+  return `${MONTH_NAMES_ID[month - 1]} ${year}`;
+}
+
+function fmtRupiahPdf(value) {
+  const amount = Math.round(Number(value ?? 0));
+  return `Rp ${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+parentRouter.get('/report.pdf', requireParent, asyncHandler(async (req, res) => {
+  const participantId = req.parent.effectiveChildId;
+  const period = String(req.query.period ?? '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+    throw new ApiError('VALIDATION_ERROR', 'period wajib format YYYY-MM');
+  }
+  const [year, month] = period.split('-').map(Number);
+  const startDate = `${period}-01`;
+  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+
+  const [studentRows, progress, sessionRows] = await Promise.all([
+    query(
+      `SELECT s.nama, coalesce(s.username, s.email) AS username, s.sekolah, s.kelas,
+              j.kode AS jenjang_kode, j.nama AS jenjang_nama
+         FROM siswa s
+         LEFT JOIN jenjang j ON j.id = s.jenjang_id
+        WHERE s.id = $1 AND s.is_active = true`,
+      [participantId]
+    ),
+    loadStudentProgress(participantId),
+    query(
+      `SELECT s.id AS session_id, s.name AS session_name, s.session_date::text AS session_date,
+              e.name AS event_name, s.result_visibility, s.result_release_at, e.ends_at, s.cbt_enabled,
+              m.name AS mapel_name,
+              (SELECT count(*)::int FROM tryout_session_questions tq WHERE tq.session_id = s.id) AS total_questions,
+              count(ts.id) FILTER (WHERE ts.id IS NOT NULL)::int AS answered,
+              count(*) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending')::int AS graded,
+              count(*) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending' AND ts.is_correct)::int AS correct,
+              count(*) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status = 'pending')::int AS pending,
+              (SELECT a.status FROM tryout_attempts a WHERE a.session_id = s.id AND a.participant_id = $1) AS attempt_status
+         FROM tryout_sessions s
+         JOIN tryout_events e ON e.id = s.event_id
+         JOIN tryout_session_participants p ON p.session_id = s.id AND p.participant_id = $1
+         LEFT JOIN mapels m ON m.id = s.mapel_id
+         LEFT JOIN tryout_submissions ts
+           ON ts.session_id = s.id AND ts.participant_id = $1 AND ts.version = 'v1'
+        WHERE s.session_date >= $2::date AND s.session_date < $3::date
+        GROUP BY s.id, e.id, m.name,
+                 (SELECT a.status FROM tryout_attempts a WHERE a.session_id = s.id AND a.participant_id = $1)
+        ORDER BY s.session_date, s.start_at, s.id`,
+      [participantId, startDate, nextMonth]
+    )
+  ]);
+  const student = studentRows.rows[0];
+  if (!student) throw new ApiError('UNAUTHORIZED', 'Akun peserta didik tidak aktif', 401);
+
+  const now = Date.now();
+  const sessions = sessionRows.rows.map((row) => {
+    const visibility = row.result_visibility ?? 'admin';
+    const released = !row.result_release_at || Date.parse(row.result_release_at) <= now;
+    const answered = Number(row.answered ?? 0);
+    const total = Number(row.total_questions ?? 0);
+    const completed = row.cbt_enabled
+      ? Boolean(row.attempt_status && row.attempt_status !== 'in_progress')
+      : answered > 0 && (answered >= total || Date.parse(row.ends_at) < now);
+    const visible = visibility !== 'admin' && released && completed;
+    return {
+      ...row,
+      visible,
+      reason: visible ? null : (!completed ? 'belum_selesai' : 'menunggu_rilis')
+    };
+  });
+  const visibleSessions = sessions.filter((row) => row.visible);
+  const periodGraded = visibleSessions.reduce((sum, row) => sum + Number(row.graded ?? 0), 0);
+  const periodCorrect = visibleSessions.reduce((sum, row) => sum + Number(row.correct ?? 0), 0);
+
+  let kind = 'tryout_saja';
+  let extrasLines = [];
+  const programs = await query(
+    `SELECT p.name FROM bimbel_enrollments e
+       JOIN program_belajar p ON p.id = e.program_id
+      WHERE e.siswa_id = $1 AND e.status = 'active'
+      ORDER BY e.created_at DESC LIMIT 5`,
+    [participantId]
+  );
+  if (programs.rows.length) {
+    kind = 'terdaftar';
+    const [attendance, invoices] = await Promise.all([
+      query(
+        `SELECT a.status, count(*)::int AS total
+           FROM bimbel_attendance a
+           JOIN bimbel_sessions s ON s.id = a.session_id
+          WHERE a.siswa_id = $1 AND a.kind = 'siswa'
+            AND s.session_date >= $2::date AND s.session_date < $3::date
+          GROUP BY a.status`,
+        [participantId, startDate, nextMonth]
+      ),
+      query(
+        `SELECT i.kind, i.due_date::text AS due_date, i.status,
+                GREATEST(i.amount - i.discount_amount - COALESCE(paid.total, 0), 0) AS remaining
+           FROM bimbel_invoices i
+           LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM bimbel_payments GROUP BY invoice_id) paid
+             ON paid.invoice_id = i.id
+          WHERE i.siswa_id = $1 AND i.period_month >= $2::date AND i.period_month < $3::date
+          ORDER BY i.due_date, i.id`,
+        [participantId, startDate, nextMonth]
+      )
+    ]);
+    const attendanceText = attendance.rows.length
+      ? attendance.rows.map((row) => `${row.status}: ${row.total}`).join(', ')
+      : 'belum tercatat pada periode ini';
+    extrasLines = [
+      '',
+      'BIMBEL',
+      `Program aktif: ${programs.rows.map((row) => row.name).join(', ')}`,
+      `Kehadiran ${reportMonthLabel(period)}: ${attendanceText}`,
+      invoices.rows.length
+        ? 'Tagihan periode ini:'
+        : 'Tagihan periode ini: tidak ada',
+      ...invoices.rows.map((row) => `- Jatuh tempo ${row.due_date} (${row.kind}) — status ${row.status}, sisa ${fmtRupiahPdf(row.remaining)}`)
+    ];
+  }
+
+  const identity = [student.sekolah, student.kelas ? `Kelas ${student.kelas}` : null, student.jenjang_nama || student.jenjang_kode]
+    .filter(Boolean).join(' · ');
+  const lines = [
+    `RAPOR BULANAN — ${reportMonthLabel(period).toUpperCase()}`,
+    '='.repeat(56),
+    `Nama: ${student.nama}`,
+    `Username: ${student.username ?? '-'}`,
+    `Sekolah: ${identity || '-'}`,
+    `Jenis siswa: ${kind === 'terdaftar' ? 'Terdaftar (program bimbel aktif)' : 'Tryout saja'}`,
+    '',
+    'TRYOUT PADA PERIODE INI',
+    `Sesi: ${sessions.length} | Soal dinilai (sesi terlihat): ${periodGraded} | Benar: ${periodCorrect} (${periodGraded ? ((periodCorrect / periodGraded) * 100).toFixed(1) : '0'}%)`,
+    ...(sessions.length
+      ? sessions.map((row) => {
+          const label = `${row.session_date} — ${row.event_name || ''} ${row.session_name || ''}`.trim();
+          return row.visible
+            ? `- ${label}: ${row.graded ? `${((Number(row.correct) / Number(row.graded)) * 100).toFixed(1)}% (${row.correct}/${row.graded})` : 'belum ada yang dinilai'}`
+            : `- ${label}: ${row.reason === 'belum_selesai' ? 'belum selesai dikerjakan' : 'hasil menunggu dirilis administrator'}`;
+        })
+      : ['- Tidak ada sesi tryout pada periode ini.']),
+    '',
+    'PENGUASAAN KESELURUHAN PER MAPEL',
+    ...(progress.mastery_mapel ?? []).length
+      ? progress.mastery_mapel.map((row) => `- ${row.mapel}: ${row.pct ?? 0}% (${row.correct}/${row.total})`)
+      : ['- Belum ada data.'],
+    '',
+    'TOPIK PERLU DITINGKATKAN (KESELURUHAN)',
+    ...(progress.weak_topics_by_mapel ?? []).length
+      ? progress.weak_topics_by_mapel.flatMap((group) => [
+          `${group.mapel}:`,
+          ...group.topics.map((topic) => `- ${topic.topic}: ${topic.pct}% (${topic.correct}/${topic.total})`)
+        ])
+      : ['- Tidak ada topik lemah yang menonjol.'],
+    ...extrasLines,
+    '',
+    `Dibuat otomatis dari portal orang tua pada ${new Date().toISOString().slice(0, 10)}.`
+  ];
+  const pdf = exportHelpers.buildPdf(lines);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Disposition', `attachment; filename="rapor-${period}-${participantId}.pdf"`);
+  res.setHeader('Content-Length', String(pdf.length));
+  res.send(pdf);
 }));
 
 // ---------------- Feed kalender iCal (Fase 6as) ----------------

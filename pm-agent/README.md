@@ -131,6 +131,7 @@ Memecah pekerjaan menjadi task, menentukan prioritas dan dependency, memantau pr
 | `tasks/phase6bb-backlog.md` | Backlog Fase 6bb: AUD-08 dashboard beranda berbasis role + data simulasi dipertahankan |
 | `tasks/phase6bc-backlog.md` | Backlog Fase 6bc: pembaruan Laporan Sistem, Dok API & Panduan (putaran 2) |
 | `tasks/phase6bd-backlog.md` | Backlog Fase 6bd: AUD-09 lanjutan — draft server non-CBT + sendBeacon (ADR-046) |
+| `tasks/phase6be-backlog.md` | Backlog Fase 6be: AUD-16 lanjutan — rapor PDF portal & slip fee tutor |
 | `decisions/ADR-039-stimulus-soal.md` | Keputusan accepted stimulus per soal, tampil di pengerjaan/hasil/PDF |
 | `decisions/ADR-037-code-split-dan-rekap-kehadiran.md` | Keputusan accepted lazy BO, aset ber-hash tryout/portal, rekap kehadiran |
 | `tasks/phase6ak-backlog.md` | Backlog Fase 6ak: keamanan kredensial peserta/AUD-11 (ADR-034, migrasi 055) |
@@ -200,6 +201,8 @@ Fase 6bb dikerjakan dan ter-deploy 2026-12-25: AUD-08 dashboard beranda berbasis
 Fase 6bc dikerjakan 2026-12-25: Laporan Sistem diperbarui menjadi 41 slide (dua slide update Fase 6ah–6bb), Panduan mendapat subbab Beranda, dan OpenAPI v0.5.1 memuat `/dashboard/summary`; kedua PDF dokumentasi dibuat ulang. `REL-59` GO.
 
 Fase 6bd dikerjakan dan ter-deploy 2026-12-25: sisa AUD-09 ditutup — jawaban non-CBT ter-autosave ke server (migrasi `061`, endpoint drafts presentation, ADR-046) dan dapat dipulihkan lintas perangkat, plus flush `sendBeacon` saat `pagehide` untuk jawaban CBT/non-CBT yang belum terkirim. QA-70 lulus termasuk siklus draft→submit→terhapus; `REL-60` GO.
+
+Fase 6be dikerjakan dan ter-deploy 2026-12-25: sisa AUD-16 ditutup — rapor PDF bulanan di portal orang tua (hormat visibilitas sesi; extras bimbel untuk siswa terdaftar) dan slip fee PDF per payout di portal tutor (terisolasi per tutor), keduanya dengan `Cache-Control: private, no-store` setelah temuan cache edge CDN pada PDF pertama. QA-71 lulus termasuk isolasi slip; `REL-61` GO.
 
 ## Ritme Kerja
 

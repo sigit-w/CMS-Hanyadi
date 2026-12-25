@@ -202,6 +202,7 @@
             ${row.status === 'paid' ? '<span class="badge paid">Lunas</span>' : row.status === 'cancelled' ? '<span class="badge neutral">Dibatalkan</span>' : '<span class="badge partial">Menunggu</span>'}
           </div>
           <div class="invoice-meta">Payout ${rupiah(row.amount)} · Terbayar ${rupiah(row.paid_total)} · Sisa ${rupiah(row.remaining)}</div>
+          <div><a class="tryout-link" href="/api/v1/tutor/payouts/${escapeHtml(row.id)}/slip.pdf?v=2" target="_blank" rel="noreferrer">Unduh slip PDF</a></div>
         </div>`).join('')}`;
   }
 

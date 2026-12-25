@@ -7,6 +7,7 @@ import {
   serializeCookie, newRefreshToken, hashToken
 } from './auth.js';
 import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
+import { exportHelpers } from './tryoutExport.js';
 
 export const tutorRouter = Router();
 
@@ -299,4 +300,68 @@ tutorRouter.get('/payouts', requireTutor, asyncHandler(async (req, res) => {
     },
     meta: nowMeta()
   });
+}));
+
+// Slip fee per payout (Fase 6be, AUD-16 lanjutan) — hanya milik tutor sendiri.
+const SLIP_MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function fmtRupiahSlip(value) {
+  const amount = Math.round(Number(value ?? 0));
+  return `Rp ${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+tutorRouter.get('/payouts/:id/slip.pdf', requireTutor, asyncHandler(async (req, res) => {
+  await assertTutorPasswordChanged(req.tutor.tutorId);
+  const payoutId = req.params.id;
+  if (!/^\d+$/.test(payoutId)) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+  const { rows } = await query(
+    `SELECT po.id, po.period_month::text AS period_month, po.fee_mode, po.amount,
+            po.performed_sessions, po.status, t.name AS tutor_name,
+            COALESCE(paid.total, 0) AS paid_total,
+            GREATEST(po.amount - COALESCE(paid.total, 0), 0) AS remaining
+       FROM tutor_payouts po
+       JOIN tutors t ON t.id = po.tutor_id
+       LEFT JOIN (
+         SELECT payout_id, SUM(amount) AS total FROM tutor_payout_payments GROUP BY payout_id
+       ) paid ON paid.payout_id = po.id
+      WHERE po.id = $1 AND po.tutor_id = $2`,
+    [Number(payoutId), req.tutor.tutorId]
+  );
+  const payout = rows[0];
+  if (!payout) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
+  const payments = await query(
+    `SELECT amount, reference, paid_at::text AS paid_at
+       FROM tutor_payout_payments
+      WHERE payout_id = $1
+      ORDER BY paid_at, id`,
+    [payout.id]
+  );
+  const [year, month] = String(payout.period_month).slice(0, 7).split('-').map(Number);
+  const periodLabel = `${SLIP_MONTHS_ID[month - 1]} ${year}`;
+  const statusLabel = payout.status === 'paid' ? 'Lunas' : payout.status === 'cancelled' ? 'Dibatalkan' : 'Belum lunas penuh';
+  const lines = [
+    'SLIP FEE PENGAJAR',
+    '='.repeat(56),
+    `Tutor: ${payout.tutor_name}`,
+    `Periode: ${periodLabel}`,
+    `Mode fee: ${payout.fee_mode === 'per_session' ? 'Per sesi terlaksana' : 'Flat bulanan'}`,
+    `Sesi terlaksana: ${payout.performed_sessions}`,
+    `Nominal payout: ${fmtRupiahSlip(payout.amount)}`,
+    `Terbayar: ${fmtRupiahSlip(payout.paid_total)}`,
+    `Sisa: ${fmtRupiahSlip(payout.remaining)}`,
+    `Status: ${statusLabel}`,
+    '',
+    'RIWAYAT PEMBAYARAN',
+    ...(payments.rows.length
+      ? payments.rows.map((row) => `- ${String(row.paid_at).slice(0, 10)} — ${fmtRupiahSlip(row.amount)}${row.reference ? ` (${row.reference})` : ''}`)
+      : ['- Belum ada pembayaran tercatat.']),
+    '',
+    `Dibuat otomatis dari portal tutor pada ${new Date().toISOString().slice(0, 10)}.`
+  ];
+  const pdf = exportHelpers.buildPdf(lines);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Disposition', `attachment; filename="slip-fee-${String(payout.period_month).slice(0, 7)}-${payout.id}.pdf"`);
+  res.setHeader('Content-Length', String(pdf.length));
+  res.send(pdf);
 }));

@@ -303,3 +303,9 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 ## Fase 6bb (2026-12-25) — Dashboard Beranda (AUD-08)
 
 - Endpoint baru `GET /dashboard/summary` (login CMS): widget agregat yang hanya disertakan untuk area yang permission-nya dimiliki pengguna — `sessions_today` (sesi bimbel hari ini + daftarnya), `registrations_pending`, `need_review`, `grading_pending`, `invoices_due` (jatuh tempo ≤7 hari + total sisa), `payouts_unpaid`. Halaman Beranda BO kini menjadi tujuan default (`#/`); sidebar menampilkan badge jumlah pada menu terkait.
+
+## Fase 6be (2026-12-25) — Rapor PDF Portal & Slip Fee Tutor (AUD-16 lanjutan)
+
+- `GET /parent/report.pdf?period=YYYY-MM` (sesi portal): rapor PDF bulanan — identitas & jenis siswa, aktivitas tryout periode ini (angka skor hanya untuk sesi yang lolos visibilitas/perilisan ADR-031), penguasaan & topik lemah keseluruhan, dan untuk siswa terdaftar: program aktif, kehadiran bulan itu, tagihan periode itu. Pemilih bulan + tombol unduh ada di panel Progres Belajar portal.
+- `GET /tutor/payouts/:id/slip.pdf` (sesi tutor): slip fee satu payout milik tutor sendiri (404 untuk payout tutor lain) berisi periode, mode fee, sesi terlaksana, nominal/terbayar/sisa, status, dan riwayat pembayaran; tautan per payout ada di portal tutor.
+- Kedua PDF dibangun dengan `exportHelpers.buildPdf` yang sudah ada. Semua respons PDF terproteksi (rapor, slip, dokumen `/docs`) kini mengirim `Cache-Control: private, no-store` — respons pertama sebelum perbaikan sempat ter-cache edge CDN (TTL bawaan `.pdf`) dan terverifikasi kemudian BYPASS; tautan unduh frontend memakai penanda `&v=2`.
