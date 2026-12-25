@@ -9,6 +9,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -273,7 +274,7 @@ export default function ProspektusManagement() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>Password (opsional)</Label>
-                  <Input type="password" minLength={6} value={form.password}
+                  <PasswordInput minLength={6} value={form.password}
                     placeholder="Kosongkan untuk password default"
                     onChange={(event) => setForm({ ...form, password: event.target.value })} />
                 </div>

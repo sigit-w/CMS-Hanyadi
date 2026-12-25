@@ -40,6 +40,7 @@ export const config = {
   },
   wa: {
     apiBaseUrl: process.env.WA_API_BASE_URL || '',
+    apiPath: process.env.WA_API_PATH || '/messages',
     apiToken: process.env.WA_API_TOKEN || ''
   }
 };

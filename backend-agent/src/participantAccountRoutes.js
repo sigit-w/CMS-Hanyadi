@@ -16,7 +16,7 @@ export const participantAccountRouter = Router();
 const nowMeta = () => ({ ts: new Date().toISOString() });
 
 const requireParticipantAccount = asyncHandler(async (req, res, next) => {
-  const payload = verifyAccessToken(parseCookies(req.get('cookie')).access_token || '');
+  const payload = verifyAccessToken(parseCookies(req.get('cookie')).tryout_access_token || parseCookies(req.get('cookie')).access_token || '');
   if (!payload?.sub || !payload?.sid) {
     throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
   }
@@ -115,10 +115,10 @@ participantAccountRouter.post('/remedial', requireParticipantAccount, asyncHandl
 
 // ---------------- Hub sesi peserta (Fase 6ao) ----------------
 function setParticipantCookies(res, accessToken, refreshToken) {
-  res.append('Set-Cookie', serializeCookie('access_token', accessToken, {
+  res.append('Set-Cookie', serializeCookie('tryout_access_token', accessToken, {
     maxAge: config.auth.accessTtlSeconds
   }));
-  res.append('Set-Cookie', serializeCookie('refresh_token', refreshToken, {
+  res.append('Set-Cookie', serializeCookie('tryout_refresh_token', refreshToken, {
     maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
   }));
 }
@@ -318,7 +318,7 @@ participantAccountRouter.post('/logout', requireParticipantAccount, asyncHandler
     'UPDATE auth_sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL',
     [req.participantAccount.sessionId]
   );
-  res.append('Set-Cookie', serializeCookie('access_token', '', { clear: true }));
-  res.append('Set-Cookie', serializeCookie('refresh_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie('tryout_access_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie('tryout_refresh_token', '', { clear: true }));
   res.json({ ok: true, data: { logged_out: true }, meta: nowMeta() });
 }));

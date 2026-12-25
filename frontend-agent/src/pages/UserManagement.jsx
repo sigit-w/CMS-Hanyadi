@@ -3,6 +3,7 @@ import { assignRole, createUser, getRoles, getUsers, revokeRole, updateUserPassw
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToastedState } from '@/components/ui/toast';
@@ -76,7 +77,7 @@ export default function UserManagement({ can = () => false }) {
                 <div className="space-y-2"><Label>Nama tampilan</Label><Input required value={form.display_name} placeholder="Nama lengkap" onChange={(e) => setForm({ ...form, display_name: e.target.value })} /></div>
               </div>
               <div className="space-y-2"><Label>Email (opsional)</Label><Input type="email" value={form.email} placeholder="nama@domain" onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-              <div className="space-y-2"><Label>Password (min. 12 karakter)</Label><Input required type="password" minLength="12" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+              <div className="space-y-2"><Label>Password (min. 12 karakter)</Label><PasswordInput required minLength="12" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
               <div className="space-y-2">
                 <Label>Role pengguna</Label>
                 <div className="flex flex-wrap gap-3 rounded-md border p-3">
@@ -102,8 +103,8 @@ export default function UserManagement({ can = () => false }) {
                   <option value="">Pilih pengguna…</option>
                   {users.map((u) => <option key={u.id} value={u.id}>{u.username} — {u.display_name}</option>)}
                 </SelectNative></div>
-              <div className="space-y-2"><Label>Password baru</Label><Input required type="password" minLength="12" autoComplete="new-password" value={passwordForm.password} onChange={(e) => setPasswordForm({ ...passwordForm, password: e.target.value })} /></div>
-              <div className="space-y-2"><Label>Konfirmasi password</Label><Input required type="password" minLength="12" autoComplete="new-password" value={passwordForm.confirm} onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })} /></div>
+              <div className="space-y-2"><Label>Password baru</Label><PasswordInput required minLength="12" autoComplete="new-password" value={passwordForm.password} onChange={(e) => setPasswordForm({ ...passwordForm, password: e.target.value })} /></div>
+              <div className="space-y-2"><Label>Konfirmasi password</Label><PasswordInput required minLength="12" autoComplete="new-password" value={passwordForm.confirm} onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })} /></div>
               <Button type="submit" disabled={!passwordUserId}>Ubah Password</Button>
             </form>
           </CardContent>

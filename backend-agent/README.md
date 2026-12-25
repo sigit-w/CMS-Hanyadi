@@ -279,7 +279,7 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 
 ## Fase 6at (2026-12-23) — Outbox WhatsApp
 
-- Tabel `notification_outbox` (migrasi `059`) + `waNotify.js`: `enqueueWhatsApp` (normalisasi nomor ke format `62…`) dan `processWhatsAppOutbox` (POST `{to, body}` Bearer ke `${WA_API_BASE_URL}/messages`). Tanpa env `WA_API_BASE_URL`/`WA_API_TOKEN`, proses menandai baris `dry_run` dan tidak ada pesan terkirim — isi kedua env di service backend untuk mengaktifkan provider apa pun yang kompatibel kontrak itu.
+- Tabel `notification_outbox` (migrasi `059`) + `waNotify.js`: `enqueueWhatsApp` (normalisasi nomor ke format `62…`) dan `processWhatsAppOutbox` (POST `{to, body}` Bearer ke `${WA_API_BASE_URL}${WA_API_PATH}`; `WA_API_PATH` bawaan `/messages` — sesuaikan dengan path kirim provider Anda, mis. `/send` — Fase 6ay). Tanpa env `WA_API_BASE_URL`/`WA_API_TOKEN`, proses menandai baris `dry_run` dan tidak ada pesan terkirim — isi kedua env di service backend untuk mengaktifkan provider apa pun yang kompatibel kontrak itu.
 - Pemicu: konfirmasi registrasi tryout untuk akun baru (pesan kredensial) dan generate tagihan bulanan (pengingat). Endpoint `GET /notifications/outbox` + `POST /notifications/process` (guard `reports.read`) dan halaman Antrean WhatsApp di BO.
 
 ## Fase 6au (2026-12-23) — Portal Tutor
@@ -290,3 +290,7 @@ Lihat `docs/phase3-tasks.md` rentang `BE-01` sampai `BE-09` (arsip Fase 3).
 ## Fase 6aw (2026-12-24) — Picker Siswa Progres
 
 - `GET /reports/student-progress/students` kini membatasi hasil ke 25 siswa pertama; ketikan di picker Progres Siswa diteruskan ke pencarian server yang sama (debounce), dan siswa terpilih tetap disematkan pada pilihan walau tak ada di hasil filter terbaru.
+
+## Fase 6ay (2026-12-25) — Isolasi Cookie Sesi per Aplikasi (ADR-045)
+
+- BO/CMS tetap memakai cookie `access_token`/`refresh_token`; portal memakai `portal_access_token`/`portal_refresh_token`, tutor memakai `tutor_access_token`/`tutor_refresh_token`, tryout/peserta memakai `tryout_access_token`/`tryout_refresh_token` (termasuk presentation service). Semua pembaca menerima fallback nama lama agar sesi sebelum rilis tetap berlaku sampai refresh berikutnya. Login di satu aplikasi tidak lagi menimpa sesi aplikasi lain pada domain `.hanyadi.web.id` yang sama. Endpoint bersama `/auth/refresh` dan `/auth/logout` menerima header `x-auth-scope: tryout` dari aplikasi tryout.

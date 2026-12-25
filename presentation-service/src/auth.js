@@ -53,7 +53,8 @@ export function verifyAccessToken(token) {
 export function requireTryoutSession(permission = 'presentation.read') {
   return async (req, res, next) => {
     try {
-      const token = parseCookies(req.get('cookie')).access_token;
+      const cookies = parseCookies(req.get('cookie'));
+      const token = cookies.tryout_access_token || cookies.access_token;
       const payload = verifyAccessToken(token);
       if (!payload?.sub) return unauthorized(res);
       if (!Array.isArray(payload.permissions) || !payload.permissions.includes(permission)) {

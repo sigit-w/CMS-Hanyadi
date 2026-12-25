@@ -12,18 +12,31 @@ export const tutorRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
 
+const ACCESS_COOKIE = 'tutor_access_token';
+const REFRESH_COOKIE = 'tutor_refresh_token';
+
+function accessTokenFrom(req) {
+  const cookies = parseCookies(req.get('cookie'));
+  return cookies[ACCESS_COOKIE] || cookies.access_token || '';
+}
+
+function refreshTokenFrom(req) {
+  const cookies = parseCookies(req.get('cookie'));
+  return cookies[REFRESH_COOKIE] || cookies.refresh_token || '';
+}
+
 function setTutorCookies(res, accessToken, refreshToken) {
-  res.append('Set-Cookie', serializeCookie('access_token', accessToken, {
+  res.append('Set-Cookie', serializeCookie(ACCESS_COOKIE, accessToken, {
     maxAge: config.auth.accessTtlSeconds
   }));
-  res.append('Set-Cookie', serializeCookie('refresh_token', refreshToken, {
+  res.append('Set-Cookie', serializeCookie(REFRESH_COOKIE, refreshToken, {
     maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
   }));
 }
 
 function clearTutorCookies(res) {
-  res.append('Set-Cookie', serializeCookie('access_token', '', { clear: true }));
-  res.append('Set-Cookie', serializeCookie('refresh_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie(ACCESS_COOKIE, '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie(REFRESH_COOKIE, '', { clear: true }));
 }
 
 function tutorAccessToken(tutorId, sessionId) {
@@ -44,7 +57,7 @@ async function assertTutorPasswordChanged(tutorId) {
 }
 
 const requireTutor = asyncHandler(async (req, res, next) => {
-  const payload = verifyAccessToken(parseCookies(req.get('cookie')).access_token || '');
+  const payload = verifyAccessToken(accessTokenFrom(req));
   if (!payload?.sub || !payload?.sid) {
     throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
   }
@@ -141,7 +154,7 @@ tutorRouter.post('/login', asyncHandler(async (req, res) => {
 }));
 
 tutorRouter.post('/refresh', asyncHandler(async (req, res) => {
-  const refreshToken = parseCookies(req.get('cookie')).refresh_token;
+  const refreshToken = refreshTokenFrom(req);
   if (!refreshToken) throw new ApiError('UNAUTHORIZED', 'Refresh token tidak ditemukan', 401);
   const { rows } = await query(
     `SELECT ts.id, ts.tutor_id
@@ -162,7 +175,7 @@ tutorRouter.post('/refresh', asyncHandler(async (req, res) => {
 }));
 
 tutorRouter.post('/logout', asyncHandler(async (req, res) => {
-  const refreshToken = parseCookies(req.get('cookie')).refresh_token;
+  const refreshToken = refreshTokenFrom(req);
   if (refreshToken) {
     await query(
       'UPDATE tutor_sessions SET revoked_at = now() WHERE refresh_hash = $1 AND revoked_at IS NULL',

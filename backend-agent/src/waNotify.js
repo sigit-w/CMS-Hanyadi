@@ -52,7 +52,8 @@ export async function processWhatsAppOutbox(limit = 50) {
   let failed = 0;
   for (const row of rows) {
     try {
-      const response = await fetch(`${config.wa.apiBaseUrl.replace(/\/+$/, '')}/messages`, {
+      const waPath = config.wa.apiPath.startsWith('/') ? config.wa.apiPath : `/${config.wa.apiPath}`;
+      const response = await fetch(`${config.wa.apiBaseUrl.replace(/\/+$/, '')}${waPath}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

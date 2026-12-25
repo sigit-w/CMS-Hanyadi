@@ -107,3 +107,9 @@ button.small:hover { background: hsl(var(--muted)); }
   .topbar { padding: 14px 16px; }
   .kv { grid-template-columns: 110px 1fr; }
 }
+
+/* Toggle lihat/sembunyi password (Fase 6ay) */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 68px !important; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: #64748b; font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.pw-toggle:hover { color: #0f172a; }

@@ -448,5 +448,26 @@
     })
     .catch(() => { /* tanpa site key widget tidak tampil */ });
 
+  // Toggle lihat/sembunyi password (Fase 6ay)
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'pw-toggle';
+    toggle.textContent = 'Lihat';
+    toggle.setAttribute('aria-label', 'Tampilkan password');
+    toggle.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Sembunyi' : 'Lihat';
+      toggle.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+      input.focus();
+    });
+    wrap.appendChild(toggle);
+  });
+
   checkSession();
 })();

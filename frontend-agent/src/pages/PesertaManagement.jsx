@@ -14,6 +14,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { SelectNative } from '@/components/ui/select-native';
 import { Badge } from '@/components/ui/badge';
@@ -329,7 +330,7 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="siswa-password">Password (optional)</Label>
-                <Input id="siswa-password" type="password" minLength={6}
+                <PasswordInput id="siswa-password" minLength={6}
                   autoComplete="new-password" value={form.password}
                   onChange={(e) => {
                     setPasswordEdited(true);
@@ -538,11 +539,11 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
                       <div className="flex flex-wrap gap-2">
                         {passwordId === participant.id ? (
                           <div className="w-full space-y-2">
-                            <Input type="password" minLength={6} autoComplete="new-password"
+                            <PasswordInput minLength={6} autoComplete="new-password"
                               placeholder="Password baru (min. 6 karakter)"
                               value={passwordForm.password}
                               onChange={(e) => setPasswordForm({ ...passwordForm, password: e.target.value })} />
-                            <Input type="password" minLength={6} autoComplete="new-password"
+                            <PasswordInput minLength={6} autoComplete="new-password"
                               placeholder="Konfirmasi password"
                               value={passwordForm.confirm}
                               onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })} />

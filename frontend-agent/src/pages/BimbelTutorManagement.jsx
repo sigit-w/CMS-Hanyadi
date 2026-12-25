@@ -3,6 +3,7 @@ import { createBimbelTutor, deleteBimbelTutor, updateBimbelTutor } from '../api.
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Badge } from '@/components/ui/badge';
 import { SelectNative } from '@/components/ui/select-native';
 import { Tabs } from '@/components/ui/tabs';
@@ -31,7 +32,7 @@ export default function BimbelTutorManagement({ tab = 'list', onTabChange = () =
         <Field label="Rate per sesi"><Input type="number" min="0" value={tutorForm.per_session_rate} onChange={(e) => setTutorForm({ ...tutorForm, per_session_rate: e.target.value })} /></Field>
         <Field label="Catatan"><Input value={tutorForm.notes} onChange={(e) => setTutorForm({ ...tutorForm, notes: e.target.value })} /></Field>
         <Field label="Username portal (opsional)"><Input value={tutorForm.username ?? ''} placeholder="cth: siti.mtk" onChange={(e) => setTutorForm({ ...tutorForm, username: e.target.value })} /></Field>
-        <Field label="Password portal (min. 8)"><Input type="password" value={tutorForm.password ?? ''} autocomplete="new-password" onChange={(e) => setTutorForm({ ...tutorForm, password: e.target.value })} /></Field>
+        <Field label="Password portal (min. 8)"><PasswordInput value={tutorForm.password ?? ''} autocomplete="new-password" onChange={(e) => setTutorForm({ ...tutorForm, password: e.target.value })} /></Field>
         <div className="flex items-end"><Button disabled={saving || !tutorForm.name.trim()} onClick={() => run(() => createBimbelTutor({
           ...tutorForm, fee_amount: Number(tutorForm.fee_amount || 0), per_session_rate: Number(tutorForm.per_session_rate || 0)
         }).then(() => setTutorForm(EMPTY_TUTOR)), 'Tutor ditambahkan')}>Tambah Tutor</Button></div>

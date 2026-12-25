@@ -38,6 +38,26 @@ function clearSessionCookies(res) {
   res.append('Set-Cookie', serializeCookie('refresh_token', '', { clear: true }));
 }
 
+function setTryoutSessionCookies(res, accessToken, refreshToken) {
+  res.append('Set-Cookie', serializeCookie('tryout_access_token', accessToken, {
+    maxAge: config.auth.accessTtlSeconds
+  }));
+  res.append('Set-Cookie', serializeCookie('tryout_refresh_token', refreshToken, {
+    maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
+  }));
+}
+
+function clearTryoutSessionCookies(res) {
+  res.append('Set-Cookie', serializeCookie('tryout_access_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie('tryout_refresh_token', '', { clear: true }));
+}
+
+function requestAuthScope(req) {
+  const header = String(req.get('x-auth-scope') ?? '').toLowerCase();
+  const bodyScope = String(req.body?.scope ?? '').toLowerCase();
+  return header === 'tryout' || bodyScope === 'tryout' ? 'tryout' : 'bo';
+}
+
 async function sessionPayload(account, sessionId, tryoutSession = null) {
   if (account.type === ACCOUNT_TYPE_PARTICIPANT) {
     const participant = await query(
@@ -263,7 +283,11 @@ publicAuthRouter.post('/login', asyncHandler(async (req, res) => {
   });
 
   const payload = await sessionPayload({ type, id: account.id }, result.sessionId, tryout);
-  setSessionCookies(res, payload.accessToken, result.refreshToken);
+  if (type === ACCOUNT_TYPE_PARTICIPANT) {
+    setTryoutSessionCookies(res, payload.accessToken, result.refreshToken);
+  } else {
+    setSessionCookies(res, payload.accessToken, result.refreshToken);
+  }
   res.json({
     ok: true,
     data: { user: payload.user, roles: payload.roles },
@@ -273,7 +297,9 @@ publicAuthRouter.post('/login', asyncHandler(async (req, res) => {
 
 publicAuthRouter.post('/refresh', asyncHandler(async (req, res) => {
   const cookies = parseCookies(req.get('cookie'));
-  const refreshToken = cookies.refresh_token;
+  const refreshToken = requestAuthScope(req) === 'tryout'
+    ? (cookies.tryout_refresh_token || cookies.refresh_token)
+    : (cookies.refresh_token || cookies.tryout_refresh_token);
   if (!refreshToken) throw new ApiError('UNAUTHORIZED', 'Refresh token tidak ditemukan', 401);
 
   const result = await withTransaction(async (client) => {
@@ -337,7 +363,11 @@ publicAuthRouter.post('/refresh', asyncHandler(async (req, res) => {
   });
 
   const payload = await sessionPayload(result.account, result.sessionId, result.tryoutSession);
-  setSessionCookies(res, payload.accessToken, result.refreshToken);
+  if (result.account.type === ACCOUNT_TYPE_PARTICIPANT) {
+    setTryoutSessionCookies(res, payload.accessToken, result.refreshToken);
+  } else {
+    setSessionCookies(res, payload.accessToken, result.refreshToken);
+  }
   res.json({
     ok: true,
     data: { user: payload.user, roles: payload.roles },
@@ -347,13 +377,21 @@ publicAuthRouter.post('/refresh', asyncHandler(async (req, res) => {
 
 publicAuthRouter.post('/logout', asyncHandler(async (req, res) => {
   const cookies = parseCookies(req.get('cookie'));
-  if (cookies.refresh_token) {
+  const scope = requestAuthScope(req);
+  const scopedToken = scope === 'tryout'
+    ? (cookies.tryout_refresh_token || cookies.refresh_token)
+    : cookies.refresh_token;
+  if (scopedToken) {
     await query(
       'UPDATE auth_sessions SET revoked_at = now() WHERE refresh_hash = $1 AND revoked_at IS NULL',
-      [hashToken(cookies.refresh_token)]
+      [hashToken(scopedToken)]
     );
   }
-  clearSessionCookies(res);
+  if (scope === 'tryout') {
+    clearTryoutSessionCookies(res);
+  } else {
+    clearSessionCookies(res);
+  }
   res.json({ ok: true, data: { logged_out: true }, meta: nowMeta() });
 }));
 
