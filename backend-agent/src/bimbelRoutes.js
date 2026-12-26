@@ -116,12 +116,12 @@ function periodMonth(year, month) {
 
 // ---------------- Tutor ----------------
 bimbelRouter.get('/bimbel/tutors', readTutors, asyncHandler(async (req, res) => {
-  const { rows } = await query('SELECT * FROM tutors ORDER BY id DESC');
+  const { rows } = await query('SELECT id, name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, created_at, updated_at, username, must_change_password FROM tutors ORDER BY id DESC');
   res.json({ ok: true, data: { tutors: rows }, meta: nowMeta() });
 }));
 
 bimbelRouter.get('/bimbel/tutors/:id', readTutors, asyncHandler(async (req, res) => {
-  const { rows } = await query('SELECT * FROM tutors WHERE id = $1', [parseId(req.params.id)]);
+  const { rows } = await query('SELECT id, name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, created_at, updated_at, username, must_change_password FROM tutors WHERE id = $1', [parseId(req.params.id)]);
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Tutor tidak ditemukan', 404);
   res.json({ ok: true, data: { tutor: rows[0] }, meta: nowMeta() });
 }));
@@ -173,7 +173,7 @@ bimbelRouter.post('/bimbel/tutors', createTutors, asyncHandler(async (req, res) 
   const passwordHash = cred.password ? await hashPassword(cred.password) : null;
   const { rows } = await query(
     `INSERT INTO tutors (name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, username, password_hash, must_change_password)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, created_at, updated_at, username, must_change_password`,
     [p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate,
      cred.username, passwordHash, Boolean(passwordHash)]
   );
@@ -191,7 +191,7 @@ bimbelRouter.put('/bimbel/tutors/:id', updateTutors, asyncHandler(async (req, re
        username = CASE WHEN $10::boolean THEN $11 ELSE username END,
        password_hash = CASE WHEN $12::boolean THEN $13 ELSE password_hash END,
        must_change_password = CASE WHEN $12::boolean THEN true ELSE must_change_password END
-     WHERE id=$1 RETURNING *`,
+     WHERE id=$1 RETURNING id, name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, created_at, updated_at, username, must_change_password`,
     [id, p.name, p.email, p.phone, p.notes, p.is_active, p.fee_mode, p.fee_amount, p.per_session_rate,
      cred.hasUsername, cred.username, Boolean(passwordHash), passwordHash]
   );
@@ -1303,7 +1303,7 @@ async function performedSessions(run, tutorId, period) {
 bimbelRouter.post('/bimbel/payouts/generate', createPayouts, asyncHandler(async (req, res) => {
   const period = periodMonth(req.body?.year, req.body?.month);
   const result = await withTransaction(async (client) => {
-    const tutors = await client.query('SELECT * FROM tutors WHERE is_active=true ORDER BY id');
+    const tutors = await client.query('SELECT id, name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, created_at, updated_at, username, must_change_password FROM tutors WHERE is_active=true ORDER BY id');
     const before = await client.query(
       'SELECT tutor_id FROM tutor_payouts WHERE period_month=$1', [period]
     );
@@ -1366,7 +1366,7 @@ bimbelRouter.get('/bimbel/payouts/:id/reconciliation', readPayouts, asyncHandler
   const payout = rows[0];
   if (!payout) throw new ApiError('NOT_FOUND', 'Payout tidak ditemukan', 404);
   const sessions = await performedSessions(query, payout.tutor_id, payout.period_month);
-  const tutor = (await query('SELECT * FROM tutors WHERE id=$1', [payout.tutor_id])).rows[0];
+  const tutor = (await query('SELECT id, name, email, phone, notes, is_active, fee_mode, fee_amount, per_session_rate, created_at, updated_at, username, must_change_password FROM tutors WHERE id=$1', [payout.tutor_id])).rows[0];
   const computed = payout.fee_mode === 'per_session'
     ? Math.round((Number(tutor.per_session_rate) * sessions.length + Number.EPSILON) * 100) / 100
     : Number(tutor.fee_amount);

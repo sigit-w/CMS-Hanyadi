@@ -147,7 +147,7 @@ parentRouter.post('/refresh', asyncHandler(async (req, res) => {
   await query(
     `UPDATE auth_sessions SET refresh_hash = $2, last_used_at = now()
       WHERE id = $1 AND revoked_at IS NULL`,
-    [session.id, nextRefresh]
+    [session.id, hashToken(nextRefresh)]
   );
   setSessionCookies(res, parentAccessToken(session.participant_id, session.id), nextRefresh);
   res.json({ ok: true, data: { participant_id: Number(session.participant_id) }, meta: nowMeta() });

@@ -169,7 +169,7 @@ tutorRouter.post('/refresh', asyncHandler(async (req, res) => {
   const nextRefresh = newRefreshToken();
   await query(
     'UPDATE tutor_sessions SET refresh_hash = $2, last_used_at = now() WHERE id = $1 AND revoked_at IS NULL',
-    [session.id, nextRefresh]
+    [session.id, hashToken(nextRefresh)]
   );
   setTutorCookies(res, tutorAccessToken(session.tutor_id, session.id), nextRefresh);
   res.json({ ok: true, data: { tutor_id: Number(session.tutor_id) }, meta: nowMeta() });
