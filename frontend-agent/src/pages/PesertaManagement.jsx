@@ -25,7 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import CredentialCopy from '@/components/CredentialCopy';
 import { Pagination } from '@/components/ui/pagination';
 import { usePagination } from '../hooks/usePagination.js';
-import { createSiswaBilling, getBimbelInvoices } from '../api.js';
+import { createSiswaBilling, getBimbelEnrollments, getBimbelInvoices, setBimbelEnrollmentDiscount, updateBimbelEnrollment } from '../api.js';
 
 const EMPTY_FORM = { payment_type: 'upfront', tenor: '1', first_amount_override: '', started_at: '', discount_amount: '', discount_note: '',
   nama: '', email: '', kelas: '', sekolah: '',
@@ -104,6 +104,8 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
   const [passwordId, setPasswordId] = useState(null);
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [detailParticipant, setDetailParticipant] = useState(null);
+  const [detailEnrollments, setDetailEnrollments] = useState([]);
+  const [enrollDrafts, setEnrollDrafts] = useState({});
   const [error, setError] = useToastedState('error');
   const [notice, setNotice] = useToastedState('success');
   const [saving, setSaving] = useState(false);
@@ -221,9 +223,36 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
     try {
       const data = await getParticipantDetail(participant.id);
       setDetailParticipant(data.participant);
+      const enr = await getBimbelEnrollments({ siswa_id: participant.id });
+      setDetailEnrollments(enr.enrollments ?? []);
+      setEnrollDrafts({});
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  async function reloadDetailEnrollments(siswaId) {
+    const enr = await getBimbelEnrollments({ siswa_id: siswaId });
+    setDetailEnrollments(enr.enrollments ?? []);
+  }
+
+  async function handleEnrollmentStatus(enrollment, status) {
+    await run(async () => {
+      await updateBimbelEnrollment(enrollment.id, { status });
+      await reloadDetailEnrollments(enrollment.siswa_id);
+    }, 'Status enrollment diperbarui');
+  }
+
+  async function handleEnrollmentDiscount(enrollment) {
+    const draft = enrollDrafts[enrollment.id] ?? {};
+    const amount = Number(draft.amount ?? enrollment.discount_amount ?? 0);
+    if (!Number.isFinite(amount) || amount < 0) { setError('Diskon harus angka tidak negatif'); return; }
+    const note = amount > 0 ? String(draft.note ?? enrollment.discount_note ?? '').trim() : '';
+    if (amount > 0 && !note) { setError('Alasan diskon enrollment wajib diisi'); return; }
+    await run(async () => {
+      await setBimbelEnrollmentDiscount(enrollment.id, { discount_amount: amount, discount_note: note });
+      await reloadDetailEnrollments(enrollment.siswa_id);
+    }, 'Diskon enrollment diperbarui');
   }
 
   async function handleDelete(participant) {
@@ -677,6 +706,28 @@ export default function PesertaManagement({ tab = 'list', onTabChange = () => {}
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Sekolah</span><span>{detailParticipant.sekolah || '—'}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Program Belajar</span><span>{detailParticipant.program_belajar_name || '—'}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">WA Orang Tua</span><span>{detailParticipant.wa_orang_tua || '—'}</span></div>
+            <div className="border-t pt-3 space-y-2">
+              <div className="font-medium">Enrollment Program</div>
+              {detailEnrollments.length === 0 && <p className="text-muted-foreground">Belum ada enrollment.</p>}
+              {detailEnrollments.map((enr) => (
+                <div key={enr.id} className="rounded-md border p-2 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{programName(programs, enr.program_id)} · sejak {enr.started_at ? String(enr.started_at).slice(0, 10) : '—'}</span>
+                    <SelectNative className="h-8 w-36" value={enr.status} onChange={(e) => handleEnrollmentStatus(enr, e.target.value)}>
+                      {['active', 'paused', 'cancelled', 'completed'].map((st) => <option key={st} value={st}>{st}</option>)}
+                    </SelectNative>
+                  </div>
+                  <div className="text-xs text-muted-foreground">Diskon saat ini: {Number(enr.discount_amount ?? 0) > 0 ? `${currency.format(Number(enr.discount_amount))}${enr.discount_note ? ` — ${enr.discount_note}` : ''}` : '—'}</div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Input className="h-8 w-28" type="number" min="0" step="1" placeholder="Diskon Rp" value={enrollDrafts[enr.id]?.amount ?? ''}
+                      onChange={(e) => setEnrollDrafts((d) => ({ ...d, [enr.id]: { ...d[enr.id], amount: e.target.value } }))} />
+                    <Input className="h-8 w-44" placeholder="Alasan diskon" maxLength={255} value={enrollDrafts[enr.id]?.note ?? ''}
+                      onChange={(e) => setEnrollDrafts((d) => ({ ...d, [enr.id]: { ...d[enr.id], note: e.target.value } }))} />
+                    <Button size="sm" variant="outline" disabled={saving} onClick={() => handleEnrollmentDiscount(enr)}>Simpan Diskon</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </Dialog>

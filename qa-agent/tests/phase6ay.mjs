@@ -23,8 +23,10 @@ test('Q6AY-01 nama cookie terpisah per aplikasi (ADR-045)', () => {
   assert.match(auth, /requestAuthScope/);
   const presentation = read('presentation-service/src/auth.js');
   assert.match(presentation, /tryout_access_token/);
-  // BO tetap memakai nama lama
-  assert.match(auth, /serializeCookie\('access_token'/);
+  // BO memakai nama dasar via prefixedCookieName (prefix kosong di production, terisi di staging)
+  assert.match(auth, /prefixedCookieName\('access_token'\)/);
+  const config = read('backend-agent/src/config.js');
+  assert.match(config, /AUTH_COOKIE_PREFIX/);
 });
 
 test('Q6AY-02 toggle mata password di BO dan aplikasi statis', () => {

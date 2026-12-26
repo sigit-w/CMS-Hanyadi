@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   createBimbelSession, deleteBimbelSession, duplicateBimbelSession, generateBimbelSessions,
-  getBimbelSessionCalendar, getStudentAttendance, setBimbelAttendance, setBimbelSessionStatus
+  getBimbelSessionCalendar, getStudentAttendance, setBimbelAttendance, setBimbelSessionStatus,
+  updateBimbelSession
 } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Field, SESSION_STATUSES, ATT, useBimbelData } from '../hooks/useBimbelData.jsx';
+import { Dialog } from '@/components/ui/dialog';
 
 const EMPTY_SESSION = { program_id: '', schedule_id: '', tutor_id: '', room_id: '', session_date: '', start_time: '08:00', end_time: '10:00', status: 'scheduled', siswa_ids: [], notes: '', meeting_url: '' };
 const EMPTY_GENERATE = { program_id: '', schedule_id: '', tutor_id: '', room_id: '', start_date: '', end_date: '' };
@@ -43,6 +45,8 @@ export default function BimbelSessionManagement() {
   const [rekapSiswaId, setRekapSiswaId] = useState('');
   const [rekap, setRekap] = useState(null);
   const [rekapLoading, setRekapLoading] = useState(false);
+  const [editSession, setEditSession] = useState(null);
+  const [editForm, setEditForm] = useState(null);
 
   async function loadRekap() {
     if (!rekapSiswaId) return;
@@ -138,6 +142,37 @@ export default function BimbelSessionManagement() {
       tutor_attendance: attendance[`${session.id}:tutor`]?.status ?? 'present',
       siswa: list
     }), 'Kehadiran tersimpan');
+  }
+
+  function openEditSession(ses) {
+    setEditSession(ses);
+    setEditForm({
+      program_id: String(ses.program_id ?? ''), schedule_id: ses.schedule_id ? String(ses.schedule_id) : '',
+      tutor_id: String(ses.tutor_id ?? ''), room_id: ses.room_id ? String(ses.room_id) : '',
+      session_date: String(ses.session_date).slice(0, 10),
+      start_time: String(ses.start_time).slice(0, 5), end_time: String(ses.end_time).slice(0, 5),
+      status: ses.status ?? 'scheduled', notes: ses.notes ?? '', meeting_url: ses.meeting_url ?? '',
+      siswa_ids: (ses.siswa_ids ?? []).map(String)
+    });
+  }
+
+  async function submitEditSession(event) {
+    event.preventDefault(); if (!editSession || !editForm) return;
+    const room = rooms.find((r) => Number(r.id) === Number(editForm.room_id));
+    if (room && editForm.siswa_ids.length > Number(room.capacity)) {
+      setError(`Kapasitas ruang ${room.capacity} terlampaui (${editForm.siswa_ids.length} siswa dipilih)`);
+      return;
+    }
+    await run(() => updateBimbelSession(editSession.id, {
+      program_id: Number(editForm.program_id), tutor_id: Number(editForm.tutor_id),
+      room_id: Number(editForm.room_id),
+      ...(editForm.schedule_id ? { schedule_id: Number(editForm.schedule_id) } : {}),
+      session_date: editForm.session_date, start_time: editForm.start_time, end_time: editForm.end_time,
+      status: editForm.status, siswa_ids: editForm.siswa_ids.map(Number),
+      notes: editForm.notes || null,
+      meeting_url: editForm.meeting_url?.trim() ? editForm.meeting_url.trim() : null
+    }), 'Sesi diperbarui');
+    setEditSession(null);
   }
 
   return <div className="space-y-6">
@@ -274,6 +309,7 @@ export default function BimbelSessionManagement() {
             <SelectNative className="h-8 w-36" value={ses.status} onChange={(e) => run(() => setBimbelSessionStatus(ses.id, e.target.value), 'Status sesi diubah')}>
               {SESSION_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </SelectNative>
+            <Button size="sm" variant="outline" disabled={saving} onClick={() => openEditSession(ses)}>Edit</Button>
             <Button size="sm" variant="outline" disabled={saving} onClick={() => run(() => duplicateBimbelSession(ses.id, {}), 'Sesi disalin ke minggu berikutnya')}>Salin +7 hari</Button>
             <Button size="sm" variant="destructive" onClick={() => run(() => deleteBimbelSession(ses.id), 'Sesi dihapus')}>Hapus</Button>
           </div>
@@ -335,5 +371,48 @@ export default function BimbelSessionManagement() {
         )}
       </CardContent>
     </Card>
+
+    <Dialog open={Boolean(editSession)} onClose={() => setEditSession(null)} title={editSession ? `Edit Sesi #${editSession.id}` : 'Edit Sesi'}>
+      {editSession && editForm && <form className="space-y-4" onSubmit={submitEditSession}>
+        <p className="text-xs text-muted-foreground">Konflik pengajar/ruang/siswa dan kapasitas ruang divalidasi backend. Bila mengubah tanggal atau jam, kosongkan Template Jadwal.</p>
+        <div className="grid gap-2 sm:grid-cols-4">
+          <Field label="Paket"><SelectNative required value={editForm.program_id} onChange={(e) => setEditForm({ ...editForm, program_id: e.target.value, schedule_id: '' })}>
+            <option value="">Pilih paket</option>{programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </SelectNative></Field>
+          <Field label="Template Jadwal (opsional)"><SelectNative value={editForm.schedule_id} onChange={(e) => setEditForm({ ...editForm, schedule_id: e.target.value })} disabled={!editForm.program_id}>
+            <option value="">Tanpa template</option>{templatesFor(editForm.program_id).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </SelectNative></Field>
+          <Field label="Tutor"><SelectNative required value={editForm.tutor_id} onChange={(e) => setEditForm({ ...editForm, tutor_id: e.target.value })}>
+            <option value="">Pilih tutor</option>{tutors.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </SelectNative></Field>
+          <Field label="Ruang"><SelectNative required value={editForm.room_id} onChange={(e) => setEditForm({ ...editForm, room_id: e.target.value })}>
+            <option value="">Pilih ruang</option>{rooms.filter((r) => r.is_active).map((r) => <option key={r.id} value={r.id}>{r.name} (kap. {r.capacity})</option>)}
+          </SelectNative></Field>
+          <Field label="Tanggal"><Input type="date" required value={editForm.session_date} onChange={(e) => setEditForm({ ...editForm, session_date: e.target.value })} /></Field>
+          <Field label="Mulai"><Input type="time" required value={editForm.start_time} onChange={(e) => setEditForm({ ...editForm, start_time: e.target.value })} /></Field>
+          <Field label="Selesai"><Input type="time" required value={editForm.end_time} onChange={(e) => setEditForm({ ...editForm, end_time: e.target.value })} /></Field>
+          <Field label="Status"><SelectNative value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+            {SESSION_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </SelectNative></Field>
+        </div>
+        <Field label="Tautan meeting (opsional)"><Input type="url" value={editForm.meeting_url ?? ''} placeholder="https://meet.example.com/kelas"
+          onChange={(e) => setEditForm({ ...editForm, meeting_url: e.target.value })} /></Field>
+        <Field label="Catatan (opsional)"><Input value={editForm.notes ?? ''} maxLength={1000}
+          onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} /></Field>
+        <Field label="Siswa (min. 1)">
+          <div className="max-h-32 overflow-y-auto rounded-md border p-2 text-sm">
+            {siswa.map((s) => <label key={s.id} className="flex items-center gap-2">
+              <input type="checkbox" checked={editForm.siswa_ids.includes(String(s.id))}
+                onChange={(e) => setEditForm((f) => ({ ...f, siswa_ids: e.target.checked ? [...f.siswa_ids, String(s.id)] : f.siswa_ids.filter((x) => x !== String(s.id)) }))} />
+              {s.name ?? s.nama}
+            </label>)}
+          </div>
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => setEditSession(null)}>Batal</Button>
+          <Button type="submit" disabled={saving || !editForm.program_id || !editForm.tutor_id || !editForm.room_id || editForm.siswa_ids.length === 0}>Simpan Perubahan</Button>
+        </div>
+      </form>}
+    </Dialog>
   </div>;
 }

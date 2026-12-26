@@ -524,8 +524,8 @@ bimbelRouter.put('/bimbel/enrollments/:id', updateSchedule, asyncHandler(async (
   }
   const { rows } = await query(
     `UPDATE bimbel_enrollments SET
-       tutor_id = COALESCE($2, tutor_id), status=$3,
-       ended_at = CASE WHEN $3 IN ('cancelled','completed') THEN CURRENT_DATE ELSE ended_at END,
+       tutor_id = COALESCE($2, tutor_id), status=$3::varchar,
+       ended_at = CASE WHEN $3::varchar IN ('cancelled','completed') THEN CURRENT_DATE ELSE ended_at END,
        notes = COALESCE($4, notes)
      WHERE id=$1 RETURNING *`,
     [id, req.body?.tutor_id ? parseId(String(req.body.tutor_id)) : null, status, optionalText(req.body?.notes, 1000)]
