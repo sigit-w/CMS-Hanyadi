@@ -1,13 +1,13 @@
 import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import {
-  parseCookies, verifyAccessToken,
+  parseCookies, verifyAccessToken, prefixedCookieName,
   ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
 } from './auth.js';
 
 async function loadAuth(req) {
   const cookies = parseCookies(req.get('cookie'));
-  const payload = verifyAccessToken(cookies.access_token);
+  const payload = verifyAccessToken(cookies[prefixedCookieName('access_token')]);
   if (!payload?.sub || !payload?.sid) return null;
 
   const session = await query(

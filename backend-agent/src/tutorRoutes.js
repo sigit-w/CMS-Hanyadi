@@ -4,7 +4,7 @@ import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import {
   hashPassword, verifyPassword, verifyAccessToken, signAccessToken, parseCookies,
-  serializeCookie, newRefreshToken, hashToken
+  serializeCookie, prefixedCookieName, newRefreshToken, hashToken
 } from './auth.js';
 import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
 import { exportHelpers } from './tryoutExport.js';
@@ -13,17 +13,17 @@ export const tutorRouter = Router();
 
 const nowMeta = () => ({ ts: new Date().toISOString() });
 
-const ACCESS_COOKIE = 'tutor_access_token';
-const REFRESH_COOKIE = 'tutor_refresh_token';
+const ACCESS_COOKIE = prefixedCookieName('tutor_access_token');
+const REFRESH_COOKIE = prefixedCookieName('tutor_refresh_token');
 
 function accessTokenFrom(req) {
   const cookies = parseCookies(req.get('cookie'));
-  return cookies[ACCESS_COOKIE] || cookies.access_token || '';
+  return cookies[ACCESS_COOKIE] || cookies[prefixedCookieName('access_token')] || '';
 }
 
 function refreshTokenFrom(req) {
   const cookies = parseCookies(req.get('cookie'));
-  return cookies[REFRESH_COOKIE] || cookies.refresh_token || '';
+  return cookies[REFRESH_COOKIE] || cookies[prefixedCookieName('refresh_token')] || '';
 }
 
 function setTutorCookies(res, accessToken, refreshToken) {

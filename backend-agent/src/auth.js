@@ -6,6 +6,13 @@ const scrypt = promisify(crypto.scrypt);
 const SCRYPT_KEYLEN = 32;
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 };
 
+const rawCookiePrefix = String(config.auth.cookiePrefix || '').replace(/[^a-z0-9_]/gi, '').toLowerCase();
+const COOKIE_PREFIX = rawCookiePrefix && !rawCookiePrefix.endsWith('_') ? `${rawCookiePrefix}_` : rawCookiePrefix;
+
+export function prefixedCookieName(base) {
+  return `${COOKIE_PREFIX}${base}`;
+}
+
 export const ACCOUNT_TYPE_PARTICIPANT = 'participant';
 export const PARTICIPANT_ROLES = ['peserta'];
 export const PARTICIPANT_PERMISSIONS = ['tryout.access', 'presentation.read'];

@@ -30,6 +30,7 @@ export const config = {
   auth: {
     jwtSecret: process.env.AUTH_JWT_SECRET || '',
     cookieDomain: process.env.AUTH_COOKIE_DOMAIN || '.hanyadi.web.id',
+    cookiePrefix: process.env.AUTH_COOKIE_PREFIX || '',
     cookieSecure: (process.env.AUTH_COOKIE_SECURE || '1') !== '0',
     accessTtlSeconds: Number(process.env.AUTH_ACCESS_TTL_SECONDS || 900),
     refreshTtlDays: Number(process.env.AUTH_REFRESH_TTL_DAYS || 7),

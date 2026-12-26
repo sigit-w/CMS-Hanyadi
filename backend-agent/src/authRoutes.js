@@ -4,7 +4,7 @@ import { query, withTransaction } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import {
   hashPassword, verifyPassword, signAccessToken, parseCookies,
-  serializeCookie, newRefreshToken, hashToken, normalizeTryoutSlug,
+  serializeCookie, prefixedCookieName, newRefreshToken, hashToken, normalizeTryoutSlug,
   ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
 } from './auth.js';
 import { authenticate } from './authMiddleware.js';
@@ -25,31 +25,31 @@ async function rolesOf(userId) {
 }
 
 function setSessionCookies(res, accessToken, refreshToken) {
-  res.append('Set-Cookie', serializeCookie('access_token', accessToken, {
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('access_token'), accessToken, {
     maxAge: config.auth.accessTtlSeconds
   }));
-  res.append('Set-Cookie', serializeCookie('refresh_token', refreshToken, {
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('refresh_token'), refreshToken, {
     maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
   }));
 }
 
 function clearSessionCookies(res) {
-  res.append('Set-Cookie', serializeCookie('access_token', '', { clear: true }));
-  res.append('Set-Cookie', serializeCookie('refresh_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('access_token'), '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('refresh_token'), '', { clear: true }));
 }
 
 function setTryoutSessionCookies(res, accessToken, refreshToken) {
-  res.append('Set-Cookie', serializeCookie('tryout_access_token', accessToken, {
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('tryout_access_token'), accessToken, {
     maxAge: config.auth.accessTtlSeconds
   }));
-  res.append('Set-Cookie', serializeCookie('tryout_refresh_token', refreshToken, {
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('tryout_refresh_token'), refreshToken, {
     maxAge: config.auth.refreshTtlDays * 24 * 60 * 60
   }));
 }
 
 function clearTryoutSessionCookies(res) {
-  res.append('Set-Cookie', serializeCookie('tryout_access_token', '', { clear: true }));
-  res.append('Set-Cookie', serializeCookie('tryout_refresh_token', '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('tryout_access_token'), '', { clear: true }));
+  res.append('Set-Cookie', serializeCookie(prefixedCookieName('tryout_refresh_token'), '', { clear: true }));
 }
 
 function requestAuthScope(req) {
@@ -298,8 +298,8 @@ publicAuthRouter.post('/login', asyncHandler(async (req, res) => {
 publicAuthRouter.post('/refresh', asyncHandler(async (req, res) => {
   const cookies = parseCookies(req.get('cookie'));
   const refreshToken = requestAuthScope(req) === 'tryout'
-    ? (cookies.tryout_refresh_token || cookies.refresh_token)
-    : (cookies.refresh_token || cookies.tryout_refresh_token);
+    ? (cookies[prefixedCookieName('tryout_refresh_token')] || cookies[prefixedCookieName('refresh_token')])
+    : (cookies[prefixedCookieName('refresh_token')] || cookies[prefixedCookieName('tryout_refresh_token')]);
   if (!refreshToken) throw new ApiError('UNAUTHORIZED', 'Refresh token tidak ditemukan', 401);
 
   const result = await withTransaction(async (client) => {
@@ -379,8 +379,8 @@ publicAuthRouter.post('/logout', asyncHandler(async (req, res) => {
   const cookies = parseCookies(req.get('cookie'));
   const scope = requestAuthScope(req);
   const scopedToken = scope === 'tryout'
-    ? (cookies.tryout_refresh_token || cookies.refresh_token)
-    : cookies.refresh_token;
+    ? (cookies[prefixedCookieName('tryout_refresh_token')] || cookies[prefixedCookieName('refresh_token')])
+    : cookies[prefixedCookieName('refresh_token')];
   if (scopedToken) {
     await query(
       'UPDATE auth_sessions SET revoked_at = now() WHERE refresh_hash = $1 AND revoked_at IS NULL',

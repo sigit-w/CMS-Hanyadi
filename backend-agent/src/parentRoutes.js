@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import {
-  verifyPassword, verifyAccessToken, signAccessToken, parseCookies, serializeCookie,
+  verifyPassword, verifyAccessToken, signAccessToken, parseCookies, serializeCookie, prefixedCookieName,
   newRefreshToken, hashToken, ACCOUNT_TYPE_PARTICIPANT, PARTICIPANT_ROLES, PARTICIPANT_PERMISSIONS
 } from './auth.js';
 import { isTurnstileEnabled, verifyTurnstile } from './turnstile.js';
@@ -17,17 +17,17 @@ const nowMeta = () => ({ ts: new Date().toISOString() });
 const PARENT_PERMISSIONS = [...PARTICIPANT_PERMISSIONS, 'parent.read'];
 const TRYOUT_BASE_URL = 'https://tryout.hanyadi.web.id';
 
-const ACCESS_COOKIE = 'portal_access_token';
-const REFRESH_COOKIE = 'portal_refresh_token';
+const ACCESS_COOKIE = prefixedCookieName('portal_access_token');
+const REFRESH_COOKIE = prefixedCookieName('portal_refresh_token');
 
 function accessTokenFrom(req) {
   const cookies = parseCookies(req.get('cookie'));
-  return cookies[ACCESS_COOKIE] || cookies.access_token || '';
+  return cookies[ACCESS_COOKIE] || cookies[prefixedCookieName('access_token')] || '';
 }
 
 function refreshTokenFrom(req) {
   const cookies = parseCookies(req.get('cookie'));
-  return cookies[REFRESH_COOKIE] || cookies.refresh_token || '';
+  return cookies[REFRESH_COOKIE] || cookies[prefixedCookieName('refresh_token')] || '';
 }
 
 function setSessionCookies(res, accessToken, refreshToken) {
