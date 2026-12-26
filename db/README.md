@@ -4,7 +4,7 @@
 
 Skema ditujukan untuk database `bank_soal_db` dengan user `bank_soal_user` pada PostgreSQL 16 lokal.
 
-Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `043` (termasuk Fase 6ae, Bimbel Fase 6af, dan perbaikan research agent 2026-12-02). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
+Sumber kebenaran skema aktif adalah rangkaian `db/migrations/` yang dijalankan berurutan sampai `061` (termasuk Fase 6ae, Bimbel Fase 6af, perbaikan research agent 2026-12-02, Fase 6be rapor/slip, dan migrasi 059–061 untuk notification outbox, akun portal tutor, dan draf jawaban tryout). `db/schema.sql` adalah arsip Fase 3 yang sudah stale dan **bukan** sumber kebenaran untuk struktur saat ini; hanya definisi kode lembar soal yang disamakan dengan format `034`.
 
 Inisialisasi baseline arsip Fase 3 (opsional, bukan langkah untuk mendapatkan skema aktif):
 

@@ -242,3 +242,38 @@ Desain multi-versi Fase 5 sudah disederhanakan ADR-004 / Fase 6j. Tabel `present
 | 6w | Laporan tryout-only, jenjang, username, dan kredensial WA | Selesai; ADR-019 diimplementasikan, migrasi `031`, gate `REL-29` GO |
 | 6x | Edit tryout dan ekspor soal PDF per sesi | Selesai; ADR-020 diimplementasikan, migrasi `032`, gate `REL-30` GO |
 | 6aa | Jenjang wajib pada soal, lembar, tryout, dan program belajar | Dokumen aktif diselaraskan dengan ADR-023, migrasi `034`, gate `REL-33` |
+
+## 11. Deployment Production & Staging (2026-12-26)
+
+Satu server fisik menjalankan dua lingkungan yang terpisah penuh di level aplikasi, database, dan konfigurasi, agar pekerjaan pengembangan dan pengujian tidak menyentuh database production.
+
+| Aspek | Production | Staging |
+| --- | --- | --- |
+| Folder server | `/opt/bo-bimbel` | `/opt/bo-bimbel-staging` |
+| Branch git | `main` | `staging` |
+| Database | `bank_soal_db` (user `bank_soal_user`) | `bank_soal_staging_db` (user `bank_soal_staging_user`) |
+| API backend | `127.0.0.1:8082` (`bank-soal-api`) | `127.0.0.1:8182` (`bank-soal-api-staging`) |
+| Presentation | `127.0.0.1:8083` (`bank-soal-presentation`) | `127.0.0.1:8183` (`bank-soal-presentation-staging`) |
+| Domain | `bo/portal/tryout/tutor/api.hanyadi.web.id` | `staging-bo/staging-portal/staging-tryout/staging-tutor/staging-api.hanyadi.web.id` |
+| Cookie sesi | `access_token` dkk | `stg_access_token` dkk (`AUTH_COOKIE_PREFIX=stg`) |
+
+Aturan dan langkah deploy dirinci di `docs/staging-production.md`. Secara garis besar: pengembangan di-deploy ke staging, diverifikasi, lalu branch `staging` di-merge ke `main` untuk rilis production. Frontend bersifat statis (build `dist` per folder) dan memanggil API relatif (`/api/...`), sehingga satu hasil build dapat disajikan domain production maupun staging melalui vhost nginx masing-masing. Sertifikat origin satu level (`*.hanyadi.web.id`) mencakup kedua pola domain.
+
+### 11.1 Fresh install database
+
+Kedua database dibuat baru dari struktur production (`pg_dump --schema-only`) ditambah data master minimal (roles, permissions, role_permissions, jenjang, mapels, app_settings, research_query_config nonaktif), lalu admin dibuat dengan `backend-agent/scripts/seed-admin.mjs`. `db/schema.sql` adalah arsip Fase 3 yang stale; sumber kebenaran struktur adalah rangkaian `db/migrations/` sampai `061`. Database lama production disimpan sebagai `bank_soal_db_old_20261226` sampai masa rollback berakhir.
+
+### 11.2 Backup terjadwal dan pulih
+
+`scripts/` di server memiliki pasangan operasional di `/usr/local/bin/bo-bimbel-backup.sh` (cron `/etc/cron.d/bo-bimbel-backup`): dump DB harian (`nice`, retensi 14 dump) dan arsip `uploads` mingguan (retensi 4). Uji restore berkala dilakukan dengan me-restore dump terbaru ke database temp dan membandingkan hitungan tabel kunci. Backup manual sebelum migrasi tetap memakai `scripts/backup-db.sh`.
+
+### 11.3 Keamanan sesi antarlingkungan
+
+Nama cookie dapat diberi prefix lewat `AUTH_COOKIE_PREFIX` (divalidasi `[a-z0-9_]`, default kosong = perilaku production). Refresh token selalu disimpan sebagai hash (`hashToken`) di semua jalur (staf, portal, tutor, peserta). `AUTH_JWT_SECRET` berbeda antarlingkungan sehingga token tidak saling berlaku. Respons API tutor dibatasi kolom non-rahasia.
+
+### 11.4 Batasan yang masih berlaku
+
+- Satu server ditanggung berdua: seluruh service dibatasi `MemoryMax`/`CPUQuota` systemd; build frontend dan regresi QA dijalankan serial dengan batas memori.
+- Suite QA integrasi mengasumsikan fixture UAT (mis. tryout aktif); regresi penuh memerlukan seed fixture khusus di staging agar dapat hijau penuh.
+- Payment gateway dan provider WA berada di luar cakupan dokumen ini; integrasi WA saat ini berhenti di antrean `notification_outbox`.
+- Flow proses bisnis ujung ke ujung untuk pengguna akhir didokumentasikan di `docs/flow-bisnis-proses.md` (PDF: `reff/FLOW-BISNIS-PROSES-BIMBEL.pdf`).

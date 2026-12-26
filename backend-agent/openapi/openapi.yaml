@@ -1,13 +1,15 @@
 openapi: 3.0.3
 info:
   title: Bank Soal CMS API
-  version: 0.5.1
+  version: 0.6.0
   description: Fase 6u/6v — tryout_events adalah induk banyak tryout_sessions; satu sesi tepat satu mapel. status terjadwal/berlangsung/selesai adalah field turunan API, bukan kolom fisik; deadline CBT
     = min(start_at sesi + durasi sesi, ends_at induk). Fase 6w / ADR-019 menambah jenjang SD/SMP/SMA, username dan kredensial WA 8–15 digit, login participant memakai username dengan fallback email/nama,
     serta ekspor XLSX tryout-only tanpa identitas/tanggal dan dengan WAKTU Asia/Jakarta dari submission terakhir. Fase 6x / ADR-020 menambah PATCH /tryouts/{id} hanya untuk name/starts_at/ends_at tanpa
     mengubah slug, serta unduhan satu ZIP berisi PDF per sesi; varian berkunci memakai permission tryout_questions.key_export. Fase 6aa / ADR-023 mewajibkan jenjang pada soal, lembar soal, tryout, dan program
     belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate
-    legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama. Fase 6ay/ADR-045 memisahkan nama cookie sesi per aplikasi (portal_*, tutor_*, tryout_*; BO tetap access_token/refresh_token, fallback nama lama diterima) dan membuat path WA diatur via WA_API_PATH (bawaan /messages). Fase 6az menambah weak_topics_by_mapel pada respons progres siswa (seluruh topik berakurasi <60% per mapel, definisi sama dengan remedial) beserta seksi XLSX-nya, dan endpoint GET /api/v1/parent/progress dengan kind terdaftar/tryout_saja. Fase 6bb menambah GET /api/v1/dashboard/summary (widget beranda AUD-08 yang digerbang permission per area) dan menjadikan Beranda landing default dashboard.
+    legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama. Fase 6ay/ADR-045 memisahkan nama cookie sesi per aplikasi (portal_*, tutor_*, tryout_*; BO tetap access_token/refresh_token, fallback nama lama diterima) dan membuat path WA diatur via WA_API_PATH (bawaan /messages). Fase 6az menambah weak_topics_by_mapel pada respons progres siswa (seluruh topik berakurasi <60% per mapel, definisi sama dengan remedial) beserta seksi XLSX-nya, dan endpoint GET /api/v1/parent/progress dengan kind terdaftar/tryout_saja. Fase 6bb menambah GET /api/v1/dashboard/summary (widget beranda AUD-08 yang digerbang permission per area) dan menjadikan Beranda landing default dashboard. Pembaruan Desember 2026 (versi 0.6.0) — endpoint PDF rapor parent dan slip payout tutor, refresh/logout tutor, rekening bank settings,
+    serta daftar/draf presentasi kini terdokumentasi; nama cookie sesi dapat diberi prefix per lingkungan lewat env AUTH_COOKIE_PREFIX (dipakai staging);
+    respons tutor dibatasi kolom non-rahasia (tanpa password_hash).
   x-rbac-matrix: |
     RBAC granular per operasi CRUD sejak migrasi 048 (ADR-028). Guard backend berbentuk
     authorizeAny('<resource>.<op>', '<resource>.manage') sehingga role lama pemegang
@@ -2527,6 +2529,16 @@ paths:
           atau login diperlukan: null
         '403':
           description: Bukan akun peserta yang terdaftar pada induk tryout
+  /api/v1/presentation/questions:
+    get:
+      summary: Daftar soal sesi tryout (tanpa kunci jawaban, urutan acak ber-seed)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar soal sesi milik peserta yang login
+        '401':
+          description: Sesi tryout tidak valid
   /api/v1/presentation/questions/{id}:
     parameters:
     - name: id
@@ -2695,6 +2707,21 @@ paths:
           description: attempted tanpa correct atau score
         '401':
           description: Sesi tidak aktif
+  /api/v1/presentation/drafts:
+    get:
+      summary: Daftar draf jawaban non-CBT milik peserta yang login
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar draf jawaban tersimpan
+    post:
+      summary: Simpan/perbarui draf jawaban satu soal
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Draf tersimpan
   /api/v1/presentation/result:
     get:
       summary: Hasil tryout peserta sesuai visibilitas sesi (Fase 6ah)
@@ -2977,6 +3004,24 @@ paths:
           description: Sesi tutor diterbitkan; user.must_change_password menandakan gerbang ganti password
         '401':
           description: Kredensial tidak valid
+  /api/v1/tutor/refresh:
+    post:
+      summary: Rotasi sesi tutor (refresh token di-hash di database)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Cookie sesi tutor baru diterbitkan
+        '401':
+          description: Refresh token tidak ditemukan atau kedaluwarsa
+  /api/v1/tutor/logout:
+    post:
+      summary: Logout tutor (cabut sesi)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Sesi tutor dicabut
   /api/v1/tutor/me:
     get:
       summary: Profil tutor yang sedang login
@@ -3007,6 +3052,24 @@ paths:
           description: Daftar payout + ringkasan terbayar/sisa
         '403':
           description: PASSWORD_CHANGE_REQUIRED bila password wajib diganti
+  /api/v1/tutor/payouts/{id}/slip.pdf:
+    get:
+      summary: Unduh slip fee payout tutor (PDF)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: File PDF slip pembayaran fee tutor pemilik payout
+        '401':
+          description: Sesi tutor tidak valid
+        '404':
+          description: Payout tidak ditemukan atau bukan milik tutor
   /api/v1/tutor/change-password:
     post:
       summary: Ganti password tutor (wajib pada login pertama)
@@ -3151,6 +3214,18 @@ paths:
           description: Sesi portal tidak valid
         '403':
           description: Bukan sesi portal orang tua
+  /api/v1/parent/report.pdf:
+    get:
+      summary: Unduh rapor PDF bulanan anak (portal orang tua)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: File PDF rapor terpilih (default bulan berjalan)
+        '401':
+          description: Sesi portal tidak valid
+        '403':
+          description: PASSWORD_CHANGE_REQUIRED bila password wajib diganti
   /api/v1/dashboard/summary:
     get:
       summary: Agregat widget Beranda berbasis role (Fase 6bb, AUD-08)
@@ -4208,6 +4283,23 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/settings/bank-account:
+    get:
+      summary: Baca rekening bank untuk pendaftaran dan portal
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Objek bank_account (nama bank, atas nama, nomor)
+    put:
+      summary: Simpan rekening bank (app_settings)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Rekening bank tersimpan
+        '401':
+          description: Sesi tidak valid
   /api/v1/settings/billing-model:
     get:
       summary: Baca metode tagihan Bimbel (paket|bulanan)

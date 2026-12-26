@@ -175,6 +175,7 @@ Saat siswa mendaftar, **harga dan komposisi mapel dikunci (snapshot)** pada enro
 - **Tanggal Mulai/Jatuh Tempo** dapat diisi untuk mengatur awal billing.
 - Password awal siswa dibuat **acak oleh sistem** (bukan dari nomor WA) dan **wajib diganti saat login pertama** di aplikasi tryout maupun portal; sampai diganti, soal dan data portal belum dapat dibuka. Password/PIN awal tetap tampil di dashboard sampai login pertama terjadi.
 - **Daftar Siswa**: saring nama/jenjang; ubah data, reset password, dan buat billing susulan lewat popup **Create Billing** untuk siswa yang sudah terdaftar (nominal terisi otomatis dari tagihan terakhir/paket).
+- **Detail Siswa → Enrollment Program**: dialog detail menampilkan enrollment siswa; ubah status enrollment (active/paused/cancelled/completed) dan simpan diskon enrollment beserta alasannya. Perubahan berlaku untuk tagihan baru.
 
 Catatan: siswa yang di sini adalah peserta didik bimbel. Pendaftar tryout mandiri yang belum dikonfirmasi tidak masuk daftar ini.
 
@@ -207,15 +208,18 @@ Ada dua hal berbeda yang sama-sama disebut "sesi": **template jadwal mingguan** 
 
 - **Buat sesi manual**: pilih program, tutor, ruang, tanggal, dan jam. Bila program memiliki template, pilih **Template Jadwal** — jam dan ruang terisi otomatis dari template. Daftar siswa otomatis terisi dari enrollment aktif program tersebut (tetap dapat diubah), dan tutor terakhir pada program yang sama ditawarkan sebagai isian awal. Sistem memeriksa konflik jadwal (tutor/ruang/siswa) dan kapasitas ruang; bila template dipilih, hari/jam/ruang harus sama dengan template.
 - **Generate Jadwal dari Template**: pilih program, template, tutor, ruang (opsional, mengikuti template), dan rentang tanggal. Sistem membuat semua sesi aktual yang harinya cocok dengan template dalam rentang itu — siswa otomatis dari enrollment aktif. Tanggal yang sudah ada dilewati (aman dijalankan ulang), dan konflik pada tanggal tertentu dilaporkan per tanggal tanpa membatalkan sisanya.
-- **Daftar Sesi**: ubah status sesi (mis. terlaksana/batal), isi **absensi** tutor dan siswa, hapus sesi, atau **Salin +7 hari** untuk menduplikasi sesi ke minggu berikutnya.
+- **Daftar Sesi**: klik **Edit** untuk mengubah paket, template, tutor, ruang, tanggal, jam, status, catatan, tautan meeting, dan daftar siswa pada sesi yang sudah terbuat (konflik dan kapasitas tetap divalidasi; bila mengubah tanggal/jam sesi bertemplate, kosongkan Template Jadwal). Ubah status sesi (mis. terlaksana/batal), isi **absensi** tutor dan siswa, hapus sesi, atau **Salin +7 hari** untuk menduplikasi sesi ke minggu berikutnya.
 - **Kalender Mingguan**: tab kalender menampilkan sesi satu minggu penuh (navigasi minggu lalu/berikutnya/hari ini) berisi jam, program, tutor, ruang, status, dan jumlah siswa. Klik sesi untuk melompat ke detail dan kehadirannya di daftar.
 - Payout tutor hanya menghitung sesi yang berstatus terlaksana; kehadiran tutor terekam per sesi.
-- **Tautan meeting**: sesi dapat dilengkapi `meeting_url` (mis. Google Meet) lewat form sesi manual atau duplikasi ("Salin +7 hari"); tautan tampil pada jadwal di portal orang tua untuk sesi terkait dan dapat dilanggan lewat feed kalender `.ics` per anak (lihat 7.1).
+- **Tautan meeting**: sesi dapat dilengkapi `meeting_url` (mis. Google Meet) lewat form sesi manual, dialog Edit sesi, atau duplikasi ("Salin +7 hari"); sesi hasil generate belum memiliki tautan meeting sampai diisi lewat Edit. Tautan tampil pada jadwal di portal orang tua untuk sesi terkait dan dapat dilanggan lewat feed kalender `.ics` per anak (lihat 7.1).
 
 ### 4.8 Keuangan / Tagihan Paket (`#/bimbel/tagihan-paket`)
 
 - Daftar billing dengan filter status dan nama. Kolom: **Jumlah** (nominal kotor), **Diskon**, **Total** (= Jumlah − Diskon), **Dibayar**, **Sisa**, Status.
-- **Edit Billing**: catat pembayaran (nominal tidak boleh melebihi sisa). Status berubah otomatis: belum bayar → sebagian → lunas.
+- **Generate Bulanan**: buat tagihan bulanan untuk semua enrollment aktif berpola bulanan pada tahun/bulan terpilih. Idempotent — periode yang sudah ada dilewati, tidak terduplikasi.
+- **Generate Upfront**: buat tagihan upfront/cicilan dari total biaya paket untuk satu enrollment terpilih (jumlah cicilan opsional, kosong berarti mengikuti tenor paket). Enrollment yang sudah memiliki tagihan upfront dilewati sistem.
+- **Bayar**: catat pembayaran (nominal tidak boleh melebihi sisa). Status berubah otomatis: belum bayar → sebagian → lunas.
+- **Riwayat**: lihat semua pembayaran tercatat pada satu tagihan (tanggal, nominal, metode, referensi).
 - **Diskon**: ubah diskon per tagihan (alasan wajib bila > 0). Diskon tidak mengubah nominal Jumlah. Tagihan yang sudah lunas penuh karena diskon berstatus lunas.
 - **Download Billing**: unduh XLSX dengan rentang tanggal jatuh tempo dan filter status.
 
@@ -223,7 +227,8 @@ Ada dua hal berbeda yang sama-sama disebut "sesi": **template jadwal mingguan** 
 
 - **Generate Payout** untuk periode tertentu: tutor flat dibayar nominal tetapannya; tutor per sesi dibayar dari sesi terlaksana × tarif.
 - **Rekonsiliasi** menunjukkan sesi yang dihitung dan yang dikecualikan (mis. batal) per payout.
-- Catat pembayaran fee dan ubah status payout sesuai proses internal.
+- Catat pembayaran fee (dapat dicicil sampai lunas) dan ubah status payout sesuai proses internal.
+- **Riwayat**: lihat semua pembayaran fee tercatat pada satu payout. Tutor mengunduh bukti slip fee PDF dari Portal Tutor.
 
 ---
 
@@ -274,6 +279,8 @@ Berisi enam kartu:
 
 ## 6. Alur Kerja Ujung ke Ujung
 
+Ringkasan cepat di bawah ini dilengkapi dokumen terpisah **Flow Bisnis Proses — Sistem Bimbel & Tryout** (`FLOW-BISNIS-PROSES-BIMBEL.pdf` di folder `reff` server) yang memuat langkah per menu untuk pendaftaran siswa, pembuatan soal, pembuatan dan pembagian tryout, operasional sesi, keuangan, payout, serta pemakaian ketiga portal peserta.
+
 ### 6.1 Tryout
 
 1. Buat soal (manual/import) → setujui di Need Review bila dari draft.
@@ -289,7 +296,7 @@ Berisi enam kartu:
 2. Buat **Program Belajar** (sesi + jadwal + mapel paket bila mode Bulanan).
 3. Siapkan **Tutor** dan **Ruang Kelas**, lalu daftarkan siswa di **Kelola Siswa** (harga & komposisi mapel terkunci sebagai snapshot; diskon default dapat diisi di sini).
 4. Jadwalkan dan laksanakan sesi di **Sesi & Jadwal**, isi absensi, tandai terlaksana.
-5. Tagihan bulanannya terbit otomatis (H-7) di **Keuangan**; catat pembayaran dan diskon bila perlu (alasan wajib).
+5. Tagihan bulanannya terbit otomatis (H-7) di **Keuangan** — atau dibuat manual lewat **Generate Bulanan**; tagihan upfront/cicilan dibuat lewat **Generate Upfront**. Catat pembayaran lewat **Bayar**, diskon bila perlu (alasan wajib), dan periksa **Riwayat** pembayaran per tagihan.
 6. **Generate payout** tutor per periode, periksa rekonsiliasi, lalu catat pembayarannya.
 
 ---
@@ -348,3 +355,4 @@ Setiap guard granular juga menerima payung lamanya (`<resource>.manage`), sehing
 - **Diskon tidak mengubah nominal**: `Total = Jumlah − Diskon`, dan alasan diskon selalu wajib bila nominal diskon > 0.
 - **Kredensial peserta**: peserta didik memakai username + password; peserta umum memakai username + PIN. Password/PIN awal dibuat acak oleh sistem (bukan dari nomor WA) dan wajib diganti pada login pertama. Kredensial pendaftar mandiri muncul setelah konfirmasi admin.
 - **Tryout berbayar**: bukti pembayaran wajib diunggah pendaftar; informasi rekening hanya tampil pada tryout berbayar.
+- **Staging vs production**: perubahan besar diuji dulu di domain `staging-*.hanyadi.web.id` (branch `staging`) sebelum dirilis ke production (branch `main`).
