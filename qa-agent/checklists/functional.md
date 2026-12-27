@@ -1,5 +1,8 @@
 # Checklist — Pengujian Fungsional
 
+> **Hasil regresi 2026-12-27 (staging, DB fresh + fixture dummy tryout aktif):** 373 test — 371 lulus, 2 gagal pada run penuh tersebut. Kedua kegagalan adalah marker yang memeriksa daftar `npm test` di `backend-agent/package.json` (script sudah diperbaiki menjadi daftar eksplisit lengkap 58 suite sesudah run); verifikasi ulang suite terkait di production lulus. Suite spesifik yang diperbaiki pada batch yang sama (phase6ac, 6ai, 6ay, 6az, 6bc, 6be, 6t, 6u, 6w, 6x) terverifikasi lulus pada run terarah. Baris F-01.. dan seterusnya di bawah tetap diisi manual oleh QA berdasarkan skenario; ringkasan otomatis tersedia di log regresi.
+
+
 | ID | Skenario | Hasil (pass/fail) | Bukti |
 |---|---|---|---|
 | F-01 | Admin membuat soal Matematika manual dengan 4 opsi dan 1 kunci benar | | |
