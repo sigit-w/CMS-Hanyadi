@@ -121,7 +121,6 @@ export default function QuestionInput({ onCreated }) {
   async function handleCreate(event) {
     event.preventDefault(); setError(''); setNotice('');
     try {
-      if (imageFile) { setError('Draft manual belum mendukung gambar. Tulis pertanyaan dalam bentuk teks tanpa gambar.'); return; }
       if (!form.stem.trim()) { setError('Isi teks pertanyaan terlebih dahulu'); return; }
       if (!form.jenjang) { setError('Pilih jenjang terlebih dahulu'); return; }
       if (!form.mapel) { setError('Pilih mapel terlebih dahulu'); return; }
@@ -175,11 +174,7 @@ export default function QuestionInput({ onCreated }) {
         ? `Draft manual #${draftId} berhasil dikirim ke antrean Need Review.`
         : 'Draft manual berhasil dikirim ke antrean Need Review.');
     } catch (err) {
-      if (imageFile && err.status === 400) {
-        setError(`Draft manual belum mendukung gambar. Hapus gambar terlebih dahulu lalu kirim kembali. Detail: ${err.message}`);
-      } else {
-        setError(err.message);
-      }
+      setError(err.message);
     }
   }
 
@@ -238,9 +233,9 @@ export default function QuestionInput({ onCreated }) {
                     onChange={(e) => updateForm({ stimulus: e.target.value })} />
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex cursor-not-allowed items-center rounded-md border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground opacity-70">Unggah gambar (belum tersedia)</span>
-                  <input id="question-image" className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
-                  <span className="text-xs text-muted-foreground">Gambar belum didukung untuk draft manual. Tulis pertanyaan dalam bentuk teks.</span>
+                  <Label htmlFor="question-image" className="inline-flex cursor-pointer items-center rounded-md border bg-background px-3 py-2 text-xs font-medium hover:bg-accent">Unggah gambar</Label>
+                  <input id="question-image" className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
+                  <span className="text-xs text-muted-foreground">PNG/JPG/WebP/GIF maks. 5MB. Gambar ikut tersimpan pada draft dan tampil di Need Review.</span>
                 </div>
                 {imagePreview && (
                   <div className="flex items-center gap-3 rounded-md border border-dashed p-3">

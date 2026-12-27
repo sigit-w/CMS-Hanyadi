@@ -1312,25 +1312,7 @@ const QUESTION_ANALYSIS_SORTS = {
   unused_first: 'attempts ASC, last_used_at ASC NULLS FIRST, q.id DESC'
 };
 
-tryoutReportRouter.get('/reports/question-analysis', readQuestionAnalysis, asyncHandler(async (req, res) => {
-  const search = optionalText(req.query.search, 'search');
-  const topic = optionalText(req.query.topic, 'topic');
-  const mapelId = req.query.mapel_id ? parseId(req.query.mapel_id, 'mapel_id') : null;
-  const jenjangId = optionalJenjangId(req.query.jenjang_id);
-  const status = req.query.status ?? 'approved';
-  if (!['approved', 'archived', 'all'].includes(status)) {
-    throw new ApiError('VALIDATION_ERROR', 'status harus approved, archived, atau all');
-  }
-  const rawMinAttempts = Number(req.query.min_attempts ?? 0);
-  if (!Number.isInteger(rawMinAttempts) || rawMinAttempts < 0) {
-    throw new ApiError('VALIDATION_ERROR', 'min_attempts harus bilangan bulat >= 0');
-  }
-  const sort = req.query.sort ?? 'attempts_desc';
-  if (!QUESTION_ANALYSIS_SORTS[sort]) {
-    throw new ApiError('VALIDATION_ERROR', 'sort tidak dikenal');
-  }
-  const { rows } = await query(
-    `SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.topic, q.status,
+const QUESTION_ANALYSIS_SQL = `SELECT q.id, q.stem, q.image_url, q.question_type, q.difficulty, q.topic, q.status,
             q.created_at, q.updated_at,
             m.id AS mapel_id, m.name AS mapel_name, m.code AS mapel_code,
             j.kode AS jenjang_kode, j.nama AS jenjang_nama,
@@ -1359,8 +1341,32 @@ tryoutReportRouter.get('/reports/question-analysis', readQuestionAnalysis, async
         AND ($5::text IS NULL OR q.stem ILIKE '%' || $5 || '%' ESCAPE '\\')
       GROUP BY q.id, m.id, m.name, m.code, j.kode, j.nama
      HAVING count(ts.id) FILTER (WHERE ts.id IS NOT NULL AND ts.grading_status <> 'pending') >= $6
-      ORDER BY ${QUESTION_ANALYSIS_SORTS[sort]}
-      LIMIT 200`,
+      ORDER BY __QUESTION_ANALYSIS_SORT__
+      LIMIT 200`;
+
+
+function questionAnalysisSql(sort) {
+  return QUESTION_ANALYSIS_SQL.replace('__QUESTION_ANALYSIS_SORT__', QUESTION_ANALYSIS_SORTS[sort]);
+}
+
+tryoutReportRouter.get('/reports/question-analysis', readQuestionAnalysis, asyncHandler(async (req, res) => {
+  const search = optionalText(req.query.search, 'search');
+  const topic = optionalText(req.query.topic, 'topic');
+  const mapelId = req.query.mapel_id ? parseId(req.query.mapel_id, 'mapel_id') : null;
+  const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const status = req.query.status ?? 'approved';
+  if (!['approved', 'archived', 'all'].includes(status)) {
+    throw new ApiError('VALIDATION_ERROR', 'status harus approved, archived, atau all');
+  }
+  const rawMinAttempts = Number(req.query.min_attempts ?? 0);
+  if (!Number.isInteger(rawMinAttempts) || rawMinAttempts < 0) {
+    throw new ApiError('VALIDATION_ERROR', 'min_attempts harus bilangan bulat >= 0');
+  }
+  const sort = req.query.sort ?? 'attempts_desc';
+  if (!QUESTION_ANALYSIS_SORTS[sort]) {
+    throw new ApiError('VALIDATION_ERROR', 'sort tidak dikenal');
+  }
+  const { rows } = await query(questionAnalysisSql(sort),
     [status, mapelId, jenjangId, topic, search, rawMinAttempts]
   );
   const { byQuestion, truncated } = await computeDiscriminations(rows.map((row) => row.id));
@@ -1397,6 +1403,82 @@ tryoutReportRouter.get('/reports/question-analysis', readQuestionAnalysis, async
     },
     meta: nowMeta()
   });
+}));
+
+tryoutReportRouter.get('/reports/question-analysis/export.xlsx', readQuestionAnalysis, asyncHandler(async (req, res) => {
+  const search = optionalText(req.query.search, 'search');
+  const topic = optionalText(req.query.topic, 'topic');
+  const mapelId = req.query.mapel_id ? parseId(req.query.mapel_id, 'mapel_id') : null;
+  const jenjangId = optionalJenjangId(req.query.jenjang_id);
+  const status = req.query.status ?? 'approved';
+  if (!['approved', 'archived', 'all'].includes(status)) {
+    throw new ApiError('VALIDATION_ERROR', 'status harus approved, archived, atau all');
+  }
+  const rawMinAttempts = Number(req.query.min_attempts ?? 0);
+  if (!Number.isInteger(rawMinAttempts) || rawMinAttempts < 0) {
+    throw new ApiError('VALIDATION_ERROR', 'min_attempts harus bilangan bulat >= 0');
+  }
+  const sort = req.query.sort ?? 'attempts_desc';
+  if (!QUESTION_ANALYSIS_SORTS[sort]) {
+    throw new ApiError('VALIDATION_ERROR', 'sort tidak dikenal');
+  }
+  const { rows } = await query(questionAnalysisSql(sort), [status, mapelId, jenjangId, topic, search, rawMinAttempts]);
+  const { byQuestion } = await computeDiscriminations(rows.map((row) => row.id));
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Analisis Soal');
+  sheet.columns = [
+    { header: 'ID', key: 'id', width: 8 },
+    { header: 'Soal', key: 'stem', width: 60 },
+    { header: 'Mapel', key: 'mapel', width: 24 },
+    { header: 'Jenjang', key: 'jenjang', width: 12 },
+    { header: 'Tipe', key: 'question_type', width: 18 },
+    { header: 'Kesulitan', key: 'difficulty', width: 12 },
+    { header: 'Topik', key: 'topic', width: 20 },
+    { header: 'Status', key: 'status', width: 12 },
+    { header: 'Percobaan', key: 'attempts', width: 12 },
+    { header: 'Benar', key: 'correct', width: 10 },
+    { header: 'Salah', key: 'wrong', width: 10 },
+    { header: 'Menunggu Nilai', key: 'pending_count', width: 15 },
+    { header: 'Akurasi %', key: 'accuracy_pct', width: 12 },
+    { header: 'Diskriminasi', key: 'discrimination', width: 14 },
+    { header: 'Dipakai di Lembar', key: 'usage_sheets', width: 17 },
+    { header: 'Terakhir Dipakai', key: 'last_used_at', width: 20 },
+    { header: 'Bendera', key: 'flags', width: 32 },
+  ];
+  const headerRow = sheet.getRow(1);
+  headerRow.font = reportFont('Calibri', 11, true);
+  headerRow.fill = reportFill();
+  headerRow.border = reportBorder();
+  const staleBefore = Date.now() - 180 * 24 * 60 * 60 * 1000;
+  for (const row of rows) {
+    const flags = [];
+    if (Number(row.attempts ?? 0) === 0) flags.push('belum dipakai');
+    if (Number(row.pending_count ?? 0) > 0) flags.push('ada jawaban menunggu nilai');
+    if (row.last_used_at && Date.parse(row.last_used_at) < staleBefore) flags.push('lama tidak dipakai');
+    sheet.addRow({
+      id: Number(row.id),
+      stem: row.stem,
+      mapel: `${row.mapel_name} (${row.mapel_code})`,
+      jenjang: row.jenjang_kode,
+      question_type: row.question_type,
+      difficulty: row.difficulty,
+      topic: row.topic ?? '',
+      status: row.status,
+      attempts: Number(row.attempts ?? 0),
+      correct: Number(row.correct ?? 0),
+      wrong: Number(row.wrong ?? 0),
+      pending_count: Number(row.pending_count ?? 0),
+      accuracy_pct: row.accuracy_pct === null ? '' : Number(row.accuracy_pct),
+      discrimination: byQuestion.get(String(row.id)) ?? '',
+      usage_sheets: Number(row.usage_sheets ?? 0),
+      last_used_at: row.last_used_at ? formatJakartaDateTime(row.last_used_at) : '',
+      flags: flags.join(', '),
+    });
+  }
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="analisis-soal.xlsx"');
+  await workbook.xlsx.write(res);
+  res.end();
 }));
 
 tryoutReportRouter.get('/reports/question-analysis/:id', readQuestionAnalysis, asyncHandler(async (req, res) => {

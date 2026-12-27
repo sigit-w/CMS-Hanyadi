@@ -271,6 +271,75 @@ tutorRouter.get('/schedules', requireTutor, asyncHandler(async (req, res) => {
   });
 }));
 
+function icsEscape(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+function icsDateTime(dateText, timeText) {
+  const date = String(dateText).slice(0, 10);
+  const time = String(timeText ?? '00:00').slice(0, 5);
+  const local = new Date(`${date}T${time}:00+07:00`);
+  if (Number.isNaN(local.getTime())) return null;
+  return local.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+
+tutorRouter.get('/calendar.ics', requireTutor, asyncHandler(async (req, res) => {
+  await assertTutorPasswordChanged(req.tutor.tutorId);
+  const { rows } = await query(
+    `SELECT s.id, s.session_date::text AS session_date,
+            s.start_time::text AS start_time, s.end_time::text AS end_time,
+            s.meeting_url, p.name AS program_name, r.name AS room_name,
+            (SELECT count(*)::int FROM bimbel_session_students ss WHERE ss.session_id = s.id) AS student_count
+       FROM bimbel_sessions s
+       JOIN program_belajar p ON p.id = s.program_id
+       JOIN rooms r ON r.id = s.room_id
+      WHERE s.tutor_id = $1
+        AND s.status IN ('scheduled', 'rescheduled')
+        AND s.session_date >= CURRENT_DATE - INTERVAL '7 days'
+        AND s.session_date < CURRENT_DATE + INTERVAL '90 days'
+      ORDER BY s.session_date, s.start_time, s.id`,
+    [req.tutor.tutorId]
+  );
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Hanyadi//Portal Tutor//ID',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:Jadwal Mengajar Hanyadi'
+  ];
+  for (const row of rows) {
+    const start = icsDateTime(row.session_date, row.start_time);
+    const end = icsDateTime(row.session_date, row.end_time);
+    if (!start || !end) continue;
+    const location = [row.room_name, row.meeting_url].filter(Boolean).join(' · ');
+    const description = [
+      `Jumlah siswa: ${row.student_count ?? 0}`,
+      row.meeting_url ? `Tautan meeting: ${row.meeting_url}` : null
+    ].filter(Boolean).join('\n');
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:tutor-${row.id}@hanyadi.web.id`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      `SUMMARY:${icsEscape(row.program_name || 'Bimbel')}`,
+      `LOCATION:${icsEscape(location)}`,
+      `DESCRIPTION:${icsEscape(description)}`,
+      'END:VEVENT'
+    );
+  }
+  lines.push('END:VCALENDAR');
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="jadwal-mengajar.ics"');
+  res.status(200).send(`${lines.join('\r\n')}\r\n`);
+}));
+
 tutorRouter.get('/payouts', requireTutor, asyncHandler(async (req, res) => {
   await assertTutorPasswordChanged(req.tutor.tutorId);
   const { rows } = await query(

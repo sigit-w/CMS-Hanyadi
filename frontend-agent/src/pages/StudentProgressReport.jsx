@@ -219,6 +219,10 @@ export default function StudentProgressReport() {
   }, []);
 
   useEffect(() => {
+    if (!debouncedSearch && !jenjangId && !kelas) {
+      setStudentOptions([]);
+      return undefined;
+    }
     let active = true;
     getStudentProgressStudents(debouncedSearch || null, jenjangId || null, kelas || null)
       .then((data) => {
@@ -436,8 +440,9 @@ export default function StudentProgressReport() {
                   onChange={setSelectedId}
                   onQueryChange={setSearch}
                   options={pickerOptions}
+                  requireQuery
                   placeholder="Ketik nama siswa atau sekolah untuk mencari"
-                  emptyMessage="Tidak ada siswa yang cocok — coba kata lain"
+                  emptyMessage="Ketik nama siswa untuk mencari — hasil tampil setelah mengetik"
                 />
                 <p className="text-xs text-muted-foreground">
                   Pilihan siswa mengikuti filter jenjang/kelas di atas. Mengetik di kotak ini langsung mencari ke server;

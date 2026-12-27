@@ -9,7 +9,7 @@ info:
     belajar; semua respons content mengembalikan jenjang_kode/jenjang_nama, kode lembar berformat LS-<mapel>-<jenjang>-<mmyy> dengan mmyy UTC, dan slug tryout selalu dibangkitkan backend. Endpoint create/activate
     legacy tetap dipertahankan. Fase 6ad / ADR-025 menambah ringkasan pemakaian pada picker soal dan unduhan PDF satu lembar soal tanpa kunci; ketiga varian PDF memakai normalisator layout yang sama. Fase 6ay/ADR-045 memisahkan nama cookie sesi per aplikasi (portal_*, tutor_*, tryout_*; BO tetap access_token/refresh_token, fallback nama lama diterima) dan membuat path WA diatur via WA_API_PATH (bawaan /messages). Fase 6az menambah weak_topics_by_mapel pada respons progres siswa (seluruh topik berakurasi <60% per mapel, definisi sama dengan remedial) beserta seksi XLSX-nya, dan endpoint GET /api/v1/parent/progress dengan kind terdaftar/tryout_saja. Fase 6bb menambah GET /api/v1/dashboard/summary (widget beranda AUD-08 yang digerbang permission per area) dan menjadikan Beranda landing default dashboard. Pembaruan Desember 2026 (versi 0.6.0) — endpoint PDF rapor parent dan slip payout tutor, refresh/logout tutor, rekening bank settings,
     serta daftar/draf presentasi kini terdokumentasi; nama cookie sesi dapat diberi prefix per lingkungan lewat env AUTH_COOKIE_PREFIX (dipakai staging);
-    respons tutor dibatasi kolom non-rahasia (tanpa password_hash).
+    respons tutor dibatasi kolom non-rahasia (tanpa password_hash). Kalender ICS tutor (GET /tutor/calendar.ics) dan ekspor XLSX analisis soal (GET /reports/question-analysis/export.xlsx) juga terdokumentasi.
   x-rbac-matrix: |
     RBAC granular per operasi CRUD sejak migrasi 048 (ADR-028). Guard backend berbentuk
     authorizeAny('<resource>.<op>', '<resource>.manage') sehingga role lama pemegang
@@ -2765,6 +2765,38 @@ paths:
           description: Daftar soal dengan percobaan dinilai, akurasi, pemakaian lembar, daya beda sederhana, ringkasan, dan daftar topik
         '403':
           description: Memerlukan questions.read/questions.write/tryout_reports.read
+  /api/v1/reports/question-analysis/export.xlsx:
+    get:
+      summary: Unduh hasil analisis soal sebagai XLSX sesuai filter
+      parameters:
+      - name: search
+        in: query
+        schema: { type: string }
+      - name: topic
+        in: query
+        schema: { type: string }
+      - name: mapel_id
+        in: query
+        schema: { type: integer }
+      - name: jenjang_id
+        in: query
+        schema: { type: integer }
+      - name: status
+        in: query
+        schema: { type: string, enum: [approved, archived, all], default: approved }
+      - name: min_attempts
+        in: query
+        schema: { type: integer, default: 0 }
+      - name: sort
+        in: query
+        schema: { type: string, default: attempts_desc }
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Berkas XLSX analisis soal sesuai filter
+        '401':
+          description: Sesi tidak valid
   /api/v1/reports/question-analysis/{id}:
     parameters:
     - name: id
@@ -3042,6 +3074,16 @@ paths:
           description: upcoming + recent untuk tutor pemilik sesi
         '403':
           description: PASSWORD_CHANGE_REQUIRED bila password wajib diganti
+  /api/v1/tutor/calendar.ics:
+    get:
+      summary: Unduh kalender mengajar tutor (.ics, sesi terjadwal 90 hari)
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Berkas text/calendar jadwal mengajar tutor yang login
+        '401':
+          description: Sesi tutor tidak valid
   /api/v1/tutor/payouts:
     get:
       summary: Riwayat payout tutor pemilik sesi

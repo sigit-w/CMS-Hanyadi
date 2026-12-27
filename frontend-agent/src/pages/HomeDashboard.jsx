@@ -3,7 +3,6 @@ import { getDashboardSummary } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Alert } from '@/components/ui/alert';
 import { useToastedState } from '@/components/ui/toast';
 
 function rupiah(value) {
@@ -64,7 +63,7 @@ export default function HomeDashboard({ session }) {
         </div>
       </div>
 
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
       {loading && <p className="text-sm text-muted-foreground">Memuat ringkasan…</p>}
 
       {!loading && widgets && (

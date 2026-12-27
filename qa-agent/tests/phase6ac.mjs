@@ -382,7 +382,7 @@ test('Q6AC-04 filter usage server-side dan lembar arsip tidak dihitung', async (
   assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
 });
 
-test('Q6AC-05 draft manual need_review, approve masuk daftar, reject tidak, gambar ditolak', async () => {
+test('Q6AC-05 draft manual need_review, approve masuk daftar, reject tidak, gambar diterima', async () => {
   const approveStem = `${prefix} draft approve ${suffix}`;
   const rejectStem = `${prefix} draft reject ${suffix}`;
   const approveRef = `qa6ac-approve-${suffix}`;
@@ -444,18 +444,27 @@ test('Q6AC-05 draft manual need_review, approve masuk daftar, reject tidak, gamb
 
   const imagePayload = manualDraftPayload(`${prefix} gambar ${suffix}`, imageRef);
   const form = new FormData();
-  for (const [field, value] of Object.entries(imagePayload)) form.append(field, JSON.stringify(value));
-  form.append('file', new Blob(['png'], { type: 'image/png' }), `qa6ac-${suffix}.png`);
+  form.append('payload', JSON.stringify(imagePayload));
+  form.append('image', new Blob(['png-bytes'], { type: 'image/png' }), `qa6ac-${suffix}.png`);
   const imageResponse = await fetch(`${API_BASE}/api/v1/question-drafts`, {
     method: 'POST',
     headers: await adminHeaders(),
     body: form
   });
   const imageBody = await imageResponse.json().catch(() => ({}));
-  assert.equal(imageResponse.status, 400, JSON.stringify(imageBody));
-  assert.equal(imageBody.error.code, 'IMAGE_UPLOAD_NOT_SUPPORTED');
-  const orphan = await query('SELECT id FROM research_submissions WHERE external_ref = $1', [imageRef]);
-  assert.equal(orphan.rows.length, 0);
+  assert.equal(imageResponse.status, 201, JSON.stringify(imageBody));
+  const imageDraftId = Number(imageBody.data.submission.id);
+  submissionIds.push(imageDraftId);
+  assert.equal(imageBody.data.submission.status, 'need_review');
+  assert.ok(String(imageBody.data.submission.payload?.image_url ?? '').startsWith('/api/v1/uploads/'));
+  // image_url mentah lewat JSON tetap ditolak untuk draft manual
+  const urlPayload = { ...manualDraftPayload(`${prefix} gambar url ${suffix}`, `${imageRef}-url`), image_url: '/api/v1/uploads/x.png' };
+  const urlResponse = await api('/api/v1/question-drafts', {
+    method: 'POST',
+    body: JSON.stringify(urlPayload)
+  });
+  assert.equal(urlResponse.status, 400, JSON.stringify(urlResponse.body));
+  assert.equal(urlResponse.body.error.code, 'IMAGE_UPLOAD_NOT_SUPPORTED');
 });
 
 test('Q6AC-06 filter name/jenjang/mapel lembar soal konsisten pada count dan list', async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  getJenjangs, getMapels, getQuestionAnalysis, getQuestionAnalysisDetail
+  downloadQuestionAnalysis, getJenjangs, getMapels, getQuestionAnalysis, getQuestionAnalysisDetail
 } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -121,6 +121,14 @@ export default function QuestionAnalysis() {
           <Badge variant="outline">
             Akurasi rata-rata tertimbang: {summary.weighted_accuracy === null || summary.weighted_accuracy === undefined ? '—' : `${summary.weighted_accuracy}%`}
           </Badge>
+          <Button type="button" variant="outline" size="sm" onClick={async () => {
+            try {
+              await downloadQuestionAnalysis({
+                search: search.trim() || null, mapel_id: mapelId || null, jenjang_id: jenjangId || null,
+                topic: topic || null, status, min_attempts: minAttempts === '' ? null : Number(minAttempts), sort
+              });
+            } catch (err) { setError(err.message); }
+          }}>Unduh Excel</Button>
         </div>
       </div>
 

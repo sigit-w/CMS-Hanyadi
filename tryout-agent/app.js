@@ -557,6 +557,12 @@
         body.append(item);
       }
     }
+    const printBtn = document.createElement('button');
+    printBtn.type = 'button';
+    printBtn.className = 'print-btn';
+    printBtn.textContent = 'Cetak Hasil';
+    printBtn.addEventListener('click', () => window.print());
+    body.append(printBtn);
     renderMathInTextNodes(body);
     panel.hidden = false;
   }

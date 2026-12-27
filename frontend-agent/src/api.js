@@ -404,6 +404,14 @@ export async function downloadBimbelInvoices(params = {}) {
   const link = document.createElement('a'); link.href = url; link.download = 'keuangan.xlsx'; link.click();
   URL.revokeObjectURL(url);
 }
+export const getBimbelRoomAvailability = (id, params) =>
+  request(withQuery(`/bimbel/rooms/${id}/availability`, params ?? {}));
+export async function downloadQuestionAnalysis(params = {}) {
+  const blob = await blobRequest(withQuery('/reports/question-analysis/export.xlsx', params));
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = 'analisis-soal.xlsx'; link.click();
+  URL.revokeObjectURL(url);
+}
 export const createSiswaBilling = (siswaId) =>
   request(`/bimbel/siswa/${siswaId}/billing`, { method: 'POST', body: JSON.stringify({}) });
 export const getBimbelInvoicePayments = (id) => request(`/bimbel/invoices/${id}/payments`);

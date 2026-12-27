@@ -158,7 +158,7 @@ test('Q6AI-03 integrasi: login portal, isolasi JWT tryout, refresh, hasil mengik
   assert.equal(tryoutLogin.status, 200, JSON.stringify(await tryoutLogin.clone().json().catch(() => ({}))));
   const tryoutCookie = cookieHeader(tryoutLogin);
   const portalWithTryoutJwt = await api(API_BASE, '/api/v1/parent/me', { headers: { Cookie: tryoutCookie } });
-  assert.equal(portalWithTryoutJwt.status, 403, JSON.stringify(portalWithTryoutJwt.body));
+  assert.equal(portalWithTryoutJwt.status, 401, JSON.stringify(portalWithTryoutJwt.body));
 
   // Peserta mengerjakan soal lewat presentation submit-all.
   const submitted = await api(PRESENTATION_BASE, '/api/v1/presentation/attempts/submit-all', {

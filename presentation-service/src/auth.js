@@ -60,6 +60,13 @@ export function requireTryoutSession(permission = 'presentation.read') {
       const token = cookies[`${COOKIE_PREFIX}tryout_access_token`] || cookies.tryout_access_token || cookies[`${COOKIE_PREFIX}access_token`] || cookies.access_token;
       const payload = verifyAccessToken(token);
       if (!payload?.sub) return unauthorized(res);
+      if (payload.sid) {
+        const { rows: srows } = await pool.query(
+          'SELECT 1 FROM auth_sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()',
+          [payload.sid]
+        );
+        if (!srows[0]) return unauthorized(res);
+      }
       if (!Array.isArray(payload.permissions) || !payload.permissions.includes(permission)) {
         return res.status(403).json({
           ok: false,

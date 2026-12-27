@@ -60,7 +60,8 @@ function portalCookieHeader(response) {
   const values = response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie') ?? ''];
   for (const raw of values) {
     const pair = String(raw).split(';')[0];
-    if (pair.startsWith('portal_access_token=')) return pair;
+    const cookieName = pair.split('=')[0];
+    if (cookieName === 'portal_access_token' || cookieName.endsWith('_portal_access_token')) return pair;
   }
   return '';
 }
@@ -196,7 +197,7 @@ test('Q6AZ-03 integrasi: topik lemah multi-mapel + progres portal dua kind', asy
     });
     assert.equal(login.status, 200, JSON.stringify(login.body));
     const cookie = portalCookieHeader(login.response);
-    assert.ok(cookie.startsWith('portal_access_token='));
+    assert.ok(cookie.includes('portal_access_token='));
     return api('/api/v1/parent/progress', { headers: { Cookie: cookie } });
   }
 

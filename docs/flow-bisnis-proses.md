@@ -152,7 +152,7 @@ Menu: **Manajemen Soal, Lembar Soal**.
 
 ### 2.5 Analisis Soal
 
-Menu: **Manajemen Soal, Analisis Soal**. Lihat tingkat kesukaran dan daya diskriminasi soal berdasarkan jawaban peserta. Gunakan hasil ini untuk menaikkan kualitas bank soal: soal terlalu mudah/sulit atau diskriminasi negatif sebaiknya direvisi atau diarsipkan.
+Menu: **Manajemen Soal, Analisis Soal**. Lihat tingkat kesukaran dan daya diskriminasi soal berdasarkan jawaban peserta, lalu **Unduh Excel** untuk membawa data analisis (percobaan, benar/salah, akurasi, diskriminasi, bendera soal) sesuai filter yang sedang dipakai. Gunakan hasil ini untuk menaikkan kualitas bank soal: soal terlalu mudah/sulit atau diskriminasi negatif sebaiknya direvisi atau diarsipkan.
 
 ---
 
@@ -217,7 +217,9 @@ Aplikasi: `tryout.hanyadi.web.id`.
 
 1. **Penilaian Esai**: menu **Manajemen Tryout, Penilaian Esai**. Beri nilai untuk jawaban esai/isian singkat yang menunggu (Benar/Belum tepat + catatan).
 2. **Laporan Tryout**: menu **Manajemen Tryout, Laporan Tryout**. Lihat nilai peserta per sesi dan unduh XLSX.
-3. **Progres Siswa**: menu **Manajemen Tryout, Progres Siswa**. Lihat perkembangan siswa lintas tryout, topik lemah (akurasi di bawah 60%), dan bandingkan antarkohort (benchmark). Unduh XLSX bila perlu.
+3. **Progres Siswa**: menu **Manajemen Tryout, Progres Siswa**. Pada kotak **Pilih siswa**, ketik nama atau sekolah siswa — pencarian berjalan langsung ke server (hasil dibatasi 25) sehingga tetap nyaman untuk ribuan siswa tanpa menggulir daftar panjang. Lihat perkembangan siswa lintas tryout, topik lemah (akurasi di bawah 60%), dan bandingkan antarkohort (benchmark). Unduh XLSX bila perlu.
+
+![Gambar 20 — Pemilih siswa pada Progres Siswa: ketik nama untuk mencari langsung ke server](flow-images/20-picker-progres.jpg)
 4. **Remedial**: dari Progres Siswa, buat remedial untuk siswa. Sistem menyusun paket soal remedial dari topik lemah yang belum pernah dikerjakan siswa dan membuatkan sesi tryout remedial baru (berlaku 7 hari). Siswa dapat mengerjakannya dari Aplikasi Tryout/Portal Orang Tua, atau admin dapat membuat remedial dari akun peserta.
 
 ### Checklist Singkat Sebelum Tryout Dibagikan
@@ -236,6 +238,8 @@ Tujuan: sesi belajar terjadwal dengan tutor, ruang, dan siswa yang benar, tanpa 
 
 **Aktor**: Admin BO (membuat sesi dan mengisi kehadiran), tutor dan orang tua hanya melihat jadwal di portal masing-masing.
 
+![Gambar 17 — Dialog Edit Tutor/Pengajar di BO, termasuk reset password portal](flow-images/17-edit-tutor.jpg)
+
 ### 4.1 Prasyarat
 
 1. Program Belajar memiliki sesi dan jadwal mingguan (template): menu **Manajemen Bimbel, Kelola Program Belajar**.
@@ -249,6 +253,10 @@ Menu: **Manajemen Bimbel, Sesi & Jadwal**, kartu Buat Sesi.
 1. Pilih paket. Sistem otomatis mencentang siswa yang enrollment-nya aktif pada paket tersebut; sesuaikan bila perlu.
 2. Pilih template jadwal (opsional). Bila template dipilih, hari, jam, dan ruang (bila template memiliki ruang) wajib sama.
 3. Pilih tutor (tepat satu tutor per sesi) dan ruang. Kapasitas ruang dibandingkan dengan jumlah siswa terpilih; sistem menolak kelebihan kapasitas.
+
+![Gambar 18 — Dialog Edit Ruang Kelas](flow-images/18-edit-ruang.jpg)
+
+![Gambar 19 — Dialog Ketersediaan Ruang: sesi-sesi terjadwal pada rentang tanggal](flow-images/19-ketersediaan-ruang.jpg)
 4. Isi tanggal, jam mulai/selesai, status awal, catatan, dan tautan meeting bila kelas online.
 5. Checklist siswa minimal satu orang. Klik **Buat Sesi**. Sistem menolak sesi yang bentrok (tutor, ruang, atau siswa yang sama pada waktu tumpang tindih).
 
@@ -332,6 +340,7 @@ Tujuan: fee tutor terhitung dari sesi yang benar-benar terlaksana, terbayar terc
 3. Bayar payout: isi nominal pada kolom bayar lalu **Bayar**, atau tandai statusnya. Pembayaran fee dapat dicicil (beberapa kali bayar) sampai lunas.
 4. Buka **Riwayat** untuk melihat semua pembayaran fee pada payout tersebut.
 5. Tutor membuka Portal Tutor, melihat ringkasan payout, dan mengunduh **slip fee PDF** per payout sebagai bukti.
+6. Tutor juga dapat mengunduh **Kalender (.ics)** pada panel Jadwal Mengajar untuk melanggankan jadwal mengajarnya ke kalender pribadi (Google/Apple/Outlook).
 
 ---
 
@@ -374,6 +383,7 @@ Aplikasi: `tryout.hanyadi.web.id`.
 3. Login pertama wajib mengganti password untuk akun password; akun PIN peserta umum mengikuti aturan login yang ditetapkan admin.
 4. Kerjakan soal sampai waktu habis atau klik selesai. Mode CBT menyimpan jawaban otomatis; jangan menutup peramban di tengah mode bukan CBT sebelum menekan tombol kumpulkan.
 5. Hasil ditampilkan sesuai pengaturan visibilitas admin. Bila hasil belum rilis, kembali lagi setelah waktu rilis yang ditentukan.
+6. Bila hasil tampil, tombol **Cetak Hasil** mencetak panel hasil saja (pertanyaan, jawaban peserta, kunci, dan pembahasan sesuai visibilitas) tanpa bilah aplikasi.
 
 ![Gambar 16 — Portal Tutor setelah login: jadwal mengajar dan payout beserta slip fee](flow-images/16-portal-tutor.jpg)
 

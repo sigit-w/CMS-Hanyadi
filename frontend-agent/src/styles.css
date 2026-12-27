@@ -29,3 +29,9 @@
   body { @apply bg-muted/40 text-foreground antialiased; margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   #root { min-height: 100vh; }
 }
+
+@media print {
+  aside { display: none !important; }
+  main { margin: 0 !important; padding: 0 !important; }
+  body { background: #fff !important; }
+}

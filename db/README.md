@@ -444,3 +444,16 @@ Semua perubahan wajib diperbarui di file ini, dicatat di `pm-agent/decisions/` (
 - Migrasi `058` (Fase 6as/ADR-042) menambah `bimbel_sessions.meeting_url TEXT` untuk tautan kelas online per sesi; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre058-20261224.dump`.
 - Migrasi `059` (Fase 6at/ADR-043) membuat tabel `notification_outbox` untuk antrean pesan WhatsApp (pola outbox, status queued/sent/failed/dry_run); backup pra-migrasi `/tmp/opencode/bank_soal_db-pre059-20261224.dump`.
 - Migrasi `060` (Fase 6au/ADR-044) menambah kredensial login pada `tutors` (username unik case-insensitive, password_hash, must_change_password, penghitung gagal login) dan tabel `tutor_sessions`; backup pra-migrasi `/tmp/opencode/bank_soal_db-pre060-20261224.dump`.
+
+## Penerapan Migrasi dengan Runner
+
+Untuk database yang sudah terisi, catat migrasi yang sudah terpasang sekali saja, lalu terapkan migrasi baru secara berurutan dan tercatat:
+
+```bash
+DB_NAME=bank_soal_db DB_USER=bank_soal_user PGPASSWORD='<password>' \
+  /opt/bo-bimbel/scripts/apply-migrations.sh --baseline   # sekali saja per database
+DB_NAME=bank_soal_db DB_USER=bank_soal_user PGPASSWORD='<password>' \
+  /opt/bo-bimbel/scripts/apply-migrations.sh               # menerapkan yang belum tercatat, didahului dump otomatis
+```
+
+Runner melewati berkas yang sudah ada di tabel `schema_migrations` dan hanya memproses berkas `[0-9][0-9][0-9]_*.sql` di level atas folder `db/migrations/` (berkas `*_down.sql` dan folder `down/` tidak disentuh).

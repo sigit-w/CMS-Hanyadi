@@ -23,6 +23,7 @@ import { roleRouter } from './roleRoutes.js';
 import { tryoutReportRouter } from './tryoutReportRoutes.js';
 import { tryoutGradingRouter } from './tryoutGradingRoutes.js';
 import { auditRouter } from './auditRoutes.js';
+import { logAudit } from './audit.js';
 import { notificationRouter } from './notificationRoutes.js';
 import { tryoutRouter } from './tryoutRoutes.js';
 import { participantRouter } from './participantRoutes.js';
@@ -277,6 +278,7 @@ router.post('/questions', authorizeAny('questions.create', 'questions.write'), i
       );
       return insertQuestion(client, data, source.rows[0].id, image?.url ?? null);
     });
+    await logAudit(req, 'question.create', 'question', question.id, {});
     res.status(201).json({ ok: true, data: { question }, meta: nowMeta() });
   } catch (error) {
     await removeQuestionImage(image);
@@ -477,6 +479,7 @@ router.put('/questions/:id', authorizeAny('questions.update', 'questions.write')
     if (image && current.image_url && current.image_url !== image.url) {
       await removeQuestionImageByUrl(current.image_url);
     }
+    await logAudit(req, 'question.update', 'question', question.id, {});
     res.json({ ok: true, data: { question }, meta: nowMeta() });
   } catch (error) {
     if (image) await removeQuestionImage(image);
@@ -490,6 +493,7 @@ router.delete('/questions/:id', authorizeAny('questions.delete', 'questions.writ
     `UPDATE questions SET status = 'archived' WHERE id = $1 RETURNING id, status`, [id]
   );
   if (!rows[0]) throw new ApiError('NOT_FOUND', 'Soal tidak ditemukan', 404);
+  await logAudit(req, 'question.archive', 'question', id, {});
   res.json({ ok: true, data: { question: rows[0] }, meta: nowMeta() });
 }));
 
@@ -599,6 +603,7 @@ router.post('/import', authorizeAny('questions.create', 'questions.write'), impo
     return { sourceId, ids };
   });
 
+  await logAudit(req, 'question.import', 'question_source', result.sourceId, { created: result.ids.length });
   res.status(201).json({
     ok: true,
     data: { source_id: result.sourceId, created: result.ids.length, question_ids: result.ids },

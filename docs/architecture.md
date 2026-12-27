@@ -277,3 +277,16 @@ Nama cookie dapat diberi prefix lewat `AUTH_COOKIE_PREFIX` (divalidasi `[a-z0-9_
 - Suite QA integrasi mengasumsikan fixture UAT (mis. tryout aktif); regresi penuh memerlukan seed fixture khusus di staging agar dapat hijau penuh.
 - Payment gateway dan provider WA berada di luar cakupan dokumen ini; integrasi WA saat ini berhenti di antrean `notification_outbox`.
 - Flow proses bisnis ujung ke ujung untuk pengguna akhir didokumentasikan di `docs/flow-bisnis-proses.md` (PDF: `reff/FLOW-BISNIS-PROSES-BIMBEL.pdf`).
+
+### 11.5 Pembaruan lanjutan (2026-12-27)
+
+- **Runner migrasi**: `scripts/apply-migrations.sh` menerapkan `db/migrations/*.sql` berurutan dengan pencatatan di tabel `schema_migrations`, membuat dump pra-migrasi otomatis, dan aman dijalankan ulang. Mode `--baseline` mencatat migrasi yang sudah terpasang pada DB yang sudah terisi (60 berkas sampai `061`).
+- **Healthcheck terjadwal**: `scripts/bo-healthcheck.sh` (cron tiap 5 menit di server) memeriksa empat endpoint `/health` dan ruang disk, hanya menulis log saat gagal.
+- **Draft manual bergambar** diterima lewat multipart `image` pada `POST /question-drafts`; error multer dikonversi menjadi 400 yang rapi.
+- **Kalender tutor** (`GET /tutor/calendar.ics`) menyamai langganan ICS portal orang tua khusus untuk tutor yang login.
+- **Ekspor analisis soal** XLSX memakai SQL bersama dengan token sortir yang diganti per-request.
+- **Audit log** kini mencakup mutasi soal (buat/ubah/arsip/impor), penilaian manual, dan perubahan pengaturan (rekening, metode tagihan, branding).
+- **Guard lembar soal** yang sebelumnya stub kini benar-benar menolak perubahan kode lembar yang sudah dipakai tryout (409).
+- **Pencabutan sesi di presentation service**: bila token membawa `sid`, sesi diperiksa ke `auth_sessions` (revoke/expired ditolak segera, tidak menunggu kedaluwarsa JWT).
+- **Pemilih siswa Progres Siswa** kini wajib-ketik: daftar tidak dibuka sebelum admin mengetik nama/sekolah (pencarian server, batas 25), sehingga tetap nyaman untuk ribuan siswa.
+- **Regression staging**: dengan data dummy fixture yang menetap di staging (termasuk tryout aktif), suite integrasi jangka panjang yang semula gagal karena fixture kosong kini lulus pada bagian yang relevan; sisa kegagalan baseline didokumentasikan pada laporan regresi 2026-12-27.

@@ -67,6 +67,20 @@ function cookieMap(response) {
     const eq = pair.indexOf('=');
     if (eq > 0) map[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
   }
+  for (const suffix of ['portal_access_token', 'portal_refresh_token', 'tryout_access_token', 'tryout_refresh_token']) {
+    if (map[suffix] === undefined) {
+      const found = Object.keys(map).find((k) => k.endsWith(`_${suffix}`));
+      if (found) map[suffix] = map[found];
+    }
+  }
+  if (map.access_token === undefined) {
+    const found = Object.keys(map).find((k) => k.endsWith('_access_token') && !/(portal|tutor|tryout)_access_token$/.test(k));
+    if (found) map.access_token = map[found];
+  }
+  if (map.refresh_token === undefined) {
+    const found = Object.keys(map).find((k) => k.endsWith('_refresh_token') && !/(portal|tutor|tryout)_refresh_token$/.test(k));
+    if (found) map.refresh_token = map[found];
+  }
   return map;
 }
 
@@ -107,7 +121,8 @@ test('Q6AY-04 integrasi: login portal tidak menimpa sesi BO', async (t) => {
   assert.equal(adminCookies.portal_access_token, undefined);
 
   // Fixture siswa untuk portal
-  const adminHeaders = { Cookie: `access_token=${adminCookies.access_token}` };
+  const rawPairs = (resp) => (resp.headers.getSetCookie ? resp.headers.getSetCookie() : []).map((c) => String(c).split(';')[0]).join('; ');
+  const adminHeaders = { Cookie: rawPairs(adminLogin.response) };
   const password = crypto.randomBytes(18).toString('base64url');
   const participant = await api('/api/v1/participants', {
     method: 'POST', headers: adminHeaders,
@@ -130,7 +145,7 @@ test('Q6AY-04 integrasi: login portal tidak menimpa sesi BO', async (t) => {
   assert.equal(portalCookies.access_token, undefined, 'portal tidak boleh menulis access_token BO');
 
   // Browser dengan kedua sesi: BO tetap admin, portal tetap siswa
-  const combined = `access_token=${adminCookies.access_token}; refresh_token=${adminCookies.refresh_token}; portal_access_token=${portalCookies.portal_access_token}; portal_refresh_token=${portalCookies.portal_refresh_token}`;
+  const combined = `${rawPairs(adminLogin.response)}; ${rawPairs(portalLogin.response)}`;
   const boMe = await api('/api/v1/auth/me', { headers: { Cookie: combined } });
   assert.equal(boMe.status, 200, JSON.stringify(boMe.body));
   assert.equal(boMe.body.data.user.username, process.env.QA_ADMIN_USERNAME);
@@ -138,6 +153,7 @@ test('Q6AY-04 integrasi: login portal tidak menimpa sesi BO', async (t) => {
   assert.equal(portalMe.status, 200, JSON.stringify(portalMe.body));
 
   // Fallback sesi lama: portal menerima JWT lama pada nama access_token
-  const legacy = await api('/api/v1/parent/me', { headers: { Cookie: `access_token=${portalCookies.portal_access_token}` } });
+  const legacyName = Object.keys(adminCookies).find((k) => k.endsWith('access_token') && !/(portal|tutor|tryout)_access_token$/.test(k));
+  const legacy = await api('/api/v1/parent/me', { headers: { Cookie: `${legacyName}=${portalCookies.portal_access_token}` } });
   assert.equal(legacy.status, 200, JSON.stringify(legacy.body));
 });

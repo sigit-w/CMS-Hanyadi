@@ -19,6 +19,7 @@ export function Combobox({
   disabled = false,
   required = false,
   allowFreeText = false,
+  requireQuery = false,
   emptyMessage = 'Tidak ada opsi',
   onKeyDown,
   onQueryChange,
@@ -54,10 +55,11 @@ export function Combobox({
     const needle = String(query ?? '').trim().toLowerCase();
     const selectedNeedle = String(selectedLabel ?? '').trim().toLowerCase();
     const activeQuery = needle === selectedNeedle ? '' : needle;
+    if (requireQuery && activeQuery.length < 1) return [];
     return options
       .filter((option) => !activeQuery || String(option.label ?? '').toLowerCase().includes(activeQuery))
       .slice(0, 100);
-  }, [options, query, selectedLabel]);
+  }, [options, query, selectedLabel, requireQuery]);
 
   useEffect(() => {
     setActiveIndex(-1);

@@ -37,6 +37,19 @@ const draftImageUpload = multer({
   }
 });
 
+function draftImageSingle(req, res, next) {
+  draftImageUpload.single('image')(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof multer.MulterError) {
+      const message = error.code === 'LIMIT_FILE_SIZE'
+        ? 'Ukuran gambar melebihi batas maksimum'
+        : 'Unggahan gambar tidak valid; gunakan field image berisi satu berkas gambar';
+      return next(new ApiError('VALIDATION_ERROR', message));
+    }
+    return next(error);
+  });
+}
+
 async function storeDraftImage(file) {
   const filename = `${Date.now()}-${crypto.randomUUID()}.${IMAGE_MIME_EXTENSIONS[file.mimetype]}`;
   await fs.mkdir(config.uploadDir, { recursive: true });
@@ -234,17 +247,30 @@ researchSubmissionRouter.post('/research-submissions', canCreate, asyncHandler(a
   });
 }));
 
-researchSubmissionRouter.post('/question-drafts', canCreateDraft, asyncHandler(async (req, res) => {
+researchSubmissionRouter.post('/question-drafts', canCreateDraft, draftImageSingle, asyncHandler(async (req, res) => {
   const body = parseDraftBody(req.body);
   const sourceSystem = resolveDraftSourceSystem(body);
-  rejectImagePayload(req, body, { allowImageUrl: sourceSystem === 'fabricated' || sourceSystem === 'import' });
+  if (!req.file) {
+    rejectImagePayload(req, body, { allowImageUrl: sourceSystem === 'fabricated' || sourceSystem === 'import' });
+  }
   const data = validateQuestionCreate(body);
   const externalRef = optionalText(body.external_ref, 'external_ref', 255);
   const sourceUrl = optionalText(body.source_url, 'source_url', 2000);
   const metadata = optionalObject(body.metadata, 'metadata');
-  const id = await insertDraft({
-    sourceSystem, externalRef, sourceUrl, data, metadata, userId: req.auth.user.id
-  });
+  let storedImage = null;
+  let id;
+  try {
+    if (req.file) {
+      storedImage = await storeDraftImage(req.file);
+      data.image_url = storedImage.url;
+    }
+    id = await insertDraft({
+      sourceSystem, externalRef, sourceUrl, data, metadata, userId: req.auth.user.id
+    });
+  } catch (error) {
+    await removeStoredDraftImage(storedImage);
+    throw error;
+  }
 
   res.status(201).json({
     ok: true,
@@ -261,7 +287,7 @@ researchSubmissionRouter.get('/research-submissions/:id', canReview, asyncHandle
   res.json({ ok: true, data: { submission }, meta: nowMeta() });
 }));
 
-researchSubmissionRouter.put('/research-submissions/:id', canEditDraft, draftImageUpload.single('image'), asyncHandler(async (req, res) => {
+researchSubmissionRouter.put('/research-submissions/:id', canEditDraft, draftImageSingle, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const body = parseDraftBody(req.body);
   const data = validateQuestionCreate(body);

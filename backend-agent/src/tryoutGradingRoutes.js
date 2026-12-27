@@ -3,6 +3,7 @@ import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { authorize } from './authMiddleware.js';
 import { parseId } from './validate.js';
+import { logAudit } from './audit.js';
 
 export const tryoutGradingRouter = Router();
 
@@ -86,6 +87,7 @@ tryoutGradingRouter.put('/tryout-gradings/:submissionId', gradingManage, asyncHa
       RETURNING id, is_correct, grading_status, graded_by, graded_at, grade_note, updated_at`,
     [submissionId, req.body.is_correct, req.auth.user.id, gradeNote || null]
   );
+  await logAudit(req, 'tryout.grading.manual', 'tryout_submission', submissionId, { is_correct: req.body.is_correct });
   res.json({
     ok: true,
     data: {

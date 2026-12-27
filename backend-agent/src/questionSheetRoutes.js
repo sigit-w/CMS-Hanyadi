@@ -185,8 +185,13 @@ async function replaceQuestions(client, sheetId, questionIds) {
   }
 }
 
-async function isSheetUsed() {
-  return false;
+async function isSheetUsed(client, sheetId) {
+  const run = client?.query ? client.query.bind(client) : query;
+  const { rows } = await run(
+    'SELECT count(*)::int AS n FROM tryout_session_sheets WHERE sheet_id = $1',
+    [sheetId]
+  );
+  return Number(rows[0]?.n ?? 0) > 0;
 }
 
 export async function attachQuestionSheets(rows) {

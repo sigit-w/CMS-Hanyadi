@@ -49,7 +49,7 @@ function cookiePair(response, name) {
   const values = response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie') ?? ''];
   for (const raw of values) {
     const pair = String(raw).split(';')[0];
-    if (pair.startsWith(`${name}=`)) return pair;
+    if (pair.startsWith(`${name}=`) || pair.includes(`_${name}=`)) return pair;
   }
   return '';
 }

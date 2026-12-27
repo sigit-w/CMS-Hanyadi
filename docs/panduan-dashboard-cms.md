@@ -42,6 +42,8 @@ Panduan ini menjelaskan cara menggunakan dashboard CMS untuk mengelola bank soal
 
 Halaman ini memiliki dua tab: **Buat Soal** dan **Daftar Soal**.
 
+Soal bergambar kini dapat dibuat langsung dari form ini: klik **Unggah gambar** (PNG/JPG/WebP/GIF, maks. 5MB) sebelum mengirim; gambar ikut tersimpan pada draft dan tampil di Need Review.
+
 **Membuat soal manual**
 
 1. Pada tab *Buat Soal*, isi **jenjang**, **mapel**, **tingkat kesulitan** (Mudah/Sedang/Sulit), dan **tipe soal**:
@@ -84,6 +86,7 @@ Halaman ini memiliki dua tab: **Buat Soal** dan **Daftar Soal**.
 
 - Metrik kualitas tiap butir soal dari jawaban yang **sudah dinilai** saja (jawaban esai yang masih menunggu tidak dihitung): jumlah penggunaan pada lembar aktif, jumlah pengerjaan, % benar, dan indeks daya beda sederhana (perbandingan kelompok atas–bawah).
 - Saring dengan pencarian, mapel, jenjang, topik bebas, dan tingkat kesulitan untuk menandai soal yang terlalu mudah/sulit atau mulai usang.
+- **Unduh Excel** mengunduh hasil analisis sesuai filter yang sedang dipakai (soal, mapel, jenjang, topik, percobaan, benar/salah, % akurasi, diskriminasi, dan bendera soal).
 
 ---
 
@@ -145,7 +148,7 @@ Halaman ini dibuka dari daftar tryout. Isinya dua bagian:
 ### 3.5 Progres Siswa (`#/reports/student-progress`)
 
 - Saring siswa dengan **Nama/Sekolah**, **Jenjang**, dan **Kelas** (filter bekerja di server, tetap ringan untuk ribuan siswa).
-- Tab **Detail Siswa**: pilih siswa untuk melihat KPI (total sesi, total soal, % benar, rata-rata, skor terakhir, pelanggaran), **benchmark kohort** sejenjang-sekelas, **catatan otomatis** (untuk setiap mapel, **seluruh topik lemah**nya — beberapa topik per mapel — lengkap dengan persentase dan jumlah soal; pola soal sulit, tren, pelanggaran berulang), **grafik tren skor per mapel** (garis berwarna per mapel; arahkan kursor ke titik untuk detail), penguasaan per mapel (termasuk daftar topik perlu ditingkatkan per mapel) dan per tingkat kesulitan, kartu **Remedial Adaptif** untuk membuat paket latihan dari topik lemah siswa, serta tabel riwayat per sesi lengkap dengan peringkat di sesi.
+- Tab **Detail Siswa**: pada kotak **Pilih siswa**, **ketik nama atau sekolah siswa** — pencarian berjalan langsung ke server (hasil dibatasi 25) sehingga tetap nyaman untuk ribuan siswa tanpa menggulir daftar panjang. Pilih hasilnya untuk melihat KPI (total sesi, total soal, % benar, rata-rata, skor terakhir, pelanggaran), **benchmark kohort** sejenjang-sekelas, **catatan otomatis** (untuk setiap mapel, **seluruh topik lemah**nya — beberapa topik per mapel — lengkap dengan persentase dan jumlah soal; pola soal sulit, tren, pelanggaran berulang), **grafik tren skor per mapel** (garis berwarna per mapel; arahkan kursor ke titik untuk detail), penguasaan per mapel (termasuk daftar topik perlu ditingkatkan per mapel) dan per tingkat kesulitan, kartu **Remedial Adaptif** untuk membuat paket latihan dari topik lemah siswa, serta tabel riwayat per sesi lengkap dengan peringkat di sesi.
 - Tab **Daftar Kohort**: tabel semua siswa sesuai filter (sesi, soal, % benar, rata-rata, skor terakhir, tren, pelanggaran), dapat diurutkan; klik nama untuk membuka detailnya.
 - **Unduh Excel** mengunduh riwayat satu siswa terpilih beserta seksi topik perlu ditingkatkan per mapel.
 
@@ -197,10 +200,13 @@ Catatan: siswa yang di sini adalah peserta didik bimbel. Pendaftar tryout mandir
 - Buat tutor: nama, kontak, catatan, **mode fee** — *flat bulanan* (nominal tetap) atau *per sesi* (tarif per sesi terlaksana) — dan nominalnya.
 - Daftar tutor dapat diubah/dihapus dan dinonaktifkan.
 - Tutor dapat diberi **username + password portal** (opsional): tutor login di portal tutor (`tutor.hanyadi.web.id`) dan wajib mengganti password pada login pertama. Portal tutor hanya menampilkan jadwal mengajar dan payout miliknya sendiri.
+- **Edit** pada daftar tutor membuka dialog perubahan data tutor, mode/rate fee, status aktif, serta username/password portal (kosongkan password bila tidak diubah; password terisi berarti reset dan tutor wajib mengganti saat login portal berikutnya).
 
 ### 4.6 Ruang Kelas (`#/bimbel/ruang-kelas`)
 
 - Buat ruang dengan kapasitas. Kapasitas dipakai untuk memeriksa kecukupan ruangan saat sesi dibuat.
+- **Edit** pada daftar ruang mengubah nama, kapasitas, catatan, dan status aktif. Kolom Catatan tampil di daftar.
+- **Ketersediaan** membuka dialog pemakaian ruang pada rentang tanggal: sesi-sesi terjadwal di ruang itu beserta jam, status, dan jumlah siswa, sehingga bentrok ruang terlihat sebelum sesi dibuat.
 
 ### 4.7 Sesi & Jadwal (`#/bimbel/sesi-dan-jadwal`)
 
@@ -314,6 +320,7 @@ Ringkasan cepat di bawah ini dilengkapi dokumen terpisah **Flow Bisnis Proses �
 
 - Login dengan username + password portal tutor (dibuat dari halaman Tutor/Pengajar, wajib diganti pada login pertama).
 - Hanya menampilkan **jadwal mengajar** dan **payout** milik tutor yang login.
+- **Unduh Kalender (.ics)** pada panel Jadwal Mengajar mengunduh jadwal mengajar terjadwal sebagai berkas kalender yang dapat dilanggan di Google/Apple/Outlook Calendar.
 
 ### 7.3 Aplikasi Tryout Peserta (`tryout.hanyadi.web.id`)
 
@@ -321,6 +328,7 @@ Ringkasan cepat di bawah ini dilengkapi dokumen terpisah **Flow Bisnis Proses �
 - Di dalam sesi tersedia **navigator nomor soal**, indikator status simpan jawaban CBT, dan draft lokal otomatis untuk mode non-CBT (jawaban tidak hilang saat halaman dimuat ulang).
 - Login pertama peserta **wajib mengganti password/PIN** sebelum soal atau data apa pun tampil.
 - Hasil yang dilihat peserta mengikuti pengaturan visibilitas sesi (3.1): administrator / skor / skor + pembahasan, sesudah waktu rilisnya.
+- Setelah hasil tampil, tombol **Cetak Hasil** mencetak panel hasil saja (soal, jawaban Anda, kunci, dan pembahasan sesuai visibilitas) tanpa bilah aplikasi.
 
 ---
 

@@ -24,9 +24,9 @@ test('Q6BC-02 Panduan: subbab Beranda terdokumentasi', () => {
   assert.match(guide, /badge.*sidebar|badge.*menu sidebar/);
 });
 
-test('Q6BC-03 OpenAPI: endpoint dashboard dan versi 0.5.1', () => {
+test('Q6BC-03 OpenAPI: endpoint dashboard dan versi 0.6.0', () => {
   const spec = read('backend-agent/openapi/openapi.yaml');
-  assert.match(spec, /version: 0\.5\.1/);
+  assert.match(spec, /version: 0\.6\.0/);
   assert.match(spec, /\/api\/v1\/dashboard\/summary:/);
   assert.match(spec, /Fase 6bb menambah GET \/api\/v1\/dashboard\/summary/);
 });

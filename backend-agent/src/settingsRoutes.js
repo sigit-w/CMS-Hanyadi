@@ -3,6 +3,7 @@ import { query } from './db.js';
 import { ApiError, asyncHandler } from './errors.js';
 import { authorize, authorizeAny } from './authMiddleware.js';
 import { getBillingModel, setBillingModel } from './services/billingModel.js';
+import { logAudit } from './audit.js';
 
 export const settingsRouter = Router();
 const readSettings = authorizeAny('settings.read', 'settings.update', 'mapels.manage');
@@ -52,6 +53,7 @@ settingsRouter.put('/settings/bank-account', updateSettings, asyncHandler(async 
     [BANK_KEY, JSON.stringify(value), req.auth.user.id]
   );
   const bankAccount = await getBankAccount();
+  await logAudit(req, 'settings.bank_account.update', 'app_settings', 'bank_account', {});
   res.json({ ok: true, data: { bank_account: bankAccount }, meta: nowMeta() });
 }));
 
@@ -64,6 +66,7 @@ settingsRouter.get('/settings/billing-model', readBillingModel, asyncHandler(asy
 settingsRouter.put('/settings/billing-model', updateSettings, authorize('bimbel_billing_model.manage'), asyncHandler(async (req, res) => {
   const model = String(req.body?.billing_model ?? req.body?.model ?? '').toLowerCase().trim();
   const billing = await setBillingModel(query, model, req.auth.user.id);
+  await logAudit(req, 'settings.billing_model.update', 'app_settings', 'bimbel_billing_model', { model: billing.model });
   res.json({ ok: true, data: { billing_model: billing.model, updated_at: billing.updated_at }, meta: nowMeta() });
 }));
 
@@ -259,6 +262,7 @@ settingsRouter.put('/settings/branding/:scope', updateSettings, asyncHandler(asy
   if (body.name !== undefined) patch.name = requireBrandingName(body.name);
   if (body.logo_url !== undefined) patch.logo_url = body.logo_url ? String(body.logo_url) : null;
   const branding = await saveBranding(req.params.scope, patch, req.auth.user.id);
+  await logAudit(req, 'settings.branding.update', 'app_settings', `branding_${req.params.scope}`, {});
   res.json({ ok: true, data: { branding }, meta: nowMeta() });
 }));
 

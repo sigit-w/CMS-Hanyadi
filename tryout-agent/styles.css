@@ -201,3 +201,11 @@ button.small:hover, .nav button:hover, #loadMore:hover { background: hsl(var(--a
 .pw-wrap input { padding-right: 68px !important; }
 .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: #64748b; font-size: 12px; cursor: pointer; padding: 4px 2px; }
 .pw-toggle:hover { color: #0f172a; }
+
+button.print-btn { margin-top: 12px; padding: 8px 16px; border: 1px solid #166534; border-radius: 8px; background: #166534; color: #fff; font-weight: 600; cursor: pointer; }
+@media print {
+  body * { visibility: hidden; }
+  #resultPanel, #resultPanel * { visibility: visible; }
+  #resultPanel { position: absolute; left: 0; top: 0; width: 100%; }
+  .print-btn { display: none !important; }
+}
