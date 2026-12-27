@@ -288,5 +288,5 @@ Nama cookie dapat diberi prefix lewat `AUTH_COOKIE_PREFIX` (divalidasi `[a-z0-9_
 - **Audit log** kini mencakup mutasi soal (buat/ubah/arsip/impor), penilaian manual, dan perubahan pengaturan (rekening, metode tagihan, branding).
 - **Guard lembar soal** yang sebelumnya stub kini benar-benar menolak perubahan kode lembar yang sudah dipakai tryout (409).
 - **Pencabutan sesi di presentation service**: bila token membawa `sid`, sesi diperiksa ke `auth_sessions` (revoke/expired ditolak segera, tidak menunggu kedaluwarsa JWT).
-- **Pemilih siswa Progres Siswa** kini wajib-ketik: daftar tidak dibuka sebelum admin mengetik nama/sekolah (pencarian server, batas 25), sehingga tetap nyaman untuk ribuan siswa.
+- **Pemilih siswa Progres Siswa** dapat langsung digulir untuk memilih siswa, dan juga dapat dicari dengan mengetik nama/sekolah (pencarian server, batas 25), sehingga tetap nyaman untuk ribuan siswa.
 - **Regression staging**: dengan data dummy fixture yang menetap di staging (termasuk tryout aktif), suite integrasi jangka panjang yang semula gagal karena fixture kosong kini lulus pada bagian yang relevan; sisa kegagalan baseline didokumentasikan pada laporan regresi 2026-12-27.

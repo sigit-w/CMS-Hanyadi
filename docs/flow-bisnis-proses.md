@@ -217,9 +217,9 @@ Aplikasi: `tryout.hanyadi.web.id`.
 
 1. **Penilaian Esai**: menu **Manajemen Tryout, Penilaian Esai**. Beri nilai untuk jawaban esai/isian singkat yang menunggu (Benar/Belum tepat + catatan).
 2. **Laporan Tryout**: menu **Manajemen Tryout, Laporan Tryout**. Lihat nilai peserta per sesi dan unduh XLSX.
-3. **Progres Siswa**: menu **Manajemen Tryout, Progres Siswa**. Pada kotak **Pilih siswa**, ketik nama atau sekolah siswa — pencarian berjalan langsung ke server (hasil dibatasi 25) sehingga tetap nyaman untuk ribuan siswa tanpa menggulir daftar panjang. Lihat perkembangan siswa lintas tryout, topik lemah (akurasi di bawah 60%), dan bandingkan antarkohort (benchmark). Unduh XLSX bila perlu.
+3. **Progres Siswa**: menu **Manajemen Tryout, Progres Siswa**. Pada kotak **Pilih siswa**, daftar siswa dapat langsung digulir, atau ketik nama/sekolah siswa untuk mencari langsung ke server (hasil dibatasi 25). Lihat perkembangan siswa lintas tryout, topik lemah (akurasi di bawah 60%), dan bandingkan antarkohort (benchmark). Unduh XLSX bila perlu.
 
-![Gambar 20 — Pemilih siswa pada Progres Siswa: ketik nama untuk mencari langsung ke server](flow-images/20-picker-progres.jpg)
+![Gambar 20 — Pemilih siswa pada Progres Siswa: daftar dapat digulir langsung atau dicari dengan mengetik nama](flow-images/20-picker-progres.jpg)
 4. **Remedial**: dari Progres Siswa, buat remedial untuk siswa. Sistem menyusun paket soal remedial dari topik lemah yang belum pernah dikerjakan siswa dan membuatkan sesi tryout remedial baru (berlaku 7 hari). Siswa dapat mengerjakannya dari Aplikasi Tryout/Portal Orang Tua, atau admin dapat membuat remedial dari akun peserta.
 
 ### Checklist Singkat Sebelum Tryout Dibagikan
