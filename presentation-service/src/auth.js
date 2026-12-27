@@ -3,6 +3,9 @@ import { pool } from './db.js';
 
 const secret = process.env.AUTH_JWT_SECRET || '';
 
+const rawCookiePrefix = String(process.env.AUTH_COOKIE_PREFIX || '').replace(/[^a-z0-9_]/gi, '').toLowerCase();
+const COOKIE_PREFIX = rawCookiePrefix && !rawCookiePrefix.endsWith('_') ? `${rawCookiePrefix}_` : rawCookiePrefix;
+
 function unauthorized(res, message = 'Login diperlukan untuk mengakses tryout') {
   return res.status(401).json({
     ok: false,
@@ -54,7 +57,7 @@ export function requireTryoutSession(permission = 'presentation.read') {
   return async (req, res, next) => {
     try {
       const cookies = parseCookies(req.get('cookie'));
-      const token = cookies.tryout_access_token || cookies.access_token;
+      const token = cookies[`${COOKIE_PREFIX}tryout_access_token`] || cookies.tryout_access_token || cookies[`${COOKIE_PREFIX}access_token`] || cookies.access_token;
       const payload = verifyAccessToken(token);
       if (!payload?.sub) return unauthorized(res);
       if (!Array.isArray(payload.permissions) || !payload.permissions.includes(permission)) {

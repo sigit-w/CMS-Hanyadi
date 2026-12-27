@@ -7,7 +7,7 @@ import {
 
 async function loadAuth(req) {
   const cookies = parseCookies(req.get('cookie'));
-  const payload = verifyAccessToken(cookies[prefixedCookieName('access_token')]);
+  const payload = verifyAccessToken(cookies[prefixedCookieName('access_token')] || cookies[prefixedCookieName('tryout_access_token')]);
   if (!payload?.sub || !payload?.sid) return null;
 
   const session = await query(

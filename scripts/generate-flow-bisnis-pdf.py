@@ -7,6 +7,7 @@ Output: reff/FLOW-BISNIS-PROSES-BIMBEL.pdf (folder reff bersifat lokal).
 """
 import importlib.util
 import pathlib
+import re
 from datetime import date
 
 from reportlab.lib import colors
@@ -14,7 +15,8 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from PIL import Image as PILImage
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -40,7 +42,36 @@ def build():
     s_cell = ParagraphStyle("Cell", parent=s_body, fontSize=8.5, leading=11)
     s_cell_h = ParagraphStyle("CellH", parent=s_cell, textColor=colors.white, fontName="Helvetica-Bold")
 
-    story = parse_markdown(text, (s_title, s_h1, s_h2, s_h3, s_body, s_cell, s_cell_h))
+    s_caption = ParagraphStyle(
+        "Caption", parent=s_body, fontSize=8.5, leading=11.5,
+        textColor=colors.HexColor("#475569"), alignment=1, spaceBefore=3, spaceAfter=10,
+    )
+    style_tuple = (s_title, s_h1, s_h2, s_h3, s_body, s_cell, s_cell_h)
+    segments = re.split(r"(?m)^!\[([^\]]*)\]\(([^)]+)\)\s*$", text)
+    story = []
+    for idx, seg in enumerate(segments):
+        if idx % 3 == 1:
+            continue  # caption, ditangani bersama gambar
+        if idx % 3 == 2:
+            caption = segments[idx - 1]
+            img_path = MD_PATH.parent / seg
+            if img_path.exists():
+                with PILImage.open(img_path) as im:
+                    iw, ih = im.size
+                width = 175 * mm
+                height = width * ih / max(iw, 1)
+                max_height = 150 * mm
+                if height > max_height:
+                    height = max_height
+                    width = height * iw / max(ih, 1)
+                story.append(Image(str(img_path), width=width, height=height))
+                if caption:
+                    story.append(Paragraph(caption, s_caption))
+            else:
+                story.append(Paragraph(f"[Gambar tidak ditemukan: {seg}]", s_body))
+            continue
+        if seg.strip():
+            story.extend(parse_markdown(seg, style_tuple))
     story.insert(1, Paragraph(f"Dibuat {date.today().isoformat()} · Hanyadi Virtual Office &amp; Bank Soal", s_body))
     story.insert(2, Spacer(1, 4))
 

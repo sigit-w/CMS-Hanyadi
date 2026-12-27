@@ -16,7 +16,7 @@ export const participantAccountRouter = Router();
 const nowMeta = () => ({ ts: new Date().toISOString() });
 
 const requireParticipantAccount = asyncHandler(async (req, res, next) => {
-  const payload = verifyAccessToken(parseCookies(req.get('cookie'))[prefixedCookieName('tryout_access_token')] || parseCookies(req.get('cookie'))[prefixedCookieName('access_token')] || '');
+  const payload = verifyAccessToken(parseCookies(req.get('cookie'))[prefixedCookieName('tryout_access_token')] || parseCookies(req.get('cookie'))[prefixedCookieName('portal_access_token')] || parseCookies(req.get('cookie'))[prefixedCookieName('access_token')] || '');
   if (!payload?.sub || !payload?.sid) {
     throw new ApiError('UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir', 401);
   }

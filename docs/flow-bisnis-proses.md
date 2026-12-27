@@ -9,6 +9,8 @@ Dokumen ini menjelaskan proses bisnis yang berjalan di sistem, langkah demi lang
 | Portal Tutor | `tutor.hanyadi.web.id` | Pengajar / tutor |
 | Aplikasi Tryout | `tryout.hanyadi.web.id` | Peserta tryout dan siswa |
 
+![Gambar 1 — Beranda Dashboard (BO) setelah login](flow-images/01-dashboard.jpg)
+
 ## Aktor dan Peran
 
 - **Admin BO** mengelola semua data master, siswa, soal, tryout, jadwal, tagihan, dan payout. Hanya admin yang dapat menginput kehadiran sesi bimbel dan mencatat pembayaran.
@@ -67,6 +69,8 @@ Menu: **Manajemen Bimbel, Kelola Siswa**, tab **Create**.
 6. Password awal boleh dikosongkan (sistem membuat password acak) atau diisi admin. Dalam kedua kasus siswa wajib mengganti password saat login pertama.
 7. Klik **Tambah Siswa**. Sistem membuat data siswa, username otomatis, enrollment aktif, dan tagihan awal sesuai metode terpilih.
 
+![Gambar 2 — Form Tambah Siswa pada Kelola Siswa](flow-images/02-tambah-siswa.jpg)
+
 ### 1.3 Membagikan kredensial kepada siswa/orang tua
 
 1. Di tab **Data**, klik **Detail** pada siswa yang bersangkutan.
@@ -75,6 +79,8 @@ Menu: **Manajemen Bimbel, Kelola Siswa**, tab **Create**.
    - Portal Orang Tua: masukkan username dan password awal, lalu ganti password pada layar yang muncul (minimal 8 karakter).
    - Aplikasi Tryout: masukkan username dan password awal, lalu ganti password pada layar wajib ganti.
 4. Selesai. Tombol salin kredensial hanya menampilkan password awal selama siswa belum menggantinya pada login pertama.
+
+![Gambar 3 — Dialog Detail Siswa; bagian Enrollment Program untuk mengubah status dan diskon enrollment](flow-images/03-detail-siswa-enrollment.jpg)
 
 ### 1.4 Alternatif: dari Prospektus / Peserta Umum
 
@@ -116,6 +122,8 @@ Menu: **Manajemen Soal, Daftar & Buat Soal**.
 
 Catatan: pengunggahan gambar tersedia pada **edit soal** dan **Need Review**, bukan pada form buat soal baru. Untuk soal bergambar yang diketik manual, buat dulu soalnya, simpan, lalu tambahkan gambar lewat Edit.
 
+![Gambar 4 — Daftar dan Buat Soal pada bank soal](flow-images/04-bank-soal.jpg)
+
 ### 2.2 Jalur Impor CSV/XLSX
 
 Menu: **Manajemen Soal, Daftar & Buat Soal**, tombol impor.
@@ -130,6 +138,8 @@ Menu: **Manajemen Soal, Daftar & Buat Soal**, tombol impor.
 2. Hasil agen masuk sebagai draft di **Need Review** dengan penanda sumbernya (`n8n` untuk workflow riset, `fabricated` untuk soal hasil generate, `import` untuk soal dari berkas referensi, `manual` untuk ketikan admin).
 3. Tinjau hasil generate: periksa kebenaran soal dan kunci, perbaiki gambar bila perlu (gambar jalur generate disimpan sebagai berkas di server), lalu Approve atau Reject. Soal yang diapprove tersimpan sebagai soal bank soal berekunci.
 4. Menu **Setting, Query Research Agent** juga menampilkan pemakaian kuota agen per bulan.
+
+![Gambar 5 — Antrean Need Review; draft soal menunggu kurasi sebelum approved](flow-images/05-need-review.jpg)
 
 ### 2.4 Menyusun Lembar Soal
 
@@ -167,6 +177,8 @@ Menu: **Manajemen Tryout, Buat/Daftar Tryout**.
 7. Aktifkan sesi. Sesi yang belum aktif tidak dapat dikerjakan peserta.
 8. Unduh soal bila perlu dibagikan dalam bentuk lain: ekspor ZIP per sesi **tanpa kunci**, atau **dengan kunci** (khusus permission `tryout_questions.key_export`).
 
+![Gambar 6 — Daftar tryout; dari sini event, sesi, dan peserta dikelola](flow-images/06-daftar-tryout.jpg)
+
 ### 3.2 Menyiapkan Peserta
 
 Menu: **Manajemen Tryout, Kelola Peserta** pada tryout yang dipilih (dari daftar Buat/Daftar Tryout).
@@ -184,6 +196,8 @@ Menu: **Manajemen Tryout, Kelola Peserta** pada tryout yang dipilih (dari daftar
 4. Saat pendaftaran dikonfirmasi, sistem membuat akun peserta beserta username dan PIN/password awal. Peserta melihat kredensialnya melalui halaman status dengan token yang ia simpan dari formulir pendaftaran.
 5. Bagikan juga link ujian (Flow 3.4) beserta jadwal sesi.
 
+![Gambar 7 — Formulir pendaftaran publik tryout (link /daftar/<slug-event> dibagikan ke peserta)](flow-images/07-pendaftaran-publik.jpg)
+
 ### 3.4 Peserta Mengikuti Tryout
 
 Aplikasi: `tryout.hanyadi.web.id`.
@@ -196,6 +210,8 @@ Aplikasi: `tryout.hanyadi.web.id`.
    - Mode CBT: jawaban tersimpan otomatis (autosave) termasuk saat koneksi putus; pelanggaran aturan dicatat dan ujian dapat difinalisasi otomatis bila batas pelanggaran tercapai.
    - Mode non-CBT: jawaban dikumpulkan manual atau sekaligus di akhir.
 4. Selesai: tampilkan hasil sesuai visibilitas yang diatur admin (tersembunyi, skor, atau skor + pembahasan). Jawaban esai/isian singkat berstatus menunggu penilaian dan tampil setelah dinilai.
+
+![Gambar 8 — Tampilan peserta mengerjakan soal pada Aplikasi Tryout](flow-images/08-ujian-peserta.jpg)
 
 ### 3.5 Penilaian Esai, Laporan, dan Remedial
 
@@ -236,6 +252,8 @@ Menu: **Manajemen Bimbel, Sesi & Jadwal**, kartu Buat Sesi.
 4. Isi tanggal, jam mulai/selesai, status awal, catatan, dan tautan meeting bila kelas online.
 5. Checklist siswa minimal satu orang. Klik **Buat Sesi**. Sistem menolak sesi yang bentrok (tutor, ruang, atau siswa yang sama pada waktu tumpang tindih).
 
+![Gambar 9 — Daftar sesi dan kehadiran pada Sesi & Jadwal](flow-images/09-sesi-jadwal.jpg)
+
 ### 4.3 Generate Jadwal dari Template
 
 Pada kartu **Generate Jadwal dari Template**: pilih paket, template, tutor, dan ruang (opsional, mengikuti template), lalu tentukan rentang mulai sampai selesai. Sistem membuat sesi aktual untuk setiap tanggal yang cocok; tanggal yang sudah memiliki sesi dilewati, dan konflik dilaporkan per tanggal pada hasil generate.
@@ -250,6 +268,8 @@ Pada **Daftar Sesi**, klik **Edit** pada sesi yang dimaksud:
 2. Bila mengubah tanggal atau jam pada sesi bertemplate, kosongkan Template Jadwal agar aturan template tidak menolak perubahan.
 3. Konflik dan kapasitas tetap divalidasi backend saat penyimpanan.
 4. Aksi lain pada baris sesi: **Salin +7 hari** untuk membuat salinan minggu berikutnya, ganti status cepat lewat dropdown, dan **Hapus** untuk membatalkan sesi.
+
+![Gambar 10 — Dialog Edit Sesi](flow-images/10-edit-sesi.jpg)
 
 ### 4.5 Mengisi Kehadiran dan Melihat Rekap
 
@@ -275,6 +295,8 @@ Tujuan: setiap siswa memiliki tagihan yang benar, pembayaran tercatat, dan riway
 1. Pembuatan enrollment berjenis upfront/tenor (Flow 1.2) langsung membuat tagihan sesuai jumlah tenor.
 2. Untuk enrollment yang belum memiliki tagihan upfront, gunakan menu **Manajemen Bimbel, Keuangan**, klik **Generate Upfront**, pilih enrollment dan jumlah cicilan (opsional; kosong berarti memakai tenor paket), lalu Generate. Total biaya paket dipecah rata; sisa pembulatan dibebankan pada cicilan terakhir. Enrollment yang sudah pernah di-generate upfront akan dilewati sistem.
 
+![Gambar 11 — Daftar tagihan pada menu Keuangan (status unpaid/partial/paid terlihat langsung)](flow-images/11-keuangan.jpg)
+
 ### 5.3 Diskon Tagihan
 
 Pada baris tagihan, klik **Diskon**: isi nominal diskon dan alasan (wajib bila nominal lebih besar dari 0), lalu simpan. Diskon mengurangi total tagihan tersebut. Diskon enrollment (Flow 1.5) berlaku untuk tagihan baru; diskon di sini khusus tagihan terpilih.
@@ -287,6 +309,8 @@ Pada baris tagihan, klik **Bayar**: isi nominal yang dibayar (maksimal sebesar s
 
 1. Klik **Riwayat** pada baris tagihan untuk melihat semua pembayaran tercatat pada tagihan itu (tanggal, nominal, metode, referensi).
 2. Klik **Download Billing** untuk mengunduh XLSX tagihan berdasarkan rentang tanggal jatuh tempo dan status.
+
+![Gambar 12 — Riwayat pembayaran satu tagihan](flow-images/12-riwayat-pembayaran.jpg)
 
 ### 5.6 Dari Sisi Orang Tua
 
@@ -311,6 +335,8 @@ Tujuan: fee tutor terhitung dari sesi yang benar-benar terlaksana, terbayar terc
 
 ---
 
+![Gambar 13 — Halaman Fee & Payout Pengajar (generate, rekonsiliasi, pembayaran fee)](flow-images/13-fee-payout.jpg)
+
 ## 7. Flow Portal Orang Tua
 
 Aplikasi: `portal.hanyadi.web.id`. Login memakai kredensial siswa (username siswa, bukan akun orang tua terpisah).
@@ -326,6 +352,8 @@ Aplikasi: `portal.hanyadi.web.id`. Login memakai kredensial siswa (username sisw
    - latihan remedial yang dapat dibuat langsung dari portal.
 4. Portal bersifat baca-saja kecuali pembuatan remedial: perubahan data (jadwal, tagihan, kehadiran) dilakukan admin di BO.
 
+![Gambar 14 — Progres Siswa: memilih siswa menampilkan ringkasan skor tryout-nya (data dummy: tinggi, sedang, rendah)](flow-images/14-progres-siswa.jpg)
+
 ## 8. Flow Portal Tutor
 
 Aplikasi: `tutor.hanyadi.web.id`. Akun dibuatkan admin saat tutor dibuat pada menu Tutor / Pengajar (username dan password portal dapat diisi pada form tutor).
@@ -334,6 +362,8 @@ Aplikasi: `tutor.hanyadi.web.id`. Akun dibuatkan admin saat tutor dibuat pada me
 2. Lihat jadwal mengajar mendatang dan terakhir, kehadiran diri yang tercatat, tautan meeting sesi, serta nama ruang.
 3. Lihat daftar fee/payout beserta status pembayaran, dan unduh **slip PDF** per payout.
 4. Portal tutor baca-saja: perubahan jadwal, kehadiran, dan pembayaran dilakukan admin di BO.
+
+![Gambar 15 — Portal Orang Tua setelah login: tagihan, jadwal, hasil, dan rapor anak](flow-images/15-portal-orangtua.jpg)
 
 ## 9. Flow Aplikasi Tryout Peserta
 
@@ -344,6 +374,8 @@ Aplikasi: `tryout.hanyadi.web.id`.
 3. Login pertama wajib mengganti password untuk akun password; akun PIN peserta umum mengikuti aturan login yang ditetapkan admin.
 4. Kerjakan soal sampai waktu habis atau klik selesai. Mode CBT menyimpan jawaban otomatis; jangan menutup peramban di tengah mode bukan CBT sebelum menekan tombol kumpulkan.
 5. Hasil ditampilkan sesuai pengaturan visibilitas admin. Bila hasil belum rilis, kembali lagi setelah waktu rilis yang ditentukan.
+
+![Gambar 16 — Portal Tutor setelah login: jadwal mengajar dan payout beserta slip fee](flow-images/16-portal-tutor.jpg)
 
 ## 10. Flow Pengaturan, Pengguna, dan Keamanan
 
